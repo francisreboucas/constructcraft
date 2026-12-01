@@ -210,18 +210,20 @@ fn the_title_row_has_the_window_buttons() {
     let state = sample_state();
     let title = crate::title_bar::title(&state);
     assert!(title.starts_with("ConstructCraft — "), "{title}");
-    let harness = ribbon_harness(state, 1100.0);
-    for label in &buttons {
-        harness.get_by_role_and_label(Role::Button, label);
-    }
+    // On macOS the system draws the window buttons, so the row has none.
+    let check = |harness: &Harness<'static, AppState>| {
+        for label in &buttons {
+            let found = harness.query_by_role_and_label(Role::Button, label).is_some();
+            assert_eq!(found, crate::title_bar::own_buttons(), "{label}");
+        }
+    };
+    check(&ribbon_harness(state, 1100.0));
     let mut state = sample_state();
     state.show_home = true;
     let harness = themed_harness(state, egui::vec2(900.0, 500.0), egui::Theme::Light, |ui, state| {
         crate::home::show(ui, state);
     });
-    for label in &buttons {
-        harness.get_by_role_and_label(Role::Button, label);
-    }
+    check(&harness);
 }
 
 /// A ribbon wider than the window scrolls with arrows at its ends.
