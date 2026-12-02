@@ -711,9 +711,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cc_ai"
+version = "0.13.0"
+dependencies = [
+ "cc_engine",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "cc_app"
 version = "0.13.0"
 dependencies = [
+ "cc_ai",
  "cc_core",
  "cc_engine",
  "cc_geom",

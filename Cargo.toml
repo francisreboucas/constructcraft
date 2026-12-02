@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cc_core", "crates/cc_geom", "crates/cc_views", "crates/cc_render", "crates/cc_raytracing", "crates/cc_ifc", "crates/cc_cad", "crates/cc_skp", "crates/cc_script", "crates/cc_engine", "crates/cc_plugins", "crates/cc_cli", "crates/cc_app", "tools/api_doc"]
+members = ["crates/cc_core", "crates/cc_geom", "crates/cc_views", "crates/cc_render", "crates/cc_raytracing", "crates/cc_ifc", "crates/cc_cad", "crates/cc_skp", "crates/cc_script", "crates/cc_engine", "crates/cc_plugins", "crates/cc_ai", "crates/cc_cli", "crates/cc_app", "tools/api_doc"]
 
 [workspace.package]
 version = "0.13.0"
@@ -21,6 +21,7 @@ cc_skp = { path = "crates/cc_skp" }
 cc_script = { path = "crates/cc_script" }
 cc_engine = { path = "crates/cc_engine" }
 cc_plugins = { path = "crates/cc_plugins" }
+cc_ai = { path = "crates/cc_ai" }
 
 eframe = { version = "0.36.2", default-features = false, features = ["wgpu", "default_fonts", "persistence", "accesskit", "links", "x11", "wayland"] }
 egui = "0.36.2"

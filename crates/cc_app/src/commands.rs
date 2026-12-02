@@ -269,6 +269,8 @@ pub enum UiCommand {
     PluginCommands,
     /// Open or close the Plugin console.
     PluginConsole,
+    /// Open or close the AI Integrate chat.
+    AiAssistant,
     ToggleRibbon,
     CommandPalette,
 }
@@ -492,6 +494,7 @@ impl UiCommand {
             Plugins,
             PluginCommands,
             PluginConsole,
+            AiAssistant,
             ToggleRibbon,
             CommandPalette,
         ]);
@@ -688,6 +691,7 @@ impl UiCommand {
             MacroEditor => Icon::MacroEdit,
             VisualProgramming => Icon::Graph,
             Plugins | PluginCommands | PluginConsole => Icon::Plugin,
+            AiAssistant => Icon::Assistant,
             ToggleRibbon => Icon::ChevronUp,
             CommandPalette => Icon::Search,
         }
@@ -922,6 +926,7 @@ impl UiCommand {
             MacroEditor => t!("action-macro-editor"),
             VisualProgramming => t!("action-visual-programming"),
             Plugins => t!("action-plugins"),
+            AiAssistant => t!("action-ai-assistant"),
             PluginCommands => t!("action-plugin-commands"),
             PluginConsole => t!("action-plugin-console"),
             ToggleRibbon if state.ribbon_collapsed => t!("action-ribbon-expand"),
@@ -1158,6 +1163,7 @@ impl UiCommand {
             MacroEditor => t!("hint-macro-editor"),
             VisualProgramming => t!("cmd-desc-visual-programming"),
             Plugins => t!("cmd-desc-plugins"),
+            AiAssistant => t!("cmd-desc-ai-assistant"),
             PluginCommands => t!("cmd-desc-plugin-commands"),
             PluginConsole => t!("cmd-desc-plugin-console"),
             ToggleRibbon => t!("cmd-desc-toggle-ribbon"),
@@ -1755,6 +1761,7 @@ impl UiCommand {
             VisualProgramming => state.graph.open,
             MacroEditor => state.macro_editor.open,
             PluginConsole => state.plugins.console.open,
+            AiAssistant => state.ai.open,
             ToggleRibbon => state.ribbon_collapsed,
             _ => false,
         }
@@ -2279,6 +2286,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         // A menu in the ribbon; from the palette, the Plugins window.
         PluginCommands => crate::plugins_ui::open(state),
         PluginConsole => crate::plugin_console::toggle(state),
+        AiAssistant => crate::ai_ui::toggle(state),
         ToggleRibbon => state.ribbon_collapsed = !state.ribbon_collapsed,
         CommandPalette => crate::palette::toggle(state),
     }

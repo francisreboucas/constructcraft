@@ -51,6 +51,7 @@ The crates in one line each:
 - **cc_ifc**, **cc_cad**, **cc_skp** — IFC export and import, DXF/DWG/SVG reading, SketchUp files; all in-house readers and writers.
 - **cc_engine** — the `Session` and the command catalog (`registry.rs`): a command is a parameter struct implementing `Command { NAME, KIND, run }`, registered in `registry!`; edits go through `commands::edit`; errors are values (`EngineError`); localization (`i18n.rs`, `t!`).
 - **cc_script** / **cc_plugins** — the Lua sandbox, scripts and plugins over the engine.
+- **cc_ai** — AI Integrate: a tool-calling chat (Anthropic, OpenAI, Gemini, Ollama; blocking `ureq` calls on a worker thread with short timeouts) over the engine catalog through three tools (`list_commands`, `describe_command`, `run_command`; `File` commands except `project_save` are refused). `Chat::poll` runs the tool calls on the thread that owns the `Session`; `cc_app::ai_ui` is its window, and the API key is kept in memory only.
 - **cc_cli** — the `ccad` binary (commands, scripts, graphs, MCP server), no GUI.
 - **cc_app** — the eframe/egui app; it holds a `Session` and no model logic.
 
@@ -58,9 +59,9 @@ The crates in one line each:
 
 The detailed notes (types, functions, invariants, commands and app entry points of each feature) live in `docs/architecture/`, one file per area. **Before working on a feature, read the file that covers it** (or search the folder for the type or command name). **When a change adds or alters a feature, update its bullet there** (a new feature gets a new bullet in the file of its area), and add the topic to this list; do not put feature details in this file, which must stay under 40,000 characters.
 
-- [`docs/architecture/core.md`](docs/architecture/core.md) — cc_core, Components, cc_engine, Measurement systems, Visual programming graphs, cc_plugins, Plugin development, cc_cli.
+- [`docs/architecture/core.md`](docs/architecture/core.md) — cc_core, Components, Custom window types, cc_engine, Measurement systems, Visual programming graphs, cc_plugins, Plugin development, cc_cli.
 - [`docs/architecture/geometry.md`](docs/architecture/geometry.md) — cc_geom, cc_render, Joined pieces.
-- [`docs/architecture/walls.md`](docs/architecture/walls.md) — Curtain walls, Wall profiles, Spline walls, Niches, Wall flip. 
+- [`docs/architecture/walls.md`](docs/architecture/walls.md) — Basic wall types, Curtain walls, Wall profiles, Spline walls, Niches, Wall flip.
 - [`docs/architecture/elements.md`](docs/architecture/elements.md) — Sketches, Roof coverings and framing, Conceptual masses, Terrain, Building pads, Shafts, Swept profiles.
 - [`docs/architecture/structure.md`](docs/architecture/structure.md) — Piles and pile caps, Structural profiles, Structure by material, Steel buildings, Member hosts and trusses, Bracing, Wall framing, Connections.
 - [`docs/architecture/reinforcement.md`](docs/architecture/reinforcement.md) — Bar marks and bending schedule, Wall reinforcement, Slab reinforcement, Strip footings with a beam and curved rafts, Pile caps and piles.
@@ -69,7 +70,7 @@ The detailed notes (types, functions, invariants, commands and app entry points 
 - [`docs/architecture/views.md`](docs/architecture/views.md) — cc_views, Schedule definitions, Phases, Design options, Detail levels, Visual styles, View graphics, Drafting views, Callouts and detail views, Browser organization.
 - [`docs/architecture/annotation.md`](docs/architecture/annotation.md) — Dimensions, Tags, Level marks, Level heads, Detail lines, Line styles and regions, Fill patterns, Detail components, Title blocks.
 - [`docs/architecture/site-sun-render.md`](docs/architecture/site-sun-render.md) — Site location, Sun studies, Rendering.
-- [`docs/architecture/app.md`](docs/architecture/app.md) — cc_app, Online component library (3D CraftHouse), Component thumbnails, Plugin command forms, Plugins tab and plugin settings, Plugin console, reload and developer mode, Plugin jobs and external programs.
+- [`docs/architecture/app.md`](docs/architecture/app.md) — cc_app, Architectural type authoring, Online component library (3D CraftHouse), Component thumbnails, Plugin command forms, Plugins tab and plugin settings, Plugin console, reload and developer mode, Plugin jobs and external programs.
 
 ## UI conventions
 

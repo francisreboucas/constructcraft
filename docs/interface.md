@@ -657,3 +657,22 @@ UPDATE_SNAPSHOTS=1 cargo nextest run -p cc_app snapshots    # rewrite them after
 ```
 
 Review the new images before committing them. On a mismatch, kittest writes `*.new.png` and `*.diff.png` next to the references; Git ignores those files.
+
+
+## Creating custom walls, doors and windows
+
+Activate Wall, Door or Window on the Architecture ribbon, then choose **New type…**
+beside the type selector. Enter a unique name and the dimensions in the project units.
+For walls, set thickness, material, function and structural intent. For doors, choose
+one or two leaves and optionally a glazed French door. For windows, choose the sill
+height and opening operation, including fixed, casement, top-hung, pivot or sliding.
+**Create and use** selects the new type for placement. Closing the menu before creation
+leaves the model unchanged. Existing instances retain their original types.
+
+Use **Edit Type** to refine compound wall layers, materials and component parameters.
+Draw walls in a floor plan with the existing location-line and top-level controls;
+place doors and windows on their host walls. Typed opening distances are measured
+from the wall start, or from the end after Tab. Space changes the opening hand.
+Type creation and element placement remain separate undoable operations.
+
+The wall tool's **Constraints** button sets the base offset and the offset from a selected top level before drawing. The signed fields follow project units. The top offset is disabled for unconnected walls; use the height field for those walls. These settings affect new walls only and reset when another document is opened.

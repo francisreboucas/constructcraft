@@ -212,12 +212,13 @@ pub enum Icon {
     PushPull,
     CadImport,
     Plugin,
+    Assistant,
     Graph,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 200] = [
+    pub const ALL: [Icon; 201] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -417,6 +418,7 @@ impl Icon {
         Icon::PushPull,
         Icon::CadImport,
         Icon::Plugin,
+        Icon::Assistant,
         Icon::Graph,
     ];
 
@@ -615,6 +617,7 @@ impl Icon {
             Icon::Image => include_str!("../../../assets/icons/ui/image.svg"),
             Icon::CadImport => include_str!("../../../assets/icons/ui/cad-import.svg"),
             Icon::Plugin => include_str!("../../../assets/icons/ui/plugin.svg"),
+            Icon::Assistant => include_str!("../../../assets/icons/ui/assistant.svg"),
             Icon::Graph => include_str!("../../../assets/icons/ui/graph.svg"),
             Icon::Library => include_str!("../../../assets/icons/ui/library.svg"),
             Icon::Settings => include_str!("../../../assets/icons/ui/settings.svg"),

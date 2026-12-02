@@ -3,6 +3,8 @@
 
 pub mod analytical;
 pub mod annotate;
+#[path = "architectural-types.rs"]
+pub mod architectural_types;
 pub mod bar_marks;
 pub mod bracing;
 pub mod browser;
@@ -358,3 +360,6 @@ mod tests {
         assert_eq!(patch(&old, &grown), crate::params_of(&grown));
     }
 }
+
+#[path = "wall-rectangle.rs"]
+pub mod wall_rectangle;

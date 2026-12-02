@@ -3545,6 +3545,10 @@ fn wall_tool(
         state.interaction.wall_flip = !state.interaction.wall_flip;
         state.message = t!("msg-wall-side-flipped");
     }
+    if state.wall_mode == WallMode::Rectangle {
+        crate::wall_rectangle::draw(ui, resp, painter, state, level, type_id, xf);
+        return;
+    }
     if state.wall_mode == WallMode::Spline {
         spline_wall_tool(ui, resp, painter, state, level, type_id, xf);
         return;
@@ -3668,6 +3672,8 @@ pub enum WallMode {
     /// Straight walls from point to point.
     #[default]
     Line,
+    /// Four joined walls placed by two opposite corners.
+    Rectangle,
     /// Arcs: the start, the end, then a point on the arc.
     Arc,
     /// A smooth curve through the points clicked (see [`cc_core::wall_spline`]).
@@ -3881,6 +3887,8 @@ fn wall_command(state: &AppState, level: LevelId, type_id: ElementTypeId, a: DVe
         level: Some(Ref::Id(level.0)),
         type_ref: Some(Ref::Id(type_id.0)),
         height: Some(state.wall_height),
+        base_offset: Some(state.wall_base_offset),
+        top_offset: Some(state.wall_top_offset),
         top_level: state.wall_top_level.map(|l| Ref::Id(l.0)),
         location_line,
         ..Default::default()

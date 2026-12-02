@@ -4042,3 +4042,31 @@ pform-json-unknown = 表單沒有 { $name } 欄位：請繼續使用 JSON。
 pform-json-wrong = { $name } 的值不符合其欄位：請繼續使用 JSON。
 tool-pick-element = 點選元素
 tool-pick-point = 點選點
+
+action-ai-assistant = AI Integrate
+cmd-desc-ai-assistant = Chat with an AI model that works on the open project through the engine commands (Anthropic, OpenAI, Gemini or Ollama).
+ai-provider = Provider
+ai-model = Model
+ai-endpoint = Server
+ai-key = API key
+ai-key-note = The key stays in memory and is never saved; it is read from {$variable} when empty.
+ai-local-note = Local Ollama needs no key. Use a model that supports tools.
+ai-settings = Settings
+ai-new = New chat
+ai-stop = Stop
+ai-send = Send
+ai-stopped = Stopped.
+ai-working = Working… {$seconds} s
+ai-placeholder = Ask for something to do in the project… (Enter sends)
+ai-empty = Describe what to do and the model runs the commands. Every change is one undo step.
+
+arch-new-type = 新增類型…
+arch-type-hint = 建立獨立類型；現有構件保留其類型。
+arch-material-default = 未指定 / 預設
+arch-create-use = 建立並使用
+arch-type-error = 無法建立類型。請檢查名稱是否唯一以及尺寸是否有效。
+
+wall-mode-rectangle = 矩形
+hint-wall-rectangle = 選擇對角點 · 輸入寬度，Tab 切換深度 · Enter 放置
+wall-rectangle-invalid = 請輸入大於牆厚兩倍的有效尺寸。
+tx-wall-rectangle = 建立矩形牆體

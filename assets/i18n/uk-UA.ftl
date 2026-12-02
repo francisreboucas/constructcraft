@@ -4043,3 +4043,31 @@ pform-json-unknown = У формі немає поля { $name }: продовж
 pform-json-wrong = Значення { $name } не підходить для свого поля: продовжуйте в JSON.
 tool-pick-element = Вказати елемент
 tool-pick-point = Вказати точку
+
+action-ai-assistant = AI Integrate
+cmd-desc-ai-assistant = Chat with an AI model that works on the open project through the engine commands (Anthropic, OpenAI, Gemini or Ollama).
+ai-provider = Provider
+ai-model = Model
+ai-endpoint = Server
+ai-key = API key
+ai-key-note = The key stays in memory and is never saved; it is read from {$variable} when empty.
+ai-local-note = Local Ollama needs no key. Use a model that supports tools.
+ai-settings = Settings
+ai-new = New chat
+ai-stop = Stop
+ai-send = Send
+ai-stopped = Stopped.
+ai-working = Working… {$seconds} s
+ai-placeholder = Ask for something to do in the project… (Enter sends)
+ai-empty = Describe what to do and the model runs the commands. Every change is one undo step.
+
+arch-new-type = Новий тип…
+arch-type-hint = Створіть незалежний тип; наявні елементи зберігають свій тип.
+arch-material-default = Не вказано / типово
+arch-create-use = Створити й використати
+arch-type-error = Не вдалося створити тип. Перевірте унікальність назви та правильність розмірів.
+
+wall-mode-rectangle = Прямокутник
+hint-wall-rectangle = Вкажіть протилежні кути · Ширина, Tab для глибини · Enter для розміщення
+wall-rectangle-invalid = Вкажіть правильні розміри, більші за подвійну товщину стіни.
+tx-wall-rectangle = Створити прямокутні стіни

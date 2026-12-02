@@ -1031,6 +1031,7 @@ fn manage_tab(ui: &mut Ui, state: &mut AppState) {
         command_button(ui, state, Plugins);
         plugin_menu(ui, state);
         command_button(ui, state, PluginConsole);
+        command_button(ui, state, AiAssistant);
     });
 }
 
@@ -1370,6 +1371,7 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
                 // Another type: its own sill again.
                 state.hosted_sill = None;
             }
+            crate::architectural_types::button(ui, state, category, selected);
             if ui.button(t!("props-edit-type")).clicked() {
                 state.dialogs.type_editor = Some(type_id);
             }
@@ -1384,10 +1386,16 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
                 use crate::tools::WallMode;
                 let mut mode = state.wall_mode;
                 ui.selectable_value(&mut mode, WallMode::Line, t!("wall-mode-line")).on_hover_text(t!("hint-wall"));
+                ui.selectable_value(&mut mode, WallMode::Rectangle, t!("wall-mode-rectangle"))
+                    .on_hover_text(t!("hint-wall-rectangle"));
                 ui.selectable_value(&mut mode, WallMode::Arc, t!("wall-mode-arc")).on_hover_text(t!("hint-wall-arc"));
                 ui.selectable_value(&mut mode, WallMode::Spline, t!("wall-mode-spline"))
                     .on_hover_text(t!("hint-wall-spline"));
                 if mode != state.wall_mode {
+                    if mode == WallMode::Rectangle || state.wall_mode == WallMode::Rectangle {
+                        state.interaction.anchor = None;
+                        state.typed.clear();
+                    }
                     state.wall_mode = mode;
                     state.interaction.points.clear();
                     // A spline goes on from where a chain stands; other modes start afresh after one.
@@ -1413,6 +1421,7 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
                     ui.add(crate::properties::length_drag(&mut state.wall_height).speed(0.01).range(0.1..=50.0));
                 }
                 ui.separator();
+                crate::wall_constraints::options(ui, state);
                 ui.label(t!("prop-location-line"));
                 let location = &mut state.wall_location_line;
                 egui::ComboBox::from_id_salt("wall_location")
@@ -1426,6 +1435,7 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
                 ui.separator();
                 let hint = match state.wall_mode {
                     WallMode::Line => t!("hint-wall"),
+                    WallMode::Rectangle => t!("hint-wall-rectangle"),
                     WallMode::Arc => t!("hint-wall-arc"),
                     WallMode::Spline if state.interaction.points.is_empty() => t!("hint-wall-spline"),
                     WallMode::Spline => t!("hint-wall-spline-next"),

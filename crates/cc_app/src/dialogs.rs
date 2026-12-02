@@ -57,6 +57,8 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     crate::plugin_dev::poll(ctx, state);
     crate::plugins_ui::show(ctx, state);
     crate::plugin_console::show(ctx, state);
+    crate::ai_ui::poll(ctx, state);
+    crate::ai_ui::show(ctx, state);
     crate::plugin_form::show(ctx, state);
     // Over the plugin windows.
     crate::plugin_job::show(ctx, state);

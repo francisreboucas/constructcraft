@@ -95,6 +95,8 @@ mod wall_layer_extents;
 mod wall_location_joins;
 mod wall_profiles;
 mod wall_rebar;
+#[path = "wall-rectangle.rs"]
+mod wall_rectangle;
 mod window_operation;
 
 /// Every `.rs` file of `tests/` is declared above, so none is skipped.
@@ -110,7 +112,9 @@ fn every_test_file_is_a_module() {
             continue;
         };
         assert!(
-            stem == "main" || main.contains(&format!("\nmod {stem};")),
+            stem == "main"
+                || main.contains(&format!("\nmod {stem};"))
+                || main.contains(&format!("#[path = \"{stem}.rs\"]")),
             "tests/{stem}.rs is not a module of tests/main.rs"
         );
     }

@@ -4042,3 +4042,31 @@ pform-json-unknown = Formularz nie ma pola { $name }: kontynuuj w JSON.
 pform-json-wrong = Wartość { $name } nie pasuje do swojego pola: kontynuuj w JSON.
 tool-pick-element = Wskaż element
 tool-pick-point = Wskaż punkt
+
+action-ai-assistant = AI Integrate
+cmd-desc-ai-assistant = Chat with an AI model that works on the open project through the engine commands (Anthropic, OpenAI, Gemini or Ollama).
+ai-provider = Provider
+ai-model = Model
+ai-endpoint = Server
+ai-key = API key
+ai-key-note = The key stays in memory and is never saved; it is read from {$variable} when empty.
+ai-local-note = Local Ollama needs no key. Use a model that supports tools.
+ai-settings = Settings
+ai-new = New chat
+ai-stop = Stop
+ai-send = Send
+ai-stopped = Stopped.
+ai-working = Working… {$seconds} s
+ai-placeholder = Ask for something to do in the project… (Enter sends)
+ai-empty = Describe what to do and the model runs the commands. Every change is one undo step.
+
+arch-new-type = Nowy typ…
+arch-type-hint = Utwórz niezależny typ; istniejące elementy zachowają swój typ.
+arch-material-default = Nieokreślony / domyślny
+arch-create-use = Utwórz i użyj
+arch-type-error = Nie można utworzyć typu. Sprawdź, czy nazwa jest unikalna, a wymiary poprawne.
+
+wall-mode-rectangle = Prostokąt
+hint-wall-rectangle = Wskaż przeciwległe narożniki · Wpisz szerokość, Tab dla głębokości · Enter zatwierdza
+wall-rectangle-invalid = Użyj poprawnych wymiarów większych niż podwójna grubość ściany.
+tx-wall-rectangle = Utwórz prostokątne ściany

@@ -4042,3 +4042,31 @@ pform-json-unknown = The form has no field { $name }: carry on in JSON.
 pform-json-wrong = The value of { $name } does not fit its field: carry on in JSON.
 tool-pick-element = Pick Element
 tool-pick-point = Pick Point
+
+action-ai-assistant = AI Integrate
+cmd-desc-ai-assistant = Chat with an AI model that works on the open project through the engine commands (Anthropic, OpenAI, Gemini or Ollama).
+ai-provider = Provider
+ai-model = Model
+ai-endpoint = Server
+ai-key = API key
+ai-key-note = The key stays in memory and is never saved; it is read from {$variable} when empty.
+ai-local-note = Local Ollama needs no key. Use a model that supports tools.
+ai-settings = Settings
+ai-new = New chat
+ai-stop = Stop
+ai-send = Send
+ai-stopped = Stopped.
+ai-working = Working… {$seconds} s
+ai-placeholder = Ask for something to do in the project… (Enter sends)
+ai-empty = Describe what to do and the model runs the commands. Every change is one undo step.
+
+arch-new-type = New type…
+arch-type-hint = Create an independent type; existing elements keep their current type.
+arch-material-default = Unspecified / default
+arch-create-use = Create and use
+arch-type-error = Could not create the type. Check that its name is unique and its dimensions are valid.
+
+wall-mode-rectangle = Rectangle
+hint-wall-rectangle = Pick opposite corners · Type width, Tab for depth · Enter to place
+wall-rectangle-invalid = Use valid dimensions greater than twice the wall thickness.
+tx-wall-rectangle = Create rectangular walls

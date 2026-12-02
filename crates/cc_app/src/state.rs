@@ -236,6 +236,10 @@ pub struct AppState {
     pub typed: crate::tools::TypedInput,
     /// Default height for new walls.
     pub wall_height: f64,
+    /// Vertical offset of newly drawn walls above or below their base level, in meters.
+    pub wall_base_offset: f64,
+    /// Vertical offset from the selected top level, ignored for unconnected walls.
+    pub wall_top_offset: f64,
     /// Sill of the windows and niches the hosted tool places, set in the
     /// options bar (`None`: the type's; issue #304). Changing the tool or
     /// its type clears it (see [`crate::tools::hosted_sill`]).
@@ -281,6 +285,8 @@ pub struct AppState {
     pub updates: crate::update::Updates,
     /// The plugins of the plugins folder and the Plugins window.
     pub plugins: crate::plugins_ui::Plugins,
+    /// AI Integrate (see [`crate::ai_ui`]).
+    pub ai: crate::ai_ui::AiState,
     /// The 3D CraftHouse catalog and the components downloaded from it.
     pub crafthouse: crate::crafthouse::CraftHouse,
     /// The open Site Location window.
@@ -365,6 +371,8 @@ impl AppState {
             key_buffer: String::new(),
             typed: Default::default(),
             wall_height: 3.0,
+            wall_base_offset: 0.0,
+            wall_top_offset: 0.0,
             hosted_sill: None,
             tool_system: cc_core::MeasurementSystem::Metric,
             wall_location_line: Default::default(),
@@ -385,6 +393,7 @@ impl AppState {
             prefs: Default::default(),
             updates: Default::default(),
             plugins: Default::default(),
+            ai: Default::default(),
             crafthouse: Default::default(),
             site: None,
             thumbnail_jobs: Vec::new(),
@@ -586,9 +595,11 @@ impl AppState {
     }
 
     /// The tool takes two typed lengths (Tab switches between them): a door
-    /// or window's distances from the start and from the end of its wall.
+    /// or window's distances from the start and from the end of its wall,
+    /// or the width and depth of a wall rectangle.
     pub fn typing_two_lengths(&self) -> bool {
         matches!(self.tool, Tool::Hosted { .. })
+            || (matches!(self.tool, Tool::Wall { .. }) && self.wall_mode == crate::tools::WallMode::Rectangle)
     }
 
     pub fn set_tool(&mut self, tool: Tool) {

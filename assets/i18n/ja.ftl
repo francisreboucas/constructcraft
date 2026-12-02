@@ -4042,3 +4042,31 @@ pform-json-unknown = フォームにフィールド { $name } はありません
 pform-json-wrong = { $name } の値はそのフィールドに合いません: JSON のまま続けてください。
 tool-pick-element = 要素を指定
 tool-pick-point = 点を指定
+
+action-ai-assistant = AI Integrate
+cmd-desc-ai-assistant = Chat with an AI model that works on the open project through the engine commands (Anthropic, OpenAI, Gemini or Ollama).
+ai-provider = Provider
+ai-model = Model
+ai-endpoint = Server
+ai-key = API key
+ai-key-note = The key stays in memory and is never saved; it is read from {$variable} when empty.
+ai-local-note = Local Ollama needs no key. Use a model that supports tools.
+ai-settings = Settings
+ai-new = New chat
+ai-stop = Stop
+ai-send = Send
+ai-stopped = Stopped.
+ai-working = Working… {$seconds} s
+ai-placeholder = Ask for something to do in the project… (Enter sends)
+ai-empty = Describe what to do and the model runs the commands. Every change is one undo step.
+
+arch-new-type = 新しいタイプ…
+arch-type-hint = 独立したタイプを作成します。既存の要素のタイプは変わりません。
+arch-material-default = 未指定 / 既定
+arch-create-use = 作成して使用
+arch-type-error = タイプを作成できませんでした。名前が重複していないことと寸法を確認してください。
+
+wall-mode-rectangle = 長方形
+hint-wall-rectangle = 対角の頂点を指定 · 幅を入力、Tabで奥行き · Enterで配置
+wall-rectangle-invalid = 壁の厚さの2倍より大きい有効な寸法を指定してください。
+tx-wall-rectangle = 長方形の壁を作成

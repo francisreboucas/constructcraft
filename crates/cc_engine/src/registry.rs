@@ -220,7 +220,10 @@ registry![
         query::ScheduleTable,
     ],
     "Creating elements" => [
+        architectural_types::WallTypeCreate,
+        architectural_types::WindowTypeCreate,
         create::WallCreate,
+        wall_rectangle::WallRectangleCreate,
         curtain::CurtainTypeCreate,
         curtain::CurtainGet,
         curtain::CurtainGridSet,

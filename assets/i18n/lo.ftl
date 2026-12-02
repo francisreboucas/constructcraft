@@ -4044,3 +4044,31 @@ pform-json-unknown = ແບບຟອມບໍ່ມີຊ່ອງ { $name }: �
 pform-json-wrong = ຄ່າຂອງ { $name } ບໍ່ເໝາະກັບຊ່ອງຂອງມັນ: ສືບຕໍ່ໃນ JSON.
 tool-pick-element = ຊີ້ເລືອກອົງປະກອບ
 tool-pick-point = ຊີ້ເລືອກຈຸດ
+
+action-ai-assistant = AI Integrate
+cmd-desc-ai-assistant = Chat with an AI model that works on the open project through the engine commands (Anthropic, OpenAI, Gemini or Ollama).
+ai-provider = Provider
+ai-model = Model
+ai-endpoint = Server
+ai-key = API key
+ai-key-note = The key stays in memory and is never saved; it is read from {$variable} when empty.
+ai-local-note = Local Ollama needs no key. Use a model that supports tools.
+ai-settings = Settings
+ai-new = New chat
+ai-stop = Stop
+ai-send = Send
+ai-stopped = Stopped.
+ai-working = Working… {$seconds} s
+ai-placeholder = Ask for something to do in the project… (Enter sends)
+ai-empty = Describe what to do and the model runs the commands. Every change is one undo step.
+
+arch-new-type = ປະເພດໃໝ່…
+arch-type-hint = ສ້າງປະເພດແຍກຕ່າງຫາກ; ອົງປະກອບເກົ່າຮັກສາປະເພດເດີມ.
+arch-material-default = ບໍ່ລະບຸ / ຄ່າເລີ່ມຕົ້ນ
+arch-create-use = ສ້າງ ແລະ ໃຊ້
+arch-type-error = ບໍ່ສາມາດສ້າງປະເພດໄດ້. ກວດສອບວ່າຊື່ບໍ່ຊ້ຳ ແລະ ຂະໜາດຖືກຕ້ອງ.
+
+wall-mode-rectangle = ສີ່ຫຼ່ຽມ
+hint-wall-rectangle = ເລືອກມຸມກົງກັນຂ້າມ · ປ້ອນຄວາມກວ້າງ, Tab ສຳລັບຄວາມເລິກ · Enter ເພື່ອວາງ
+wall-rectangle-invalid = ໃຊ້ຂະໜາດທີ່ຖືກຕ້ອງທີ່ໃຫຍ່ກວ່າສອງເທົ່າຂອງຄວາມໜາຝາ.
+tx-wall-rectangle = ສ້າງຝາສີ່ຫຼ່ຽມ

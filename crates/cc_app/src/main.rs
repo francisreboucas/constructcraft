@@ -4,7 +4,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+mod ai_ui;
 mod app;
+#[path = "architectural-types.rs"]
+mod architectural_types;
 mod bracing_ui;
 mod browser;
 mod browser_org_dialog;
@@ -103,8 +106,12 @@ mod update_install;
 mod view3d;
 mod view_cube;
 mod visual_style_ui;
+#[path = "wall-constraints.rs"]
+mod wall_constraints;
 mod wall_framing_ui;
 mod wall_profile_ui;
+#[path = "wall-rectangle.rs"]
+mod wall_rectangle;
 
 fn main() -> eframe::Result<()> {
     let raw: Vec<String> = std::env::args().skip(1).collect();
