@@ -1764,6 +1764,10 @@ impl<'a> Exporter<'a> {
             );
             let mut parts = cc_geom::resolve_instance(ty, def, e, Some(c), &[]);
             parts.retain(|p| !p.plan_only);
+            // The placement only turns: a mirrored component's pieces are written mirrored.
+            if c.mirrored {
+                parts = cc_geom::mirror_parts(parts);
+            }
             // Shapes mix no representation types: with any mesh piece, all pieces are face sets.
             let tessellated = parts.iter().any(|p| !p.faces.is_empty());
             let mut items = Vec::new();

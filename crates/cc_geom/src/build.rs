@@ -392,24 +392,39 @@ pub fn component_connectors(project: &Project, element: &cc_core::Element) -> Ve
     let Some(TypeData::Component { def, .. }) = project.element_type(element.type_id).map(|t| &t.data) else {
         return Vec::new();
     };
-    let rot = DVec2::from_angle(c.rotation_deg.to_radians());
     let z = project.level_elevation(element.level) + c.base_offset;
     def.resolve_connectors(&c.overrides)
         .into_iter()
         .map(|k| {
             let d = k.direction.vector();
-            let plan = c.position + rot.rotate(k.point.truncate());
+            let plan = c.to_world(k.point.truncate());
             WorldConnector {
                 index: k.index,
                 name: k.name,
                 system: k.system,
                 point: plan.extend(z + k.point.z),
-                direction: rot.rotate(d.truncate()).extend(d.z),
+                direction: c.direction_to_world(d.truncate()).extend(d.z),
                 vertical: k.direction.is_vertical(),
                 diameter: k.diameter,
             }
         })
         .filter(|k| k.point.is_finite())
+        .collect()
+}
+
+/// Pieces in a component's frame flipped across its X axis (y negated), the
+/// outlines and faces walked the other way so they keep their orientation.
+pub fn mirror_parts(parts: Vec<cc_core::component::ComponentPart>) -> Vec<cc_core::component::ComponentPart> {
+    parts
+        .into_iter()
+        .map(|mut p| {
+            p.footprint = p.footprint.iter().rev().map(|q| DVec2::new(q.x, -q.y)).collect();
+            for face in &mut p.faces {
+                face.reverse();
+                face.iter_mut().for_each(|v| v.y = -v.y);
+            }
+            p
+        })
         .collect()
 }
 
@@ -420,17 +435,18 @@ fn place_parts(
     component: &cc_core::Component,
     parts: Vec<cc_core::component::ComponentPart>,
 ) -> Vec<cc_core::component::ComponentPart> {
-    let rot = DVec2::from_angle(component.rotation_deg.to_radians());
     let z = project.level_elevation(element.level) + component.base_offset;
+    let parts = if component.mirrored { mirror_parts(parts) } else { parts };
+    let place = cc_core::PlanTransform { mirror: false, ..component.placement() };
     parts
         .into_iter()
         .map(|mut p| {
-            p.footprint = p.footprint.iter().map(|q| component.position + rot.rotate(*q)).collect();
+            p.footprint = p.footprint.iter().map(|q| place.apply(*q)).collect();
             p.z0 += z;
             p.z1 += z;
             for face in &mut p.faces {
                 for v in face.iter_mut() {
-                    *v = (component.position + rot.rotate(v.truncate())).extend(v.z + z);
+                    *v = place.apply(v.truncate()).extend(v.z + z);
                 }
             }
             p

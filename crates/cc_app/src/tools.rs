@@ -661,7 +661,6 @@ fn selected_hotspots(state: &AppState) -> Vec<(ElementId, String, DVec2, f64, cc
             let e = p.element(*id)?;
             let ElementKind::Component(c) = &e.kind else { return None };
             let cc_core::TypeData::Component { def, .. } = &p.element_type(e.type_id)?.data else { return None };
-            let rot = DVec2::from_angle(c.rotation_deg.to_radians());
             let base = p.level_elevation(e.level) + c.base_offset;
             let positions = def.hotspot_positions(&c.hotspots);
             Some(
@@ -671,7 +670,7 @@ fn selected_hotspots(state: &AppState) -> Vec<(ElementId, String, DVec2, f64, cc
                         let at = positions.get(&h.name)?;
                         let [r, g, b, a] = h.color;
                         let color = Color32::from_rgba_unmultiplied(r, g, b, a);
-                        Some((*id, h.name.clone(), c.position + rot.rotate(at.truncate()), base + at.z, h.shape, color))
+                        Some((*id, h.name.clone(), c.to_world(at.truncate()), base + at.z, h.shape, color))
                     })
                     .collect::<Vec<_>>(),
             )
