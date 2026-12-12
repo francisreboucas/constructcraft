@@ -68,8 +68,9 @@ impl Command for ElementsDelete {
     }
 }
 
-/// Move elements by `delta` (walls take their doors and windows; doors and
-/// windows alone slide along their wall).
+/// Move elements by `delta` (walls take their doors and windows, pipes their
+/// valves; doors and windows alone slide along their wall, valves alone along
+/// their pipe, to the point moved projected onto it).
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ElementsMove {

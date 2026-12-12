@@ -369,6 +369,27 @@ impl crate::EditCtx<'_> {
                 changed.push(id);
             }
         }
+        // Valves transformed without their pipe slide along it, to the image of
+        // their point projected onto the run.
+        let slid: Vec<(ElementId, f64)> = set
+            .iter()
+            .filter_map(|id| match self.project().element(*id).map(|e| &e.kind) {
+                Some(ElementKind::Valve(v)) if !set.contains(&v.host) => {
+                    let (_, run) = self.project().valve_host(v)?;
+                    Some((*id, v.at_after(run, t)))
+                }
+                _ => None,
+            })
+            .collect();
+        for (id, at) in slid {
+            let Some(ElementKind::Valve(v)) = self.element_mut(id).map(|e| &mut e.kind) else { continue };
+            if (v.at - at).abs() > 1e-12 {
+                v.at = at;
+                if !changed.contains(&id) {
+                    changed.push(id);
+                }
+            }
+        }
         // The stems of the valves on transformed pipes keep pointing at the same thing.
         if t.mirror || t.angle.abs() > 1e-12 {
             let turned: Vec<(ElementId, f64)> = runs
@@ -610,11 +631,20 @@ impl crate::EditCtx<'_> {
                     p.cap = remap.get(&r.cap).map(|n| crate::pile::PileCapRef { cap: *n, ..r });
                 }
             }
-            // Copied valves sit on the copies of their pipes, else on the pipe they came from;
+            // Copied valves sit on the copies of their pipes, else on the pipe they came from
+            // (slid along it to the image of their point projected onto the run);
             // on a copy, their stems point at the image of what they pointed at.
             for id in &created[first..] {
                 let Some(ElementKind::Valve(v)) = self.project().element(*id).map(|e| &e.kind) else { continue };
-                let Some(n) = remap.get(&v.host).copied() else { continue };
+                let Some(n) = remap.get(&v.host).copied() else {
+                    let host = set.iter().find(|e| e.id == v.host).or_else(|| self.project().element(v.host));
+                    let Some(ElementKind::Pipe(run)) = host.map(|e| &e.kind) else { continue };
+                    let at = v.at_after(run, t);
+                    if let Some(ElementKind::Valve(v)) = self.element_mut(*id).map(|e| &mut e.kind) {
+                        v.at = at;
+                    }
+                    continue;
+                };
                 let run = set.iter().find(|e| e.id == v.host).and_then(|e| match &e.kind {
                     ElementKind::Pipe(run) => Some(run),
                     _ => None,
