@@ -861,14 +861,27 @@ pub fn run_macro_file(state: &mut AppState, path: &std::path::Path) {
     }
 }
 
+/// The file name and folder the Save As dialog starts from: a saved project
+/// offers its own file name next to itself; a new one is named after the
+/// project and goes to the projects folder (no folder here).
+fn save_as_target(path: Option<&std::path::Path>, project_name: &str) -> (String, Option<std::path::PathBuf>) {
+    let stem = path.and_then(std::path::Path::file_stem).map(|s| s.to_string_lossy()).filter(|s| !s.is_empty());
+    let name = match stem {
+        Some(stem) => format!("{stem}.ccad"),
+        None => format!("{project_name}.ccad"),
+    };
+    let dir =
+        path.and_then(std::path::Path::parent).filter(|d| !d.as_os_str().is_empty()).map(std::path::Path::to_path_buf);
+    (name, dir)
+}
+
 pub fn save(state: &mut AppState, save_as: bool) -> bool {
     let path = match (&state.session.doc.path, save_as) {
         (Some(p), false) => p.clone(),
         _ => {
-            let name = format!("{}.ccad", state.project().info.name);
-            // A saved project is saved again next to itself; a new one in the projects folder.
+            let (name, dir) = save_as_target(state.session.doc.path.as_deref(), &state.project().info.name);
             let mut dialog = file_dialog(state).set_file_name(name);
-            if let Some(dir) = state.session.doc.path.as_deref().and_then(std::path::Path::parent) {
+            if let Some(dir) = dir {
                 dialog = dialog.set_directory(dir);
             }
             let Some(mut p) = dialog.save_file() else { return false };
@@ -1440,6 +1453,20 @@ pub fn terrain_on_level(state: &AppState) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn save_as_starts_from_the_open_file() {
+        use std::path::{Path, PathBuf};
+        let open = Path::new("/home/user/projects/Casa Silva.ccad");
+        let (name, dir) = save_as_target(Some(open), "Novo Projeto");
+        assert_eq!(name, "Casa Silva.ccad");
+        assert_eq!(dir, Some(PathBuf::from("/home/user/projects")));
+        // A file opened under another extension keeps its name as a project.
+        let (name, _) = save_as_target(Some(Path::new("/tmp/model.ifc")), "Novo Projeto");
+        assert_eq!(name, "model.ccad");
+        // A new project is named after the project, in the projects folder.
+        assert_eq!(save_as_target(None, "Novo Projeto"), ("Novo Projeto.ccad".to_string(), None));
+    }
 
     #[test]
     fn open_takes_projects_and_ifc_files() {
