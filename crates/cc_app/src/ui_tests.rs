@@ -10601,6 +10601,113 @@ fn chosen_fonts_are_painted() {
     assert!((last - expected).abs() < 1.0, "the screen's width {last}, the drawing's {expected}");
 }
 
+/// Align picks and shows the exact line a click takes: near a wall's face
+/// the face, in the middle its center, also of a component none of whose
+/// lines are near; the reference is left out of the second pick.
+#[test]
+fn align_picks_sides_centers_and_lines() {
+    use glam::DVec2;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e:?}"))["id"].as_u64().map(cc_core::ElementId)
+    };
+    run(&mut state, "project_new", serde_json::json!({}));
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id).unwrap();
+    let wall = run(&mut state, "wall_create", serde_json::json!({"start": [0, 0], "end": [0, 6]})).unwrap();
+    let grid = run(&mut state, "grid_create", serde_json::json!({"start": [0, -3], "end": [0, 9]})).unwrap();
+    state.active_view = Some(plan);
+    state.session.geometry();
+    let drawing = state.drawing(plan).unwrap();
+    let edges = state.session.geom().plan_edges(wall);
+    let face = edges.iter().map(|(a, _)| a.x).fold(0.0, f64::max);
+    let tol = face * 0.3;
+    let pick = |at: DVec2, but| crate::modify::align_pick(&state, &drawing, at, tol, (but, None));
+    let (id, line) = pick(DVec2::new(face, 2.0), None).unwrap();
+    assert!(id == wall && !line.center, "{line:?}");
+    let (id, _) = pick(DVec2::new(0.0, 2.0), None).unwrap();
+    assert_eq!(id, grid, "the line is clicked first");
+    let (id, line) = pick(DVec2::new(0.0, 2.0), Some(grid)).unwrap();
+    assert!(id == wall && line.center, "{line:?}");
+}
+
+/// Once the reference is picked, Align offers only what a click can move
+/// onto it: of a window, a line across its wall, not a side along it; no
+/// arc onto a straight line, but an arc onto a concentric one.
+#[test]
+fn align_offers_only_what_a_click_can_move() {
+    use cc_core::wall_ops::Path;
+    use glam::DVec2;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e:?}"))["id"].as_u64().map(cc_core::ElementId)
+    };
+    run(&mut state, "project_new", serde_json::json!({}));
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id).unwrap();
+    let wall = run(&mut state, "wall_create", serde_json::json!({"start": [0, 0], "end": [8, 0]})).unwrap();
+    let window = run(&mut state, "window_create", serde_json::json!({"wall": wall.0, "point": [2, 0]})).unwrap();
+    let quarter = (std::f64::consts::FRAC_PI_2 / 4.0).tan();
+    let arc = serde_json::json!({"start": [14, 0], "end": [10, 4], "bulge": quarter});
+    let arc_wall = run(&mut state, "wall_create", arc).unwrap();
+    state.active_view = Some(plan);
+    state.session.geometry();
+    let drawing = state.drawing(plan).unwrap();
+    let sides = state.session.geom().plan_edges(window);
+    let face = sides.iter().flat_map(|(a, b)| [a.y, b.y]).fold(0.0, f64::max);
+    let tol = 0.02;
+    let pick = |at: DVec2, onto: Option<&Path>| crate::modify::align_pick(&state, &drawing, at, tol, (None, onto));
+    // On the window's side along the wall, a bit off its middle.
+    let at = DVec2::new(2.1, face);
+    let along = |l: &cc_engine::align::AlignLine| matches!(l.path, Path::Line(a, b) if (a.y - b.y).abs() < 1e-9);
+    let line = crate::modify::align_line(&state, window, at, None).unwrap();
+    assert!(along(&line), "as reference, the side along the wall: {line:?}");
+    let across = Path::Line(DVec2::new(5.0, -3.0), DVec2::new(5.0, 3.0));
+    let line = crate::modify::align_line(&state, window, at, Some(&across)).unwrap();
+    assert!(!along(&line), "a jamb or the middle: {line:?}");
+    let picked = pick(at, Some(&across));
+    assert!(picked.is_some_and(|(id, line)| id != window || !along(&line)), "{picked:?}");
+    let parallel = Path::Line(DVec2::new(0.0, 2.0), DVec2::new(8.0, 2.0));
+    assert!(crate::modify::align_line(&state, window, at, Some(&parallel)).is_none());
+    // The arc wall's location line, onto a straight line and onto a concentric arc.
+    let on_arc = DVec2::new(10.0, 0.0) + DVec2::from_angle(std::f64::consts::FRAC_PI_4) * 4.0;
+    assert_eq!(pick(on_arc, None).map(|p| p.0), Some(arc_wall));
+    assert_eq!(pick(on_arc, Some(&across)).map(|p| p.0), None);
+    let concentric = cc_core::arc::Arc::from_bulge(DVec2::new(16.0, 0.0), DVec2::new(10.0, 6.0), quarter).unwrap();
+    let (id, line) = pick(on_arc, Some(&Path::Arc(concentric))).unwrap();
+    assert!(id == arc_wall && matches!(line.path, Path::Arc(_)), "{line:?}");
+}
+
+/// Two clicks with Align in a plan: a column's center goes onto a wall's.
+#[test]
+fn align_clicks_put_a_column_on_the_middle_of_a_wall() {
+    use glam::DVec2;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e:?}"))["id"].as_u64().map(cc_core::ElementId)
+    };
+    run(&mut state, "project_new", serde_json::json!({}));
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id).unwrap();
+    run(&mut state, "wall_create", serde_json::json!({"start": [0, -3], "end": [0, 3]}));
+    let column = run(&mut state, "column_create", serde_json::json!({"position": [1, 0]})).unwrap();
+    state.active_view = Some(plan);
+    state.tool = crate::tools::Tool::Align;
+    let mut h = themed_harness(state, egui::vec2(800.0, 600.0), egui::Theme::Light, move |ui, state| {
+        crate::canvas::show(ui, state, plan);
+    });
+    h.run();
+    let v = h.state_mut().view2d.get_mut(&plan).unwrap();
+    (v.center, v.ppm, v.fitted) = (DVec2::ZERO, 200.0, true);
+    h.run();
+    let screen = |p: DVec2| egui::pos2(400.0 + p.x as f32 * 200.0, 300.0 - p.y as f32 * 200.0);
+    for at in [DVec2::new(0.0, 0.6), DVec2::new(1.0, 0.03)] {
+        spline_press(&mut h, screen(at), true);
+        spline_press(&mut h, screen(at), false);
+    }
+    let cc_core::ElementKind::Column(c) = &h.state().project().element(column).unwrap().kind else {
+        panic!("a column")
+    };
+    assert!(c.position.distance(DVec2::ZERO) < 1e-6, "{} {}", c.position, h.state().message);
+}
+
 /// Press an arrow key, with Shift when `far`.
 fn arrow(h: &mut Harness<'static, AppState>, key: egui::Key, far: bool) {
     let modifiers = if far { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE };
