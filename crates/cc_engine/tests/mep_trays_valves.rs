@@ -237,3 +237,52 @@ fn valves_off_pipes_are_dropped_on_load() {
     let width = huge.types.values().find_map(|t| t.tray_section()).unwrap().0;
     assert!(width <= cc_core::mep::MAX_TRAY_WIDTH);
 }
+
+/// Issue #678: a valve moved on its own slides along its pipe (the move's
+/// point projected onto the run, kept within it), and a copy alone lands on
+/// the same pipe at the projected point.
+#[test]
+fn valves_moved_alone_slide_along_their_pipe() {
+    let mut s = Session::default();
+    let pipe = id(&run(&mut s, "pipe_create", json!({"start": [0, 0], "end": [4, 0]})));
+    let valve = id(&run(&mut s, "valve_place", json!({"pipe": pipe, "distance": 1.0})));
+    let at = |s: &mut Session| num(&run(s, "element_get", json!({"id": valve}))["params"]["at"]);
+    let point = |s: &mut Session| run(s, "element_get", json!({"id": valve}))["derived"]["point"].clone();
+    // Along the pipe.
+    let out = run(&mut s, "elements_move", json!({"ids": [valve], "delta": [1.5, 0]}));
+    assert_eq!(out["changed"], json!([valve]), "{out}");
+    assert!((at(&mut s) - 2.5).abs() < 1e-9);
+    // Off the pipe: projected onto it.
+    run(&mut s, "elements_move", json!({"ids": [valve], "delta": [-1.0, 2.0]}));
+    assert!((at(&mut s) - 1.5).abs() < 1e-9);
+    let p = point(&mut s);
+    assert!((num(&p[0]) - 1.5).abs() < 1e-9 && num(&p[1]).abs() < 1e-9, "{p}");
+    // Past its end: kept on the pipe.
+    run(&mut s, "elements_move", json!({"ids": [valve], "delta": [10.0, 0]}));
+    assert!((at(&mut s) - 4.0).abs() < 1e-9);
+    // Moved with its pipe, it keeps its place along it.
+    run(&mut s, "elements_move", json!({"ids": [pipe, valve], "delta": [0, 1]}));
+    assert!((at(&mut s) - 4.0).abs() < 1e-9);
+    assert!((num(&point(&mut s)[1]) - 1.0).abs() < 1e-9);
+    // A copy alone sits on the same pipe at the projected point.
+    let copies = run(&mut s, "elements_copy", json!({"ids": [valve], "delta": [-3.0, 0.5]}));
+    let copy = copies["created"][0].as_u64().unwrap();
+    let Some(ElementKind::Valve(c)) = s.project().element(cc_core::ElementId(copy)).map(|e| &e.kind) else {
+        panic!("no valve copy: {copies}")
+    };
+    assert_eq!(c.host.0, pipe);
+    assert!((c.at - 1.0).abs() < 1e-9, "{}", c.at);
+}
+
+/// On a sloping pipe the distance is measured along the run.
+#[test]
+fn valves_slide_along_sloping_pipes() {
+    let mut s = Session::default();
+    let pipe =
+        id(&run(&mut s, "pipe_create", json!({"start": [0, 0], "end": [3, 0], "offset": 0.5, "end_offset": 4.5})));
+    let valve = id(&run(&mut s, "valve_place", json!({"pipe": pipe, "distance": 0.0})));
+    run(&mut s, "elements_move", json!({"ids": [valve], "delta": [1.5, 0]}));
+    let at = num(&run(&mut s, "element_get", json!({"id": valve}))["params"]["at"]);
+    // Half the plan length is half the true length (5 m).
+    assert!((at - 2.5).abs() < 1e-9, "{at}");
+}

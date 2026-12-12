@@ -2167,7 +2167,7 @@ No parameters.
 
 ### `elements_move`
 
-*edit* — Move elements by `delta` (walls take their doors and windows; doors and windows alone slide along their wall).
+*edit* — Move elements by `delta` (walls take their doors and windows, pipes their valves; doors and windows alone slide along their wall, valves alone along their pipe, to the point moved projected onto it).
 
 | Parameter | Type | | Description |
 |---|---|---|---|

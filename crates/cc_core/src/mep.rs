@@ -348,6 +348,21 @@ impl Valve {
         a.lerp(b, self.fraction(run))
     }
 
+    /// Its distance along `run` after it alone (not its pipe) went through
+    /// `t` in plan: its plan point's image projected onto the run and kept
+    /// within it. A riser (no length in plan) keeps it.
+    pub fn at_after(&self, run: &MepSegment, t: &crate::PlanTransform) -> f64 {
+        let axis = run.end - run.start;
+        let plan = axis.length_squared();
+        if plan < 1e-18 || !plan.is_finite() {
+            return self.at;
+        }
+        let here = run.start + axis * self.fraction(run);
+        let fraction = ((t.apply(here) - run.start).dot(axis) / plan).clamp(0.0, 1.0);
+        let at = fraction * run.length();
+        if at.is_finite() { at } else { self.at }
+    }
+
     /// Its rotation after its pipe, whose run was `run`, went through `t` in
     /// plan, so that the stem keeps pointing at the image of what it pointed
     /// at: a mirror turns it the other way, and on a riser (whose stem lies
