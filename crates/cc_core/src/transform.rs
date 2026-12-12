@@ -275,10 +275,8 @@ impl Element {
                     h.side = h.side.flipped();
                 }
             }
-            ElementKind::Component(c) => {
-                p(&mut c.position);
-                c.rotation_deg = t.apply_angle_deg(c.rotation_deg);
-            }
+            // A mirror flips the component: its image is turned the other way and mirrored.
+            ElementKind::Component(c) => c.transform(t),
         }
     }
 }
@@ -315,6 +313,24 @@ impl crate::EditCtx<'_> {
                 _ => None,
             })
             .collect();
+        // Hosted elements mirrored or turned without their wall: where their
+        // center's image falls along the wall, and the wall's direction there
+        // before and after.
+        let turned: Vec<(ElementId, f64, DVec2, DVec2)> = if t.mirror || t.angle.abs() > 1e-12 {
+            hosted
+                .iter()
+                .filter(|(_, with_wall)| !with_wall)
+                .filter_map(|(id, _)| {
+                    let h = project.element(*id)?.as_hosted()?;
+                    let w = project.element(h.host)?.as_wall()?;
+                    let (along, _) = w.project(t.apply(w.point_at(h.offset)));
+                    let along = along.clamp(0.0, w.length());
+                    along.is_finite().then(|| (*id, along, w.tangent_at(h.offset), w.tangent_at(along)))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let mut changed = Vec::new();
         let mut mirrored = std::collections::BTreeSet::new();
         for id in ids {
@@ -349,7 +365,15 @@ impl crate::EditCtx<'_> {
                 }
                 mirrored.insert(id);
             } else if let (Some(dir), Some(h)) = (host_dir, el.as_hosted_mut()) {
-                h.offset += t.translation.dot(dir);
+                if let Some((along, from, to)) = turned.iter().find(|(i, ..)| *i == id).map(|(_, a, f, t)| (*a, *f, *t))
+                {
+                    // Mirrored or turned alone: it lands where its center's image
+                    // falls on its wall, opening to the image of its side.
+                    h.offset = along;
+                    h.reorient(from, t, to);
+                } else {
+                    h.offset += t.translation.dot(dir);
+                }
             }
             changed.push(id);
         }
@@ -703,16 +727,30 @@ impl crate::EditCtx<'_> {
                         let landing = from.and_then(|w| w.as_wall()).map(|w| t.apply(w.point_at(h.offset)));
                         let target = level.unwrap_or(el.level);
                         let found = landing.and_then(|p| self.project().wall_at(target, p, h.host));
+                        let from_dir = from.and_then(|w| w.as_wall()).map_or(dir, |w| w.tangent_at(h.offset));
+                        let tangent = |p: &crate::Project, wall: ElementId, offset: f64| {
+                            p.element(wall).and_then(|w| w.as_wall()).map(|w| w.tangent_at(offset))
+                        };
                         match found {
                             Some((wall, offset)) => {
                                 c.level = target;
+                                let to = tangent(self.project(), wall, offset);
                                 if let Some(ch) = c.as_hosted_mut() {
                                     (ch.host, ch.offset) = (wall, offset);
+                                    // It opens to the image of its side, hinged at the image of its jamb.
+                                    if let Some(to) = to {
+                                        ch.reorient(from_dir, t, to);
+                                    }
                                 }
                             }
                             None if target == el.level && self.project().element(h.host).is_some() => {
+                                let offset = h.offset + t.translation.dot(dir);
+                                let to = tangent(self.project(), h.host, offset);
                                 if let Some(ch) = c.as_hosted_mut() {
-                                    ch.offset += t.translation.dot(dir);
+                                    ch.offset = offset;
+                                    if let Some(to) = to {
+                                        ch.reorient(from_dir, t, to);
+                                    }
                                 }
                             }
                             None => continue,

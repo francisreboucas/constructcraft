@@ -61,6 +61,7 @@ mod mass_labels;
 mod mass_material;
 mod material_libraries;
 mod mep_trays_valves;
+mod mirror;
 mod multi_edit;
 mod niche;
 mod obj;

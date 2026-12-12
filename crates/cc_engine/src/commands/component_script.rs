@@ -13,7 +13,7 @@ use crate::t;
 use cc_core::component::{ComponentItem, ComponentShape, DetailLevels};
 use cc_core::component_script::{MAX_SCRIPT_LEN, MAX_TEXT_LEN, color_text};
 use cc_core::{ComponentDef, ComponentParam, ElementId, ElementKind, ElementTypeId, ParamKind, Project, TypeData};
-use glam::{DVec2, DVec3};
+use glam::DVec3;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -679,8 +679,7 @@ impl Command for ComponentHotspotMove {
         }
         let local = if self.world {
             let z = p.level_elevation(e.level) + c.base_offset;
-            let plan = DVec2::from_angle(-c.rotation_deg.to_radians()).rotate(point.truncate() - c.position);
-            plan.extend(point.z - z)
+            c.to_local(point.truncate()).extend(point.z - z)
         } else {
             point
         };

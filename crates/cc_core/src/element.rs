@@ -703,6 +703,20 @@ pub struct Hosted {
     pub flip_hand: bool,
 }
 
+impl Hosted {
+    /// Set the flips so that the opening, standing on a wall running along
+    /// `from` and then moved by `t` onto a wall running along `to`, opens to
+    /// the image of the side it opened to and keeps the image of its hinge
+    /// (a mirror swaps the hand; a wall walked the other way swaps both).
+    pub fn reorient(&mut self, from: DVec2, t: &crate::PlanTransform, to: DVec2) {
+        let sign = |flip: bool| if flip { -1.0 } else { 1.0 };
+        let facing = t.apply_vector(from.perp() * sign(self.flip_facing));
+        let hand = t.apply_vector(from * sign(self.flip_hand));
+        self.flip_facing = facing.dot(to.perp()) < 0.0;
+        self.flip_hand = hand.dot(to) < 0.0;
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Floor {
     /// Boundary sketch (closed polygon, either winding).
@@ -2466,4 +2480,44 @@ pub struct Component {
     /// Hotspots moved away from where the type has them (component frame).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub hotspots: std::collections::BTreeMap<String, [f64; 3]>,
+    /// Flipped across its own X axis (its frame's y negated) before turning:
+    /// the mirror image of the component, as the Mirror tool makes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mirrored: bool,
+}
+
+impl Component {
+    /// Where the component's frame goes in plan: flipped when `mirrored`,
+    /// turned by `rotation_deg`, moved to `position`.
+    pub fn placement(&self) -> crate::PlanTransform {
+        crate::PlanTransform {
+            angle: self.rotation_deg.to_radians(),
+            mirror: self.mirrored,
+            translation: self.position,
+        }
+    }
+
+    /// A plan point of the component's frame in the world.
+    pub fn to_world(&self, local: DVec2) -> DVec2 {
+        self.placement().apply(local)
+    }
+
+    /// A plan direction of the component's frame in the world.
+    pub fn direction_to_world(&self, local: DVec2) -> DVec2 {
+        self.placement().apply_vector(local)
+    }
+
+    /// A world plan point in the component's frame.
+    pub fn to_local(&self, world: DVec2) -> DVec2 {
+        let d = DVec2::from_angle(-self.rotation_deg.to_radians()).rotate(world - self.position);
+        if self.mirrored { DVec2::new(d.x, -d.y) } else { d }
+    }
+
+    /// Move, turn or mirror the component (a mirror flips it, see [`Self::mirrored`]).
+    pub fn transform(&mut self, t: &crate::PlanTransform) {
+        // t ∘ (R(θ)·Mᵐ) = R(t(θ))·M^(m ⊕ mirror): reflecting turns θ into 2α − θ.
+        self.position = t.apply(self.position);
+        self.rotation_deg = t.apply_angle_deg(self.rotation_deg);
+        self.mirrored ^= t.mirror;
+    }
 }
