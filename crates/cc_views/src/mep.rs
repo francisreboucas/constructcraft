@@ -40,11 +40,12 @@ pub(crate) fn services(
     let ctx = TagCtx { project, geom, scale: view.scale, placements: &view.tags, types: &view.tag_types, label };
     let ctx = &ctx;
     let mm = ctx.mm();
+    let depth = Depth::of(project, level, view);
     // Cable trays first: conduits and devices are drawn over them.
     if matches!(discipline, D::Electrical | D::Communications) {
         for e in project.elements.values() {
-            if let (ElementKind::CableTray(_), Some(s)) = (&e.kind, project.segment_at(e, level)) {
-                tray(d, ctx, e, &s);
+            if let (ElementKind::CableTray(_), Some((s, beyond))) = (&e.kind, depth.segment(project, e, level)) {
+                tray(d, ctx, e, &s, beyond);
             }
         }
     }
@@ -55,19 +56,20 @@ pub(crate) fn services(
     for e in project.elements.values() {
         match (&e.kind, discipline) {
             (ElementKind::Pipe(_), D::Plumbing) | (ElementKind::Conduit(_), D::Electrical) => {
-                // The level's runs and the risers of other levels passing through it.
-                if let Some(s) = project.segment_at(e, level) {
-                    segment(d, ctx, e, &s, cut_height);
+                // The level's runs, the risers of other levels passing through it
+                // and, with a view depth, the runs seen below its floor.
+                if let Some((s, beyond)) = depth.segment(project, e, level) {
+                    segment(d, ctx, e, &s, (cut_height, beyond));
                 }
             }
             (ElementKind::Conduit(_), D::Communications) if cabling(e) => {
-                if let Some(s) = project.segment_at(e, level) {
-                    segment(d, ctx, e, &s, cut_height);
+                if let Some((s, beyond)) = depth.segment(project, e, level) {
+                    segment(d, ctx, e, &s, (cut_height, beyond));
                 }
             }
             (ElementKind::LightningConductor(c), D::Lightning) => {
-                if let Some(s) = project.segment_at(e, level) {
-                    conductor(d, project, geom, e, &s, c.role, mm);
+                if let Some((s, beyond)) = depth.segment(project, e, level) {
+                    conductor(d, project, geom, e, &s, (c.role, beyond), mm);
                 }
             }
             (ElementKind::Component(c), D::Electrical | D::Communications | D::Lightning) if e.level == level => {
@@ -90,13 +92,74 @@ pub(crate) fn services(
         }
     }
     for f in plan_fittings(geom, level, discipline) {
-        fitting(d, project, f, mm);
+        fitting(d, project, f, (mm, depth.beyond(f.point.z)));
         if view.fitting_tags {
             fitting_tag(d, ctx, view, f);
         }
     }
+    // The fittings of other levels' runs seen below the floor, untagged.
+    let category = fitting_category(discipline);
+    for f in geom.mep.fittings.iter().filter(|f| f.level != level && Some(f.category) == category) {
+        if depth.reaches(f.point.z) {
+            fitting(d, project, f, (mm, true));
+        }
+    }
     if discipline == MepDiscipline::Plumbing {
-        valves(d, project, geom, level, mm);
+        valves(d, project, geom, level, &depth, mm);
+    }
+}
+
+/// The view depth of a services plan: what lies under its level's floor
+/// down to the depth is seen beyond, dashed.
+struct Depth {
+    /// The level's elevation.
+    floor: f64,
+    /// The bottom of the view depth (`None`: the plan has none).
+    bottom: Option<f64>,
+}
+
+impl Depth {
+    fn of(project: &Project, level: LevelId, view: &cc_core::View) -> Self {
+        let floor = project.level_elevation(level);
+        Depth { floor, bottom: view.kind.view_depth().map(|d| floor - d).filter(|z| z.is_finite()) }
+    }
+
+    /// Whether elevation `z` lies under the floor within the view depth.
+    fn reaches(&self, z: f64) -> bool {
+        self.bottom.is_some_and(|bottom| z >= bottom - 1e-6 && z < self.floor - 1e-6)
+    }
+
+    /// Whether something whose top is at `z` is seen beyond: under the
+    /// floor of a plan with a view depth.
+    fn beyond(&self, z: f64) -> bool {
+        self.bottom.is_some() && z < self.floor - 1e-6
+    }
+
+    /// Run `e` as the plan of `level` sees it, its elevations above the
+    /// level, and whether it is seen beyond: the level's runs and the risers
+    /// through it ([`Project::segment_at`]), and with a view depth the runs
+    /// of other levels lying wholly under the floor and reaching the depth.
+    /// A run wholly under the floor is seen beyond, its level's too.
+    fn segment(&self, project: &Project, e: &Element, level: LevelId) -> Option<(cc_core::MepSegment, bool)> {
+        let s = match project.segment_at(e, level) {
+            Some(s) => s,
+            None => {
+                self.bottom?;
+                let s = e.as_segment()?;
+                let shift = project.level_elevation(e.level) - self.floor;
+                let top = s.start_offset.max(s.end_offset) + shift;
+                if !(shift.is_finite() && self.reaches(self.floor + top)) {
+                    return None;
+                }
+                cc_core::MepSegment {
+                    start_offset: s.start_offset + shift,
+                    end_offset: s.end_offset + shift,
+                    ..s.clone()
+                }
+            }
+        };
+        let beyond = self.beyond(self.floor + s.start_offset.max(s.end_offset));
+        Some((s, beyond))
     }
 }
 
@@ -107,13 +170,18 @@ pub fn plan_fittings(
     level: LevelId,
     discipline: MepDiscipline,
 ) -> impl Iterator<Item = &cc_geom::mep_net::Fitting> {
-    let category = match discipline {
+    let category = fitting_category(discipline);
+    geom.mep.fittings.iter().filter(move |f| f.level == level && Some(f.category) == category)
+}
+
+/// The category of the fittings a services plan of `discipline` shows.
+fn fitting_category(discipline: MepDiscipline) -> Option<cc_core::Category> {
+    match discipline {
         MepDiscipline::Plumbing => Some(cc_core::Category::Pipe),
         MepDiscipline::Electrical => Some(cc_core::Category::Conduit),
         MepDiscipline::Lightning => Some(cc_core::Category::LightningConductor),
         MepDiscipline::Communications => None,
-    };
-    geom.mep.fittings.iter().filter(move |f| f.level == level && Some(f.category) == category)
+    }
 }
 
 /// The services plan that shows devices of a family of systems.
@@ -136,16 +204,17 @@ fn conductor(
     geom: &ModelGeometry,
     e: &Element,
     s: &cc_core::MepSegment,
-    role: ConductorRole,
+    (role, beyond): (ConductorRole, bool),
     mm: f64,
 ) {
     let Some(g) = geom.segments.get(&e.id) else { return };
     let color = project.system_color(e);
+    let style = if beyond { LineStyle::Hidden } else { LineStyle::Projection };
     if s.is_vertical() {
         let r = 1.2 * mm;
         let pts = circle(s.start, r);
         d.fill(pts.clone(), [color[0], color[1], color[2], 255], Some(e.id));
-        d.polyline(&pts, true, LineStyle::Projection, Some(e.id));
+        d.polyline(&pts, true, style, Some(e.id));
         d.line(s.start + DVec2::new(-r, r) * 1.6, s.start + DVec2::new(r, -r) * 1.6, LineStyle::Thin, Some(e.id));
         return;
     }
@@ -153,18 +222,19 @@ fn conductor(
         d.line(s.start, s.end, LineStyle::Hidden, Some(e.id));
         return;
     }
-    band(d, s.start, s.end, g.diameter.max(0.5 * mm), color, LineStyle::Projection, e);
+    band(d, s.start, s.end, g.diameter.max(0.5 * mm), color, style, e);
 }
 
-/// The valves on the pipes seen from `level`: on its own runs, and on risers
-/// through it between its floor and the level above.
-fn valves(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry, level: LevelId, mm: f64) {
+/// The valves on the pipes seen from `level`: on its own runs, on risers
+/// through it between its floor and the level above, and within its view depth.
+fn valves(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry, level: LevelId, depth: &Depth, mm: f64) {
     let (floor, top) =
         (project.level_elevation(level), project.level_elevation(level) + project.level_height(level, 3.0));
     for v in geom.valves.values() {
         let Some(host) = project.element(v.host) else { continue };
-        let seen =
-            host.level == level || (project.segment_at(host, level).is_some() && (floor..top).contains(&v.point.z));
+        let seen = host.level == level
+            || (project.segment_at(host, level).is_some() && (floor..top).contains(&v.point.z))
+            || depth.reaches(v.point.z);
         if !seen {
             continue;
         }
@@ -321,14 +391,15 @@ fn fitting_tag(d: &mut Drawing2D, ctx: &TagCtx, view: &cc_core::View, f: &cc_geo
 /// A cable tray run in an electrical plan: its outline as wide as the tray,
 /// lightly tinted in its circuit's color, with the rungs of a ladder tray
 /// and its tag; a vertical tray shows its section crossed.
-fn tray(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, s: &cc_core::MepSegment) {
+fn tray(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, s: &cc_core::MepSegment, beyond: bool) {
     let (project, mm) = (ctx.project, ctx.mm());
     let Some(g) = ctx.geom.segments.get(&e.id) else { return };
     let Some(section) = g.tray else { return };
     let c = project.system_color(e);
     let tint = |v: u8| (255.0 - (255.0 - v as f64) * 0.25) as u8;
     let fill = [tint(c[0]), tint(c[1]), tint(c[2]), 255];
-    let style = if s.start_offset.max(s.end_offset) < IN_FLOOR { LineStyle::Hidden } else { LineStyle::Projection };
+    let hidden = beyond || s.start_offset.max(s.end_offset) < IN_FLOOR;
+    let style = if hidden { LineStyle::Hidden } else { LineStyle::Projection };
     let (w, h) = (section.width * 0.5, section.height * 0.5);
     if s.is_vertical() {
         let o = s.start;
@@ -367,8 +438,9 @@ fn tray(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, s: &cc_core::MepSegment) {
 }
 
 /// A fitting in plan: a dot in the system's color on pipes; on conduits, a
-/// box where three or more runs meet (elbows and couplings show as the runs).
-fn fitting(d: &mut Drawing2D, project: &Project, f: &cc_geom::mep_net::Fitting, mm: f64) {
+/// box where three or more runs meet (elbows and couplings show as the runs);
+/// outlined dashed when seen `beyond`, under the floor within the view depth.
+fn fitting(d: &mut Drawing2D, project: &Project, f: &cc_geom::mep_net::Fitting, (mm, beyond): (f64, bool)) {
     use cc_geom::mep_net::FittingKind as K;
     let id = f.runs.first().copied();
     let c = DVec2::new(f.point.x, f.point.y);
@@ -378,7 +450,7 @@ fn fitting(d: &mut Drawing2D, project: &Project, f: &cc_geom::mep_net::Fitting, 
             let square =
                 vec![c + DVec2::new(-h, -h), c + DVec2::new(h, -h), c + DVec2::new(h, h), c + DVec2::new(-h, h)];
             d.fill(square.clone(), [255, 255, 255, 255], id);
-            d.polyline(&square, true, LineStyle::Projection, id);
+            d.polyline(&square, true, if beyond { LineStyle::Hidden } else { LineStyle::Projection }, id);
         }
         (cc_core::Category::Conduit, _) => {}
         _ => {
@@ -390,7 +462,7 @@ fn fitting(d: &mut Drawing2D, project: &Project, f: &cc_geom::mep_net::Fitting, 
             let color = f.system.and_then(|s| project.system(s)).map_or(fallback, |s| s.color());
             let pts = circle(c, f.diameter().max(0.8 * mm) * 0.75);
             d.fill(pts.clone(), [color[0], color[1], color[2], 255], id);
-            d.polyline(&pts, true, LineStyle::Thin, id);
+            d.polyline(&pts, true, if beyond { LineStyle::Hidden } else { LineStyle::Thin }, id);
         }
     }
 }
@@ -411,15 +483,16 @@ fn circle(c: DVec2, r: f64) -> Vec<DVec2> {
 
 /// Run `e` with its elevations `s` above the plan's level, and its tag
 /// (its systems' codes and diameter, the slope of a sloped pipe; see
-/// [`cc_core::tag::TagTarget::default_style`]).
-fn segment(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, s: &cc_core::MepSegment, cut_height: f64) {
+/// [`cc_core::tag::TagTarget::default_style`]); dashed when seen `beyond`,
+/// under the floor within the plan's view depth.
+fn segment(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, s: &cc_core::MepSegment, (cut_height, beyond): (f64, bool)) {
     let (project, mm) = (ctx.project, ctx.mm());
     let Some(g) = ctx.geom.segments.get(&e.id) else { return };
     let color = project.system_color(e);
     let conduit = matches!(e.kind, ElementKind::Conduit(_));
     // Pipes above the cut plane are dashed; conduits only when they run in the floor.
     let above = !conduit && s.start_offset.min(s.end_offset) > cut_height;
-    let style = if above || (conduit && s.start_offset.max(s.end_offset) < IN_FLOOR) {
+    let style = if beyond || above || (conduit && s.start_offset.max(s.end_offset) < IN_FLOOR) {
         LineStyle::Hidden
     } else {
         LineStyle::Projection
@@ -648,6 +721,7 @@ mod tests {
                     structure_tags: false,
                     mep,
                     underlay: Default::default(),
+                    view_depth: None,
                 },
             )
         };
@@ -722,6 +796,7 @@ mod tests {
                 structure_tags: false,
                 mep: Some(MepDiscipline::Plumbing),
                 underlay: Default::default(),
+                view_depth: None,
             },
             ..plan(None)
         };
@@ -823,6 +898,7 @@ mod tests {
                     structure_tags: false,
                     mep: Some(mep),
                     underlay: Default::default(),
+                    view_depth: None,
                 },
             )
         };
@@ -917,6 +993,7 @@ mod tests {
                 structure_tags: false,
                 mep: Some(mep),
                 underlay: Default::default(),
+                view_depth: None,
             };
             cc_core::View::new(cc_core::ViewId(999), "", 50, kind)
         };

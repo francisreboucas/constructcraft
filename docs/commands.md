@@ -3739,7 +3739,7 @@ No parameters.
 
 ### `view_set`
 
-*edit* — Change a view: name, scale, phase and phase filter, and its `params` as `view_get` shows them (merged: cut height, section depth, legend types, schedule fields, sort, filter and totals, sheet number and size, viewport positions…), the crop, the sun, the render settings and the shading.
+*edit* — Change a view: name, scale, phase and phase filter, and its `params` as `view_get` shows them (merged: cut height, a floor plan's `view_depth` (meters below its level, more than 0 and at most 100, or `null` for none: what lies under the level's floor down to it is drawn dashed, as seen beyond, in services plans), section depth, legend types, schedule fields, sort, filter and totals, sheet number and size, viewport positions…), the crop, the sun, the render settings and the shading.
 
 | Parameter | Type | | Description |
 |---|---|---|---|

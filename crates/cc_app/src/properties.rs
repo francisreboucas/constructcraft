@@ -1374,6 +1374,37 @@ fn top_rows(ui: &mut Ui, state: &mut AppState, el: &Element, top: cc_core::WallT
     }
 }
 
+/// A floor plan's View Depth (what lies under its level's floor down to the
+/// depth is drawn as seen beyond) for its Extents section: a switch and the
+/// depth below the level.
+fn view_depth_rows(ui: &mut Ui, state: &mut AppState, id: ViewId) {
+    let Some(view) = state.project().view(id) else { return };
+    let ViewKind::FloorPlan { view_depth, .. } = view.kind else { return };
+    let mut on = view_depth.is_some();
+    let r =
+        row(ui, &t!("prop-view-depth"), |ui| crate::table::checkbox(ui, &mut on)).on_hover_text(t!("tip-view-depth"));
+    if r.changed() {
+        crate::engine_edit::view(state, id, None, |v| {
+            if let ViewKind::FloorPlan { view_depth, .. } = &mut v.kind {
+                *view_depth = on.then_some(1.0);
+            }
+        });
+    }
+    if let Some(mut depth) = view_depth {
+        let r = row(ui, &t!("prop-view-depth-distance"), |ui| {
+            ui.add(crate::properties::length_drag(&mut depth).speed(0.01).range(0.01..=cc_core::MAX_VIEW_DEPTH))
+        });
+        if r.changed() {
+            crate::engine_edit::view(state, id, Some(key((id, "view-depth"))), |v| {
+                if let ViewKind::FloorPlan { view_depth, .. } = &mut v.kind {
+                    *view_depth = Some(depth);
+                }
+            });
+        }
+        finish(state, &r);
+    }
+}
+
 /// The rows of an underlay ([`cc_core::Underlay`]): the plan below and the
 /// plan above (none, the next level, or a level), each looking down or up,
 /// and whether it is printed. `own` is the view's level (left out of the
@@ -3654,6 +3685,7 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
                     });
                 }
                 finish(state, &r);
+                view_depth_rows(ui, state, id);
             });
             // Other levels' plans under this one.
             if let Some(u) = view.kind.underlay() {

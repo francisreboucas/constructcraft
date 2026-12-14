@@ -955,6 +955,12 @@ impl Project {
                         repairs += 1;
                     }
                 }
+                ViewKind::FloorPlan { view_depth, .. } => {
+                    if view_depth.is_some_and(|d| !crate::valid_view_depth(d)) {
+                        *view_depth = None;
+                        repairs += 1;
+                    }
+                }
                 ViewKind::Legend { types } => {
                     let before = types.len();
                     types.retain(|t| type_ids.contains(t));
@@ -1410,6 +1416,22 @@ mod tests {
                 assert_eq!(*title_block, Some(expected), "{}", v.name);
                 assert!(issue_date.is_empty() && fields.is_empty());
             }
+        }
+    }
+
+    #[test]
+    fn bad_plan_view_depths_are_dropped() {
+        use crate::ViewKind;
+        let template = Project::from_template();
+        let plan = template.views.values().find(|v| matches!(v.kind, ViewKind::FloorPlan { .. }));
+        let Some(plan) = plan.map(|v| v.id) else { panic!("the template has a floor plan") };
+        for (depth, kept) in [(f64::NAN, None), (-1.0, None), (0.0, None), (1e6, None), (0.8, Some(0.8))] {
+            let mut p = template.clone();
+            if let Some(ViewKind::FloorPlan { view_depth, .. }) = p.views.get_mut(&plan).map(|v| &mut v.kind) {
+                *view_depth = Some(depth);
+            }
+            assert_eq!(p.repair(), usize::from(kept.is_none()), "{depth}");
+            assert_eq!(p.views[&plan].kind.view_depth(), kept);
         }
     }
 
