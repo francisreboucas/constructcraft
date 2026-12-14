@@ -20,7 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Text in PDF, SVG and PNG exports stands where the views show it: centered text was drawn above its point, text standing on its point ran down over it, and right-aligned text was centered in SVG.
+- Text in PDF, SVG and PNG exports stands where the views show it: centered text was drawn above its point, text standing on its point ran down over it, and right-aligned text was centered in SVG (#693). Text in the default font also stands on the same baseline in the views, so a number centered in a tag head sits as high on screen as in the export.
 
 ## [0.17.0] - 2026-12-11
 
