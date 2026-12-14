@@ -83,6 +83,12 @@ ccad -p house.ccad --save run view_options_set view=Térreo set=Entrance option=
 
 With `--lang ru` or `CCAD_LANG=ru`, measurements displayed in schedules, drawings and exports use Russian unit symbols such as `мм`, `м²` and `м³`. The language controls the text representation of those quantities.
 
+**View depth.** A floor plan sees what reaches its level; its `view_depth` (`view_set` `params`, meters below the level, more than 0 and at most 100; `null` removes it; the view properties' *View Depth* in the app) also shows what lies under the level's floor down to that depth, drawn dashed as seen beyond. Services plans draw so the pipes, conduits, cable trays and lightning conductors lying wholly under the floor (of the level, or of other levels within the depth), their fittings and valves: a plumbing plan of the ground floor with a depth of 1 m shows an irrigation main buried 0.6 m deep. Plans without a depth draw as before.
+
+```sh
+ccad -p house.ccad --save run view_set '{"view": "Plumbing - Ground Floor", "params": {"view_depth": 1.0}}'
+```
+
 **Drafting views.** `view_create` with `kind: "drafting"` makes a 2D view independent of the model (category `drafting`, 1:10 unless `scale` says otherwise): it draws no model geometry, only the elements placed in it — `text_create`, `dimension_create` (and the chain and ordinate forms), `cad_import` and `image_import` take it as their `view`. `view_get` shows its `scale` and `detail`, `view_set` changes them (it has no phase or visual style), and `view_graphics_set` hides or overrides its categories. It goes on sheets with `sheet_place_view` and exports with `view_export` (PNG, SVG, PDF, DXF) like other views; `view_delete` deletes what was drawn in it.
 
 **Schedules split on sheets.** `sheet_viewport_set` changes a viewport on a sheet: `center` moves it, and for a schedule `max_height` (paper millimeters, title and headers included) and `columns` split it into columns side by side: the rows that do not fit continue at the top of the next column to the right, each column repeating the title and headers, with the totals and a bending schedule's summary at the end of the last. `null` takes either back. A group heading stays with its first row, and the viewport's extent on the sheet covers every column. The schedule view itself, and its own exports, stay one table.

@@ -501,6 +501,11 @@ pub enum ViewKind {
         /// Other levels' plans drawn halftone under this one.
         #[serde(default, skip_serializing_if = "Underlay::is_empty")]
         underlay: Underlay,
+        /// View depth: how far below the level, in meters, the plan sees
+        /// what lies under its floor (buried pipes and the like), drawn
+        /// dashed as seen beyond. `None`: only what reaches the level.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        view_depth: Option<f64>,
     },
     CeilingPlan {
         level: LevelId,
@@ -1034,8 +1039,27 @@ impl ViewKind {
             structure_tags: false,
             mep: None,
             underlay: Underlay::default(),
+            view_depth: None,
         }
     }
+
+    /// A floor plan's view depth below its level, meters (see
+    /// [`ViewKind::FloorPlan`]); `None` for other views and plans without one.
+    pub fn view_depth(&self) -> Option<f64> {
+        match self {
+            ViewKind::FloorPlan { view_depth, .. } => view_depth.filter(|d| valid_view_depth(*d)),
+            _ => None,
+        }
+    }
+}
+
+/// The deepest view depth a floor plan takes, meters below its level.
+pub const MAX_VIEW_DEPTH: f64 = 100.0;
+
+/// Whether `depth` is a view depth a floor plan takes: more than zero and at
+/// most [`MAX_VIEW_DEPTH`] meters.
+pub fn valid_view_depth(depth: f64) -> bool {
+    depth.is_finite() && depth > 0.0 && depth <= MAX_VIEW_DEPTH
 }
 
 /// The building services shown by a services plan.

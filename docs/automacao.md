@@ -83,6 +83,12 @@ ccad -p casa.ccad --save run view_options_set view=Térreo set=Entrada option=Ma
 
 Com `--lang ru` ou `CCAD_LANG=ru`, as medidas exibidas em tabelas, desenhos e exportações usam símbolos de unidades russos, como `мм`, `м²` e `м³`. O idioma controla a representação textual dessas grandezas.
 
+**Profundidade da vista.** Uma planta vê o que alcança o seu nível; sua `view_depth` (`params` de `view_set`, metros abaixo do nível, mais de 0 e no máximo 100; `null` a remove; *Profundidade da vista* nas propriedades da vista no aplicativo) mostra também o que fica abaixo do piso do nível até essa profundidade, tracejado, como visto além. As plantas de instalações desenham assim as tubulações, eletrodutos, eletrocalhas e condutores de para-raios inteiramente abaixo do piso (do nível, ou de outros níveis dentro da profundidade), suas conexões e registros: a planta hidrossanitária do térreo com profundidade de 1 m mostra uma linha de irrigação enterrada a 0,6 m. Plantas sem profundidade são desenhadas como antes.
+
+```sh
+ccad -p casa.ccad --save run view_set '{"view": "Hidrossanitário - Térreo", "params": {"view_depth": 1.0}}'
+```
+
 **Vistas de desenho.** `view_create` com `kind: "drafting"` cria uma vista 2D independente do modelo (categoria `drafting`, 1:10 a menos que `scale` diga outra coisa): ela não desenha a geometria do modelo, só os elementos colocados nela — `text_create`, `dimension_create` (e as formas em cadeia e ordenada), `cad_import` e `image_import` a aceitam como `view`. `view_get` mostra sua `scale` e `detail`, `view_set` os altera (ela não tem fase nem estilo visual) e `view_graphics_set` oculta ou sobrepõe suas categorias. Vai para folhas com `sheet_place_view` e é exportada com `view_export` (PNG, SVG, PDF, DXF) como as outras vistas; `view_delete` exclui o que foi desenhado nela.
 
 **Tabelas divididas nas folhas.** `sheet_viewport_set` muda uma vista posicionada numa folha: `center` a move e, numa tabela, `max_height` (milímetros do papel, com título e cabeçalhos) e `columns` a dividem em colunas lado a lado: as linhas que não cabem continuam no topo da coluna seguinte à direita, cada coluna repetindo o título e os cabeçalhos, com os totais e o resumo de uma tabela de dobramento no fim da última. `null` desfaz cada um. Um título de grupo fica com sua primeira linha, e a extensão da vista na folha cobre todas as colunas. A vista da tabela em si, e suas exportações, continuam uma tabela só.

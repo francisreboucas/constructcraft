@@ -169,9 +169,9 @@ pub use types::{
 pub use units::{AreaUnit, LengthUnit, MeasurementSystem, NumberStyle, SlopeUnit, Units, VolumeUnit};
 pub use view::{
     CameraProjection, CameraState, DetailLevel, Direction, Looking, MAX_PAPER_MM, MAX_SECTION_SEGMENT,
-    MAX_SPLIT_COLUMNS, MAX_SPLIT_HEIGHT, MAX_TITLE_LINE, MAX_TITLE_OFFSET, MIN_PAPER_MM, MIN_SPLIT_HEIGHT,
-    MIN_TITLE_LINE, MepDiscipline, ShadingSettings, SheetSize, Underlay, UnderlayLevel, UnderlayPlan, VIEW_FOV_DEG,
-    View, ViewCategory, ViewKind, Viewport, VisualStyle,
+    MAX_SPLIT_COLUMNS, MAX_SPLIT_HEIGHT, MAX_TITLE_LINE, MAX_TITLE_OFFSET, MAX_VIEW_DEPTH, MIN_PAPER_MM,
+    MIN_SPLIT_HEIGHT, MIN_TITLE_LINE, MepDiscipline, ShadingSettings, SheetSize, Underlay, UnderlayLevel, UnderlayPlan,
+    VIEW_FOV_DEG, View, ViewCategory, ViewKind, Viewport, VisualStyle, valid_view_depth,
 };
 
 pub use glam::{DVec2, DVec3};

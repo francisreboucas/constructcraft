@@ -145,6 +145,7 @@ impl Command for ViewCreate {
                     structure_tags: true,
                     mep: None,
                     underlay: Default::default(),
+                    view_depth: None,
                 };
                 let name = t!("default-structural-plan-name", "level" => p.level_name(level));
                 (name, 50, kind, t!("tx-new-view"))
@@ -168,6 +169,7 @@ impl Command for ViewCreate {
                     structure_tags: false,
                     mep: Some(discipline),
                     underlay: Default::default(),
+                    view_depth: None,
                 };
                 (name, 50, kind, t!("tx-new-view"))
             }
@@ -327,7 +329,10 @@ fn capitalized(s: &str) -> String {
 }
 
 /// Change a view: name, scale, phase and phase filter, and its `params` as
-/// `view_get` shows them (merged: cut height, section depth, legend types,
+/// `view_get` shows them (merged: cut height, a floor plan's `view_depth`
+/// (meters below its level, more than 0 and at most 100, or `null` for none:
+/// what lies under the level's floor down to it is drawn dashed, as seen
+/// beyond, in services plans), section depth, legend types,
 /// schedule fields, sort, filter and totals, sheet number and size,
 /// viewport positions…), the crop, the sun, the render settings and the shading.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
@@ -570,6 +575,15 @@ impl Command for ViewSet {
                 cc_core::MAX_TITLE_OFFSET,
                 cc_core::MIN_TITLE_LINE,
                 cc_core::MAX_TITLE_LINE
+            )));
+        }
+        // A plan's view depth within its limits.
+        if let Some(ViewKind::FloorPlan { view_depth: Some(d), .. }) = &kind
+            && !cc_core::valid_view_depth(*d)
+        {
+            return Err(EngineError::invalid(format!(
+                "view_depth is more than 0 and at most {} m below the level",
+                cc_core::MAX_VIEW_DEPTH
             )));
         }
         // A schedule's definition within its limits.
