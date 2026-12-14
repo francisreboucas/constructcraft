@@ -658,6 +658,50 @@ pub(crate) fn embedded_in(wall: &WallLine, host: &WallLine) -> Option<(f64, f64)
     (inside && hi - lo > tol).then_some((lo, hi))
 }
 
+/// The least sine of the angle between two walls for them to clean up as a cross.
+const MIN_CROSS_SIN: f64 = 0.05;
+
+/// Where two straight walls cross in plan away from their ends (an X, issue
+/// #704): for each wall, the stretches `[left, right]` of its faces (as
+/// `(u0, u1)` along it) inside the other's body, which open in plan so the
+/// junction shows no line through it. `None` unless both walls run on past
+/// each other's faces, every end clear of the other's body by more than a T
+/// reaches (an end in or near the other wall is a T or an L, resolved at the
+/// end), and they cross at an angle.
+pub(crate) fn crossing(a: &WallLine, b: &WallLine) -> Option<[[(f64, f64); 2]; 2]> {
+    if a.is_curved() || b.is_curved() {
+        return None;
+    }
+    let sin = a.chord_dir().perp_dot(b.chord_dir()).abs();
+    if sin.is_nan() || sin <= MIN_CROSS_SIN {
+        return None;
+    }
+    let through = |w: &WallLine, other: &WallLine| -> Option<[(f64, f64); 2]> {
+        let (d, n, on) = (w.chord_dir(), w.chord_dir().perp(), other.chord_dir().perp());
+        // Offset across `other` of a point, and how fast it changes along `w`.
+        let across = |p: DVec2| (p - other.start).dot(on);
+        let slope = d.dot(on);
+        let (vs, ve) = (across(w.start), across(w.end));
+        let clear = other.half + GAP_TOL;
+        if !(vs.abs() > clear && ve.abs() > clear && vs * ve < 0.0 && slope.abs() > 1e-9) {
+            return None;
+        }
+        let len = w.length();
+        let mut gaps = [(0.0, 0.0); 2];
+        for (gap, side) in gaps.iter_mut().zip([1.0, -1.0]) {
+            let at = across(w.start + n * side * w.half);
+            let (u0, u1) = ((-other.half - at) / slope, (other.half - at) / slope);
+            let (lo, hi) = (u0.min(u1), u0.max(u1));
+            if !(lo > 0.0 && hi < len) {
+                return None;
+            }
+            *gap = (lo, hi);
+        }
+        Some(gaps)
+    };
+    Some([through(a, b)?, through(b, a)?])
+}
+
 /// Distance into wall `a` (its end selected by the flag) where its
 /// ray-left face (`left`) or its ray-right face meets the facing face of
 /// wall `b` at an L: this wall's ray-left face with `b`'s ray-right face,
@@ -779,8 +823,16 @@ pub(crate) fn resolve_join(walls: &[WallLine], me: usize, at_start: bool) -> Opt
         let (bi, db, b_start) = ends[0];
         let b = walls.get(bi)?;
         if da.perp_dot(db).abs() < 1e-6 {
-            // Collinear (or tangent): a seamless butt when the thicknesses match.
-            return if (a.half - b.half).abs() < 1e-4 && da.dot(db) < 0.0 { square() } else { None };
+            // Collinear (or tangent): a seamless butt when the thicknesses match. Where the two
+            // ends meet inside a third wall (a wall split where it crosses another), each meets
+            // that wall in a T from its side instead, so the crossing cleans up (#704).
+            if (a.half - b.half).abs() < 1e-4 && da.dot(db) < 0.0 {
+                return match t_host(walls, me, p, da) {
+                    Some(host) => t_join(walls, me, at_start, host),
+                    None => square(),
+                };
+            }
+            return None;
         }
         let left = miter_depth(walls, (me, at_start), (bi, b_start), true)?;
         let right = miter_depth(walls, (me, at_start), (bi, b_start), false)?;
@@ -815,6 +867,13 @@ pub(crate) fn resolve_join(walls: &[WallLine], me: usize, at_start: bool) -> Opt
 
     // T-join: the end lies on (or within a few centimeters of) another wall,
     // away from its ends.
+    t_host(walls, me, p, da).and_then(|i| t_join(walls, me, at_start, i))
+}
+
+/// The wall whose body the end at `p` (ray `da` into `walls[me]`) stops in
+/// or a few centimeters short of, away from that wall's ends, for a T-join:
+/// the nearest such wall not along this one.
+fn t_host(walls: &[WallLine], me: usize, p: DVec2, da: DVec2) -> Option<usize> {
     let mut best: Option<(usize, f64)> = None;
     for (i, b) in walls.iter().enumerate() {
         if i == me {
@@ -831,7 +890,7 @@ pub(crate) fn resolve_join(walls: &[WallLine], me: usize, at_start: bool) -> Opt
             best = Some((i, off));
         }
     }
-    best.and_then(|(i, _)| t_join(walls, me, at_start, i))
+    best.map(|(i, _)| i)
 }
 
 /// Exact plan area of the band `half` either side of the arc `a` whose left

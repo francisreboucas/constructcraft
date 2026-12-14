@@ -1025,14 +1025,53 @@ impl Command for TrimExtend {
 
 /// Split a linear element (wall, beam, grid) or a detail line at a point;
 /// returns the new element. A detail circle or whole ellipse splits into
-/// halves, from the point and from the one opposite.
+/// halves, from the point and from the one opposite. A straight wall split
+/// within the body of another wall that crosses it splits where their
+/// location lines cross, so its halves meet that wall from both sides.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ElementSplit {
     /// Element id.
     pub id: u64,
-    /// Where to split (projected on the element's line).
+    /// Where to split (projected on the element's line; on a straight wall, within another
+    /// wall crossing it, the crossing of their location lines).
     pub point: Point,
+}
+
+/// Where to split wall `id` asked at `at`: the crossing of its location line
+/// with that of another straight wall on its level whose body holds the
+/// point (projected on the wall's line) away from its ends, or `at` itself
+/// (issue #704: a click near the crossing splits at it).
+fn split_point(s: &mut Session, id: ElementId, at: DVec2) -> DVec2 {
+    let (project, geom) = s.project_and_geometry();
+    let Some(e) = project.element(id) else { return at };
+    let Some(w) = e.as_wall().filter(|w| w.spline.is_none() && w.arc().is_none()) else { return at };
+    let Some(dir) = (w.end - w.start).try_normalize() else { return at };
+    let len = w.start.distance(w.end);
+    let on = w.start + dir * (at - w.start).dot(dir);
+    let mut best: Option<(f64, DVec2)> = None;
+    for (other, ow) in project.walls().filter(|(o, _)| o.id != id && o.level == e.level) {
+        let Some(g) = geom.walls.get(&other.id).filter(|g| !g.is_curved() && g.curtain.is_none()) else { continue };
+        let (u, v) = g.local(on);
+        if v.abs() > g.half || u <= 0.0 || u >= g.length {
+            continue;
+        }
+        let Some(od) = (ow.end - ow.start).try_normalize() else { continue };
+        let denom = dir.perp_dot(od);
+        if denom.abs() < 1e-6 {
+            continue;
+        }
+        let t = (ow.start - w.start).perp_dot(od) / denom;
+        let x = w.start + dir * t;
+        if !(t > 1e-3 && t < len - 1e-3 && x.is_finite()) {
+            continue;
+        }
+        let d = x.distance(on);
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, x));
+        }
+    }
+    best.map_or(at, |(_, x)| x)
 }
 
 impl Command for ElementSplit {
@@ -1041,7 +1080,7 @@ impl Command for ElementSplit {
     fn run(self, s: &mut Session) -> Result<Value> {
         let id = refs::element(s.project(), self.id)?;
         not_pinned(s.project(), id)?;
-        let at = point(self.point)?;
+        let at = split_point(s, id, point(self.point)?);
         let new = edit(s, t!("tx-split"), |e| Ok(e.split(id, at)?))?;
         Ok(json!({ "original": id.0, "created": new.0 }))
     }

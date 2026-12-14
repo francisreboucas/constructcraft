@@ -2439,12 +2439,12 @@ No parameters.
 
 ### `element_split`
 
-*edit* — Split a linear element (wall, beam, grid) or a detail line at a point; returns the new element. A detail circle or whole ellipse splits into halves, from the point and from the one opposite.
+*edit* — Split a linear element (wall, beam, grid) or a detail line at a point; returns the new element. A detail circle or whole ellipse splits into halves, from the point and from the one opposite. A straight wall split within the body of another wall that crosses it splits where their location lines cross, so its halves meet that wall from both sides.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `id` | integer | required | Element id. |
-| `point` | [x, y] | required | Where to split (projected on the element's line). |
+| `point` | [x, y] | required | Where to split (projected on the element's line; on a straight wall, within another wall crossing it, the crossing of their location lines). |
 
 ### `element_offset`
 

@@ -1385,6 +1385,37 @@ impl ModelGeometry {
                 let Some(g) = ids.get(host).and_then(|id| self.walls.get_mut(id)) else { continue };
                 g.layer_gaps.push(gap);
             }
+            // Walls crossing away from their ends (issue #704) clean up as a cross: both open
+            // their faces inside the other, and the thicker (the first of equals) runs through,
+            // its layers drawn across the junction where the other's stop at its faces.
+            let crosses =
+                |i: usize| curtains.get(i).is_some_and(|c| c.is_none()) && slants.get(i).is_some_and(|s| *s == 0.0);
+            let overlap = |i: usize, j: usize| match (reach.get(i), reach.get(j)) {
+                (Some(&(bi, ti)), Some(&(bj, tj))) => bi < tj - 1e-6 && bj < ti - 1e-6,
+                _ => false,
+            };
+            for i in (0..lines.len()).filter(|&i| crosses(i)) {
+                for j in (i + 1..lines.len()).filter(|&j| crosses(j) && overlap(i, j)) {
+                    let (Some(a), Some(b)) = (lines.get(i), lines.get(j)) else { continue };
+                    let Some([at_a, at_b]) = crate::wall::crossing(a, b) else { continue };
+                    let cut = if b.half > a.half + 1e-9 { i } else { j };
+                    for (k, at) in [(i, at_a), (j, at_b)] {
+                        let Some(g) = ids.get(k).and_then(|id| self.walls.get_mut(id)) else { continue };
+                        g.face_gaps.push((1.0, at[0].0, at[0].1));
+                        g.face_gaps.push((-1.0, at[1].0, at[1].1));
+                        if k == cut {
+                            let merge = true;
+                            g.layer_gaps.push(LayerGap {
+                                v_face: g.half,
+                                v_core: -g.half,
+                                at_face: at[0],
+                                at_core: at[1],
+                                merge,
+                            });
+                        }
+                    }
+                }
+            }
         }
     }
 
