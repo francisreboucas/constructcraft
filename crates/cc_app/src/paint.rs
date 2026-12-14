@@ -612,6 +612,19 @@ pub(crate) fn paint_text(
     let id =
         font.map_or_else(|| egui::FontId::proportional(px), |f| crate::drawing_fonts::font_id(painter.ctx(), f, px));
     let galley = painter.layout_no_wrap(text.to_string(), id, ink);
+    let local = galley_offset(&galley, px, anchor);
+    // Screen Y points down, so drawing rotations are negated.
+    let rot = egui::emath::Rot2::from_angle(-angle);
+    let top_left = pos + rot * local;
+    painter.add(egui::epaint::TextShape::new(top_left, galley, ink).with_angle(-angle));
+}
+
+/// Where the top-left corner of `galley` (a text `px` points high) goes
+/// from the text's point, before turning: fonts leave different room over
+/// and under their letters, so every font, the interface's too, stands on
+/// its baseline where the exports put it ([`cc_views::text_fonts::baseline`],
+/// issue #693).
+fn galley_offset(galley: &egui::Galley, px: f32, anchor: cc_views::Anchor) -> egui::Vec2 {
     let size = galley.size();
     let mut local = match anchor {
         cc_views::Anchor::LeftBottom => egui::vec2(0.0, -size.y),
@@ -619,17 +632,10 @@ pub(crate) fn paint_text(
         cc_views::Anchor::RightBottom => egui::vec2(-size.x, -size.y),
         cc_views::Anchor::Center => egui::vec2(-size.x / 2.0, -size.y / 2.0),
     };
-    // Fonts leave different room over and under their letters: a chosen one
-    // stands on its baseline, where the exports put it.
-    if font.is_some()
-        && let Some((row, glyph)) = galley.rows.first().and_then(|row| Some((row, row.glyphs.first()?)))
-    {
+    if let Some((row, glyph)) = galley.rows.first().and_then(|row| Some((row, row.glyphs.first()?))) {
         local.y = -(cc_views::text_fonts::baseline(anchor) as f32) * px - row.pos.y - glyph.pos.y;
     }
-    // Screen Y points down, so drawing rotations are negated.
-    let rot = egui::emath::Rot2::from_angle(-angle);
-    let top_left = pos + rot * local;
-    painter.add(egui::epaint::TextShape::new(top_left, galley, ink).with_angle(-angle));
+    local
 }
 
 #[cfg(test)]
@@ -657,6 +663,37 @@ mod tests {
         let mut output = ctx.end_pass();
         output.textures_delta.clear();
         vertices(&ctx.tessellate(output.shapes, output.pixels_per_point))
+    }
+
+    /// Issue #693: text in the interface's font stands on the baseline the
+    /// exports give it (PDF, SVG and PNG), for every anchor, so a number
+    /// centered in a tag head or a view title over its line sits where the
+    /// sheet shows it.
+    #[test]
+    fn default_text_stands_where_the_exports_put_it() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        // The fonts set take effect from the next pass.
+        ctx.begin_pass(egui::RawInput::default());
+        ctx.end_pass().textures_delta.clear();
+        ctx.begin_pass(egui::RawInput::default());
+        let painter = ctx.layer_painter(egui::LayerId::background());
+        let px = 100.0;
+        let galley = painter.layout_no_wrap("2 HALL".into(), egui::FontId::proportional(px), Color32::BLACK);
+        let row = &galley.rows[0];
+        let below_top = row.pos.y + row.glyphs[0].pos.y;
+        for anchor in [
+            cc_views::Anchor::LeftBottom,
+            cc_views::Anchor::CenterBottom,
+            cc_views::Anchor::RightBottom,
+            cc_views::Anchor::Center,
+        ] {
+            // Screen y runs down: a baseline over the point is negative.
+            let baseline = galley_offset(&galley, px, anchor).y + below_top;
+            let export = -(cc_views::text_fonts::baseline(anchor) as f32) * px;
+            assert!((baseline - export).abs() < 0.1, "{anchor:?}: {baseline} on screen, {export} exported");
+        }
+        ctx.end_pass().textures_delta.clear();
     }
 
     /// A turned view: the drawing turns on screen and back again.
