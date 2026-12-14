@@ -4,7 +4,7 @@
 //! writer's WinAnsi table, embeds subsets of Inter and of the system's
 //! fallback fonts (CJK, Lao) as composite fonts.
 
-use crate::{Anchor, Drawing2D, Prim};
+use crate::{Anchor, Drawing2D, LineStyle, Pen, Prim};
 use glam::DVec2;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -45,9 +45,61 @@ fn xml_escape(s: &str) -> String {
     out
 }
 
-/// SVG document of `drawing` on a sheet of `paper` millimeters.
+/// The `stroke-dasharray` attribute of a dash pattern (none when solid).
+fn svg_dashes(dashes: &[f64]) -> String {
+    if dashes.is_empty() {
+        return String::new();
+    }
+    let d: Vec<String> = dashes.iter().map(|v| num(*v)).collect();
+    format!(r#" stroke-dasharray="{}""#, d.join(" "))
+}
+
+/// SVG document of `drawing` on a sheet of `paper` millimeters: its visible
+/// linework ([`crate::linework::for_paper`]).
 pub fn to_svg(drawing: &Drawing2D, paper: DVec2) -> String {
-    svg(drawing, paper, &[])
+    svg(&on_paper(drawing), paper, &[])
+}
+
+/// `drawing` as the vector files write it ([`crate::linework::for_paper`]),
+/// or as it is when it is too large to clean.
+fn on_paper(drawing: &Drawing2D) -> std::borrow::Cow<'_, Drawing2D> {
+    match crate::linework::for_paper(drawing) {
+        Ok(d) => std::borrow::Cow::Owned(d),
+        Err(_) => std::borrow::Cow::Borrowed(drawing),
+    }
+}
+
+/// A primitive to write, or a run of lines that continue one another.
+enum Piece<'a> {
+    Prim(&'a Prim),
+    /// Three points or more, of one style and pen.
+    Run(Vec<DVec2>, LineStyle, Option<Pen>),
+}
+
+/// The primitives with the lines that continue one another (each starting
+/// where the one before ended, in the same style and pen) as runs.
+fn pieces(prims: &[Prim]) -> Vec<Piece<'_>> {
+    let mut out: Vec<Piece<'_>> = Vec::new();
+    for prim in prims {
+        if let Prim::Line { a, b, style, pen, .. } = prim {
+            let joins = |end: DVec2, s: LineStyle, p: Option<Pen>| end == *a && s == *style && p == *pen;
+            let last = out.last_mut();
+            if let Some(Piece::Run(pts, s, p)) = last {
+                if pts.last().is_some_and(|e| joins(*e, *s, *p)) {
+                    pts.push(*b);
+                    continue;
+                }
+            } else if let Some(last) = last
+                && let Piece::Prim(&Prim::Line { a: a0, b: b0, style: s, pen: p, .. }) = *last
+                && joins(b0, s, p)
+            {
+                *last = Piece::Run(vec![a0, b0, *b], s, p);
+                continue;
+            }
+        }
+        out.push(Piece::Prim(prim));
+    }
+    out
 }
 
 /// The SVG; with `fonts`, texts become filled outlines of their glyphs.
@@ -66,18 +118,28 @@ fn svg(drawing: &Drawing2D, paper: DVec2, fonts: &[skrifa::FontRef]) -> String {
     );
     let _ = writeln!(s, r#"<rect width="{}" height="{}" fill="white"/>"#, num(w), num(h));
     let _ = writeln!(s, r#"<g stroke-linecap="round" fill="none">"#);
-    for prim in &drawing.prims {
+    for piece in pieces(&drawing.prims) {
+        let prim = match piece {
+            Piece::Prim(prim) => prim,
+            Piece::Run(pts, style, pen) => {
+                let resolved = style.resolve(pen.as_ref());
+                let [r, g, bl] = resolved.color;
+                let points: Vec<String> = pts.iter().map(|p| format!("{},{}", num(p.x), y(p.y))).collect();
+                let dash = svg_dashes(resolved.dashes);
+                let _ = writeln!(
+                    s,
+                    r#"<polyline points="{}" stroke="rgb({r},{g},{bl})" stroke-width="{}" stroke-linejoin="round"{dash}/>"#,
+                    points.join(" "),
+                    num(resolved.width)
+                );
+                continue;
+            }
+        };
         match prim {
             Prim::Line { a, b, style, pen, .. } => {
                 let resolved = style.resolve(pen.as_ref());
                 let (width, [r, g, bl]) = (resolved.width, resolved.color);
-                let dash = resolved.dashes;
-                let dash = if dash.is_empty() {
-                    String::new()
-                } else {
-                    let d: Vec<String> = dash.iter().map(|v| num(*v)).collect();
-                    format!(r#" stroke-dasharray="{}""#, d.join(" "))
-                };
+                let dash = svg_dashes(resolved.dashes);
                 let _ = writeln!(
                     s,
                     r#"<line x1="{}" y1="{}" x2="{}" y2="{}" stroke="rgb({r},{g},{bl})" stroke-width="{}"{dash}/>"#,
@@ -234,6 +296,7 @@ fn rgb(c: [u8; 3]) -> String {
 
 /// PDF document (one page) of `drawing` on a sheet of `paper` millimeters.
 pub fn to_pdf(drawing: &Drawing2D, paper: DVec2) -> Vec<u8> {
+    let drawing = &*on_paper(drawing);
     const PT_PER_MM: f64 = 72.0 / 25.4;
     let mut alphas: Vec<u8> = Vec::new();
     // Pictures as image objects: size, compressed RGB and, when not opaque, compressed alpha.
@@ -245,7 +308,21 @@ pub fn to_pdf(drawing: &Drawing2D, paper: DVec2) -> Vec<u8> {
     let mut chosen: Vec<(&cc_core::TextFont, Option<PdfUnicodeFont>)> = Vec::new();
     // Work in millimeters with the origin at the bottom-left corner.
     let _ = writeln!(Utf8(&mut content), "{} 0 0 {} 0 0 cm 1 J 1 j", num(PT_PER_MM), num(PT_PER_MM));
-    for prim in &drawing.prims {
+    for piece in pieces(&drawing.prims) {
+        let prim = match piece {
+            Piece::Prim(prim) => prim,
+            Piece::Run(pts, style, pen) => {
+                let resolved = style.resolve(pen.as_ref());
+                let dash: Vec<String> = resolved.dashes.iter().map(|v| num(*v)).collect();
+                let mut path = String::new();
+                for (i, p) in pts.iter().enumerate() {
+                    let _ = write!(path, "{} {} {} ", num(p.x), num(p.y), if i == 0 { "m" } else { "l" });
+                }
+                let (width, color) = (num(resolved.width), rgb(resolved.color));
+                let _ = writeln!(Utf8(&mut content), "{color} RG {width} w [{}] 0 d {path}S", dash.join(" "));
+                continue;
+            }
+        };
         match prim {
             Prim::Line { a, b, style, pen, .. } => {
                 let resolved = style.resolve(pen.as_ref());
@@ -1256,6 +1333,30 @@ mod tests {
         let colors: Vec<&str> = lines.windows(2).filter(|w| w[0] == "62").map(|w| w[1]).collect();
         let red = crate::dxf::aci([200, 10, 30]).to_string();
         assert_eq!(colors[colors.len().saturating_sub(2)..], ["7", red.as_str()], "the texts' colors come last");
+    }
+
+    /// Lines that continue one another are one polyline in SVG and one
+    /// path in PDF; what a later opaque face covers is not written.
+    #[test]
+    fn chained_lines_are_one_run_and_hidden_ones_are_left_out() {
+        let mut d = Drawing2D::default();
+        let p = [DVec2::new(10.0, 10.0), DVec2::new(50.0, 10.0), DVec2::new(50.0, 50.0), DVec2::new(10.0, 50.0)];
+        for i in 0..4 {
+            d.line(p[i], p[(i + 1) % 4], LineStyle::Projection, None);
+        }
+        // A line behind a grey face painted after it.
+        d.line(DVec2::new(70.0, 20.0), DVec2::new(90.0, 20.0), LineStyle::Projection, None);
+        let face =
+            vec![DVec2::new(60.0, 10.0), DVec2::new(100.0, 10.0), DVec2::new(100.0, 30.0), DVec2::new(60.0, 30.0)];
+        d.fill(face, [128, 128, 128, 255], None);
+        let paper = DVec2::new(120.0, 80.0);
+        let svg = to_svg(&d, paper);
+        assert_eq!(svg.matches("<polyline ").count(), 1, "{svg}");
+        assert_eq!(svg.matches("<line ").count(), 0, "{svg}");
+        assert_eq!(svg.matches("<polygon ").count(), 1, "{svg}");
+        let pdf = String::from_utf8_lossy(&to_pdf(&d, paper)).into_owned();
+        assert_eq!(pdf.matches(" m ").count(), 2, "the run and the face: {pdf}");
+        assert!(!pdf.contains("70 20 m"), "{pdf}");
     }
 
     #[test]

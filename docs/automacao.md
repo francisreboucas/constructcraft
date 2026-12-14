@@ -195,6 +195,8 @@ ccad -p casa.ccad run view_export view="Sul" path=sul.dxf hidden_lines=false   #
 
 O DXF de uma elevação, corte ou vista 3D traz as suas linhas visíveis: as linhas escondidas atrás de superfícies opacas são removidas, os preenchimentos das superfícies (sombreamento) ficam de fora e as linhas são unidas em polilinhas, enquanto preenchimentos de corte, regiões e textos ficam; o resultado diz `"hidden_lines": true`. `hidden_lines=false` grava as primitivas do desenho como exibidas, e `hidden_lines=true` limpa também uma planta ou outra vista. Uma vista grande demais para limpar é gravada como exibida, com `"hidden_lines": false` e um `warning`.
 
+Um SVG ou PDF vetorial (de qualquer vista ou folha) traz o desenho como ele aparece, sem o que nada mostra (issue #708): as partes das linhas escondidas atrás de faces opacas ficam de fora, cópias de uma linha são gravadas uma vez e linhas que continuam umas às outras viram uma polilinha (um `polyline` do SVG, um caminho do PDF); as faces brancas de uma vista em linhas ocultas, que só escondiam o que estava atrás, ficam de fora, enquanto uma área branca sobre cor, texto ou imagem fica. Um desenho grande demais para limpar é gravado como exibido.
+
 Os resultados saem como JSON na saída padrão. Erros vão para a saída de erro como JSON, com código de saída 1; erros de uso saem com 2. Sem `--save` ou `--save-as`, o arquivo do projeto não muda.
 
 Os resultados se combinam com outras ferramentas; por exemplo, com `jq`:

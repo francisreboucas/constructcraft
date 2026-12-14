@@ -746,6 +746,7 @@ mod tests {
             style,
             pen: None,
             element: None,
+            order: 0,
         };
         let square = vec![DVec2::ZERO, DVec2::X, DVec2::ONE, DVec2::Y];
         let linework = Linework {

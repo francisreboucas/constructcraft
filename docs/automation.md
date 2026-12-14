@@ -197,6 +197,8 @@ ccad -p house.ccad run view_export view="South" path=south.dxf hidden_lines=fals
 
 A DXF of an elevation, section or 3D view holds its visible linework: the lines hidden behind opaque surfaces are removed, the surface fills (shading) left out and the lines joined into polylines, while cut fills, regions and texts stay; the result says `"hidden_lines": true`. `hidden_lines=false` writes the drawing's primitives as displayed, and `hidden_lines=true` cleans a plan or other view too. A view too large to clean is written as displayed, with `"hidden_lines": false` and a `warning`.
 
+A vector SVG or PDF (of any view or sheet) holds the drawing as it shows, without what nothing shows (issue #708): the parts of lines hidden behind opaque faces are left out, copies of a line written once and lines that continue one another written as one polyline (an SVG `polyline`, one PDF path); the white faces of a hidden-line view, which only hid what was behind them, are left out, while a white area over color, text or a picture stays. A drawing too large to clean is written as displayed.
+
 Results are printed as JSON on standard output. Errors go to standard error as JSON with exit code 1; usage errors exit with 2. Without `--save` or `--save-as` the project file is not changed.
 
 Results combine with other tools; for example, with `jq`:
