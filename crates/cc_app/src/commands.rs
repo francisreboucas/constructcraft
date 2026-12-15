@@ -310,7 +310,9 @@ pub enum UiCommand {
     /// Open or close the visual programming editor.
     VisualProgramming,
     Plugins,
-    PluginCommands,
+    /// The plugin developer tools menu (console, reload, every plugin
+    /// command); run from the palette, it opens or closes the console.
+    PluginDevTools,
     /// Open or close the Plugin console.
     PluginConsole,
     ToggleRibbon,
@@ -560,7 +562,7 @@ impl UiCommand {
             MacroEditor,
             VisualProgramming,
             Plugins,
-            PluginCommands,
+            PluginDevTools,
             PluginConsole,
             ToggleRibbon,
             CommandPalette,
@@ -777,7 +779,7 @@ impl UiCommand {
             MacroRun => Icon::MacroRun,
             MacroEditor => Icon::MacroEdit,
             VisualProgramming => Icon::Graph,
-            Plugins | PluginCommands | PluginConsole => Icon::Plugin,
+            Plugins | PluginDevTools | PluginConsole => Icon::Plugin,
             ToggleRibbon => Icon::ChevronUp,
             CommandPalette => Icon::Search,
         }
@@ -1038,7 +1040,7 @@ impl UiCommand {
             MacroEditor => t!("action-macro-editor"),
             VisualProgramming => t!("action-visual-programming"),
             Plugins => t!("action-plugins"),
-            PluginCommands => t!("action-plugin-commands"),
+            PluginDevTools => t!("action-plugin-dev-tools"),
             PluginConsole => t!("action-plugin-console"),
             ToggleRibbon if state.ribbon_collapsed => t!("action-ribbon-expand"),
             ToggleRibbon => t!("action-ribbon-collapse"),
@@ -1297,7 +1299,7 @@ impl UiCommand {
             MacroEditor => t!("hint-macro-editor"),
             VisualProgramming => t!("cmd-desc-visual-programming"),
             Plugins => t!("cmd-desc-plugins"),
-            PluginCommands => t!("cmd-desc-plugin-commands"),
+            PluginDevTools => t!("cmd-desc-plugin-dev-tools"),
             PluginConsole => t!("cmd-desc-plugin-console"),
             ToggleRibbon => t!("cmd-desc-toggle-ribbon"),
             CommandPalette => t!("cmd-desc-command-palette"),
@@ -2646,7 +2648,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         VisualProgramming => crate::graph_ui::toggle(state),
         Plugins => crate::plugins_ui::open(state),
         // A menu in the ribbon; from the palette, the Plugins window.
-        PluginCommands => crate::plugins_ui::open(state),
+        PluginDevTools => crate::plugin_console::toggle(state),
         PluginConsole => crate::plugin_console::toggle(state),
         ToggleRibbon => state.ribbon_collapsed = !state.ribbon_collapsed,
         CommandPalette => crate::palette::toggle(state),

@@ -486,8 +486,9 @@ fn ribbon_buttons_are_accessible() {
         }
     }
     let state = sample_state();
-    // Zoom to Fit lives in each view's bar (and ZE), not in a tab.
-    let hidden = [UiCommand::CommandPalette, UiCommand::ToggleRibbon, UiCommand::ZoomFit];
+    // Zoom to Fit lives in each view's bar (and ZE), not in a tab; the
+    // Plugin Console in the Developer Tools menu (issue #714).
+    let hidden = [UiCommand::CommandPalette, UiCommand::ToggleRibbon, UiCommand::ZoomFit, UiCommand::PluginConsole];
     for command in UiCommand::all().into_iter().filter(|c| !hidden.contains(c)) {
         assert!(found.contains(&command.label(&state)), "{command:?} is not in the ribbon");
     }
@@ -3623,7 +3624,79 @@ fn form_field(state: &AppState, name: &str) -> crate::plugin_form::Field {
     form.fields().iter().find(|f| f.name == name).cloned().expect("the field")
 }
 
-/// *Plugin Commands* opens the example plugin's command in its form: the
+/// The Plugins window tells how to use a plugin (issue #714): its own
+/// `usage` text, each command by its title with where the ribbon has it and
+/// its name for scripts, and *Run*, which opens the command's form in place
+/// of the window.
+#[test]
+fn the_plugins_window_tells_how_to_use_a_plugin() {
+    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins");
+    let mut state = state_with_plugins(examples);
+    crate::plugins_ui::open(&mut state);
+    state.plugins.selected = Some("quick_rooms".into());
+    let mut harness = app_harness(state);
+    harness.run();
+    assert!(harness.query_by_label(&t!("plug-usage")).is_some());
+    assert!(harness.query_by_label_contains("desenha quatro paredes").is_some(), "the plugin's usage, translated");
+    let place = t!("plug-where", "place" => format!("{} › Salas rápidas › Sala retangular", t!("ribbon-plugins")));
+    assert!(harness.query_by_label(&place).is_some(), "where its button is");
+    let script = t!("plug-script-name", "name" => "quick_rooms__rectangle_room");
+    assert!(harness.query_by_label(&script).is_some(), "its name for scripts");
+    let runs = harness.query_all_by_role_and_label(Role::Button, &t!("plug-run")).count();
+    assert_eq!(runs, harness.state().plugins.listed[0].commands.len(), "one Run per command");
+    let first = harness.state().plugins.listed[0].commands[0].0.clone();
+    harness.query_all_by_role_and_label(Role::Button, &t!("plug-run")).next().unwrap().click();
+    harness.run();
+    assert!(!harness.state().plugins.open, "the window steps aside");
+    let title = harness.state().plugins.command_title(&first).unwrap().to_string();
+    assert!(harness.query_by_label(&title).is_some(), "the form of {first} opens");
+
+    // A plugin turned off has no commands to run.
+    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins");
+    let mut state = sample_state();
+    state.prefs.plugin_folder = Some(examples);
+    state.prefs.plugins_off.insert("quick_rooms".into());
+    crate::plugins_ui::load(&mut state);
+    crate::plugins_ui::open(&mut state);
+    state.plugins.selected = Some("quick_rooms".into());
+    let mut harness = app_harness(state);
+    harness.run();
+    assert!(harness.query_by_label(&t!("plug-no-commands")).is_some());
+    assert!(harness.query_by_role_and_label(Role::Button, &t!("plug-run")).is_none());
+}
+
+/// *Manage → Plugins* has *Plugins…* and *Developer Tools*, a menu with the
+/// console, Reload Plugins and the plugin commands; it no longer repeats
+/// *Plugins…* (issue #714).
+#[test]
+fn the_developer_tools_menu_holds_the_console_and_reload() {
+    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins");
+    let mut state = state_with_plugins(examples);
+    state.ribbon_tab = RibbonTab::Manage;
+    let mut harness = themed_harness(state, egui::vec2(1800.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::ribbon::ribbon(ui, state);
+        crate::dialogs::show(ui.ctx(), state);
+    });
+    assert!(
+        harness.query_by_role_and_label(Role::Button, &t!("action-plugin-console")).is_none(),
+        "the console is in the menu, not a button of its own"
+    );
+    harness.get_by_role_and_label(Role::Button, &t!("action-plugin-dev-tools")).click();
+    harness.run();
+    assert_eq!(harness.query_all_by_label(&t!("action-plugins")).count(), 1, "Plugins… only once, in the ribbon");
+    assert!(harness.query_by_label(&t!("plug-menu-commands")).is_some());
+    assert!(harness.query_by_label("Sala retangular").is_some(), "the commands by title");
+    harness.get_by_label(&t!("action-plugin-console")).click();
+    harness.run();
+    assert!(harness.state().plugins.console.open);
+    harness.get_by_role_and_label(Role::Button, &t!("action-plugin-dev-tools")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("plug-reload")).click();
+    harness.run();
+    assert_eq!(harness.state().message, t!("plug-reloaded"));
+}
+
+/// *Developer Tools* opens the example plugin's command in its form: the
 /// lengths typed, Run creates the room as one undo step and shows what it
 /// returned; Run Again goes back to the form with the values kept.
 #[test]
@@ -3640,7 +3713,7 @@ fn plugin_commands_open_their_form_from_the_ribbon() {
         crate::ribbon::ribbon(ui, state);
         crate::dialogs::show(ui.ctx(), state);
     });
-    harness.get_by_role_and_label(Role::Button, &t!("action-plugin-commands")).click();
+    harness.get_by_role_and_label(Role::Button, &t!("action-plugin-dev-tools")).click();
     harness.run();
     // The menu and the form show the command's title in the language (the
     // tests run in pt-BR, the reference language); its lengths are typed in

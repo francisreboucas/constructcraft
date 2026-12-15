@@ -10,6 +10,8 @@
 //! authors = ["…"]
 //! license = "MIT"
 //! homepage = "https://…"
+//! usage = "…"              # optional: how to use it, shown in the Plugins
+//!                          # window (at most 4000 characters, may be "%key%")
 //! main = "main.lua"        # the default
 //! permissions = ["files"]  # optional: run commands that read or write files;
 //!                          # "tools" (api 2): run the external programs below
@@ -150,6 +152,8 @@ const MAX_COMMANDS: usize = 256;
 const MAX_PLUGINS: usize = 256;
 /// Longest full command name (a model tool name).
 const MAX_NAME: usize = 64;
+/// Longest `usage` text of a manifest, in characters.
+pub const MAX_USAGE: usize = 4000;
 /// Most event handlers one plugin registers (`ccad.on`).
 pub const MAX_HANDLERS: usize = 32;
 /// Lua instructions one event handler call may take (and [`EVENT_TIME`]).
@@ -177,6 +181,10 @@ pub struct Manifest {
     pub license: String,
     #[serde(default)]
     pub homepage: String,
+    /// How to use the plugin, for people (any api; may be `%key%`): shown in
+    /// the app's Plugins window above the places its commands are found.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub usage: String,
     #[serde(default = "main_lua")]
     pub main: String,
     #[serde(default)]
@@ -303,6 +311,9 @@ impl Manifest {
         }
         if self.version.trim().is_empty() || self.version.len() > 32 {
             return Err("version: 1 to 32 characters".into());
+        }
+        if self.usage.chars().count() > MAX_USAGE {
+            return Err(format!("usage: at most {MAX_USAGE} characters"));
         }
         if self.api == 0 || self.api > API_VERSION {
             return Err(format!("api {}: this version of ConstructCraft provides plugin API {API_VERSION}", self.api));
@@ -787,6 +798,12 @@ impl Plugin {
     /// Its description, in the current language.
     pub fn display_description(&self) -> String {
         self.resolve(&self.manifest.description)
+    }
+
+    /// How to use it (the manifest's `usage`), in the current language;
+    /// empty when it gives none.
+    pub fn display_usage(&self) -> String {
+        self.resolve(&self.manifest.usage)
     }
 
     /// Its commands' catalog entries (full names), text in the current
@@ -1924,6 +1941,7 @@ impl PluginHost {
                         "version": p.manifest.version,
                         "api": p.manifest.api,
                         "description": p.display_description(),
+                        "usage": p.display_usage(),
                         "dir": p.dir,
                         "requested": p.manifest.requested(),
                         "granted": p.granted,
