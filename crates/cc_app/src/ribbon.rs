@@ -1682,22 +1682,36 @@ fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     });
     group(ui, t!("group-plugins"), |ui| {
         command_button(ui, state, Plugins);
-        plugin_menu(ui, state);
-        command_button(ui, state, PluginConsole);
+        plugin_dev_menu(ui, state);
     });
 }
 
-/// Plugin Commands: a menu of the loaded plugins' commands, by plugin;
-/// each opens its form (see [`crate::plugin_form`]).
-fn plugin_menu(ui: &mut Ui, state: &mut AppState) {
-    let r = command_menu(ui, state, UiCommand::PluginCommands);
+/// Developer Tools: the Plugin console, Reload Plugins, then the loaded
+/// plugins' commands by plugin, each opening its form (see
+/// [`crate::plugin_form`]). How to use a plugin is told in the Plugins
+/// window, which has its own button.
+fn plugin_dev_menu(ui: &mut Ui, state: &mut AppState) {
+    let r = command_menu(ui, state, UiCommand::PluginDevTools);
     egui::Popup::menu(&r).show(|ui| {
+        let console = ui.selectable_label(state.plugins.console.open, t!("action-plugin-console"));
+        if console.on_hover_text(t!("cmd-desc-plugin-console")).clicked() {
+            state.ribbon_peek = false;
+            crate::plugin_console::toggle(state);
+        }
+        let busy = crate::plugins_ui::busy(state);
+        let reload = ui.add_enabled(!busy, egui::Button::new(t!("plug-reload")));
+        if reload.on_disabled_hover_text(t!("plug-reload-busy")).clicked() {
+            state.ribbon_peek = false;
+            crate::plugins_ui::reload(state);
+        }
+        ui.separator();
+        ui.label(theme::muted(t!("plug-menu-commands")).size(11.5));
         let groups: Vec<(String, Vec<(String, String)>)> =
             state.plugins.commands().into_iter().map(|(name, list)| (name.to_string(), list.to_vec())).collect();
         if groups.is_empty() {
             ui.label(theme::muted(t!("plug-menu-none")).size(12.0));
         }
-        egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+        egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
             for (plugin, commands) in groups {
                 ui.label(theme::muted(plugin).size(11.5));
                 for (name, description) in commands {
@@ -1705,22 +1719,15 @@ fn plugin_menu(ui: &mut Ui, state: &mut AppState) {
                         Some(title) => title.to_string(),
                         None => name.split_once("__").map_or(name.as_str(), |(_, c)| c).to_string(),
                     };
-                    let mut r = ui.button(title);
-                    if !description.is_empty() {
-                        r = r.on_hover_text(description);
-                    }
-                    if r.clicked() {
+                    // The name scripts and agents call it by, for developers.
+                    let hover = if description.is_empty() { name.clone() } else { format!("{description}\n{name}") };
+                    if ui.button(title).on_hover_text(hover).clicked() {
                         state.ribbon_peek = false;
                         crate::plugin_form::open(state, &name);
                     }
                 }
             }
         });
-        ui.separator();
-        if ui.button(t!("action-plugins")).clicked() {
-            state.ribbon_peek = false;
-            crate::plugins_ui::open(state);
-        }
     });
 }
 

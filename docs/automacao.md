@@ -750,6 +750,7 @@ description = "Rectangular rooms in one step, and wall totals by type."
 authors = ["…"]
 license = "GPL-3.0-or-later"
 homepage = "https://…"
+usage = "Clique em Sala retangular na aba Plugins e digite a largura e a profundidade."   # opcional
 main = "main.lua"           # o padrão
 permissions = []            # ou ["files"], ["tools"] (api 2), ["network"] (api 3), veja abaixo
 ```
@@ -782,6 +783,7 @@ ccad.command {
 - **Essas regras valem para tudo o que um comando executa:** o motor confere cada comando executado enquanto um comando de plugin roda (o escopo dele), também os nós de um grafo que ele roda com `graph_run`; um nó `plugin_data_set` com o id de outro plugin é recusado como um `ccad.run` direto. Os scripts Lua que o usuário roda (`ccad lua`) não têm restrição.
 - **O sandbox** é o dos [scripts Lua](#scripts-lua), com o limite contado por comando; cada plugin tem o seu próprio estado Lua, que guarda as variáveis entre um comando e outro. `require("a.b")` carrega `a/b.lua` da pasta do plugin (uma vez; arquivos fora da pasta são recusados), e `ccad.plugin` tem o `id`, o `name` e a `version` dele. `ccad.run` só funciona enquanto um comando roda, não enquanto o plugin carrega.
 - **As permissões** são concedidas por quem carrega o plugin: `ccad --plugins` concede o que o manifesto pede, já que você indicou a pasta. `files` deixa os comandos dele trabalharem com qualquer arquivo; `tools` (API 2) deixa que executem os programas externos que o usuário escolhe para as ferramentas dele ([Programas externos](#programas-externos)).
+- **Como usar:** `usage` (opcional, qualquer API, até 4000 caracteres, pode ser `"%chave%"` com [traduções](#api-de-plugins-2-botões-configurações-traduções-e-dados)) diz às pessoas como usar o plugin. A janela Plugins do aplicativo o mostra em *Como usar*, acima dos comandos do plugin, cada um com o lugar onde fica na faixa de opções e um botão *Executar*; `ccad plugins` o lista como `usage`.
 
 ### Plugins em Python
 

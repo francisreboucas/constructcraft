@@ -751,6 +751,7 @@ description = "Rectangular rooms in one step, and wall totals by type."
 authors = ["…"]
 license = "GPL-3.0-or-later"
 homepage = "https://…"
+usage = "Click Rectangular room in the Plugins tab, then type the width and depth."   # optional
 main = "main.lua"           # the default
 permissions = []            # or ["files"], ["tools"] (api 2), ["network"] (api 3), see below
 ```
@@ -783,6 +784,7 @@ ccad.command {
 - **These rules hold for everything a command runs:** the engine checks every command run while a plugin command runs (its scope), also the nodes of a graph it runs with `graph_run`; a graph's `plugin_data_set` node for another plugin's id is refused like a direct `ccad.run`. Lua scripts the user runs (`ccad lua`) are not restricted.
 - **The sandbox** is that of [Lua scripts](#lua-scripts), with the budget counted per command; each plugin has its own Lua state, which keeps its variables between commands. `require("a.b")` loads `a/b.lua` from the plugin's folder (once; files outside the folder are refused), and `ccad.plugin` holds its `id`, `name` and `version`. `ccad.run` works only while a command runs, not while the plugin loads.
 - **Permissions** are granted by whoever loads the plugin: `ccad --plugins` grants what the manifest asks for, since you named the folder. `files` lets its commands work with any file; `tools` (API 2) lets them run the external programs the user chooses for its tools ([External programs](#external-programs)).
+- **How to use it:** `usage` (optional, any API, at most 4000 characters, may be `"%key%"` with [translations](#plugin-api-2-buttons-settings-translations-and-data)) tells people how to use the plugin. The app's Plugins window shows it under *How to use*, above the plugin's commands, each with where the ribbon has it and a *Run* button; `ccad plugins` lists it as `usage`.
 
 ### Python plugins
 

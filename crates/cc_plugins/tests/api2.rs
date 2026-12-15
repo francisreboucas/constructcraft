@@ -452,6 +452,37 @@ fn locales_resolve_by_language_when_listed() {
 }
 
 #[test]
+fn usage_text_is_translated_listed_and_bounded() {
+    let dir = plugin(
+        "usage",
+        2,
+        "usage = \"%usage%\"\n",
+        ROOM,
+        &[
+            ("locales/en.toml", "usage = \"Pick a wall, then click Room.\"\n"),
+            ("locales/pt-BR.toml", "usage = \"Escolha uma parede.\"\n"),
+        ],
+    );
+    let mut host = PluginHost::new();
+    host.add(load(&dir).unwrap()).unwrap();
+    {
+        let _guard = LanguageGuard::set(Language::En);
+        assert_eq!(host.plugin("p").unwrap().display_usage(), "Pick a wall, then click Room.");
+    }
+    let _guard = LanguageGuard::set(Language::PtBr);
+    assert_eq!(host.plugin("p").unwrap().display_usage(), "Escolha uma parede.");
+    assert_eq!(host.summary()[0]["usage"], "Escolha uma parede.");
+
+    // Optional (empty when absent), any api, and at most MAX_USAGE characters.
+    let plain = plugin("usage_none", 1, "", ROOM, &[]);
+    assert_eq!(load(&plain).unwrap().display_usage(), "");
+    let long = format!("usage = \"{}\"\n", "é".repeat(cc_plugins::plugin::MAX_USAGE));
+    assert!(load(&plugin("usage_max", 1, &long, ROOM, &[])).is_ok(), "counted in characters");
+    let longer = format!("usage = \"{}\"\n", "x".repeat(cc_plugins::plugin::MAX_USAGE + 1));
+    assert!(load(&plugin("usage_long", 1, &longer, ROOM, &[])).unwrap_err().contains("usage"));
+}
+
+#[test]
 fn bad_locale_files_are_refused() {
     let cases: &[(&str, &str, &str)] = &[
         ("syntax", "x = ", "locales/en.toml"),
