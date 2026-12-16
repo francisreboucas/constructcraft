@@ -4408,18 +4408,18 @@ fn hosted_tool(
     let offset = placed.offset;
     let flip_facing = v < 0.0;
     let side = if flip_facing { -1.0 } else { 1.0 };
-    crate::opening_place::paint_dimensions(painter, xf, g, offset, side, &state.typed);
+    let (u0, u1) = (offset - width * 0.5, offset + width * 0.5);
+    crate::opening_place::paint_dimensions(painter, xf, g, (u0, u1), side, &state.typed);
     if let Some(s) = placed.snapped {
         let at = match s.part {
             crate::opening_place::Part::Center => offset,
-            crate::opening_place::Part::StartEdge => offset - width * 0.5,
-            crate::opening_place::Part::EndEdge => offset + width * 0.5,
+            crate::opening_place::Part::StartEdge => u0,
+            crate::opening_place::Part::EndEdge => u1,
         };
         let line = [xf.to_screen(s.point), xf.to_screen(g.world(at, 0.0))];
         painter.extend(egui::Shape::dashed_line(&line, Stroke::new(1.0, TEMP_DIM), 4.0, 3.0));
         draw_snap(painter, xf, Snap::plain(s.point, true));
     }
-    let (u0, u1) = (offset - width * 0.5, offset + width * 0.5);
     let rect = g.outline((u0, u1), (u0, u1));
     let pts: Vec<Pos2> = rect.iter().map(|p| xf.to_screen(*p)).collect();
     painter.add(egui::Shape::closed_line(pts, Stroke::new(2.0, PREVIEW)));

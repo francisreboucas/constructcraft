@@ -88,7 +88,8 @@ fn cm(meters: f64) -> String {
 }
 
 /// A steel or cold-formed profile's name (`IPE 200`), else the section's size in
-/// centimeters (inches in imperial units): `15×40`, `Ø30`.
+/// centimeters (inches in imperial units): `15×40`, `Ø30`, or an annular
+/// sector's inner and outer radii and turn: `R200/220 30°`.
 pub fn section_label(project: &Project, data: &TypeData) -> Option<String> {
     use cc_core::ColumnSection as C;
     use cc_core::structural_profile::{ProfileMaterial as M, ProfileShape};
@@ -103,6 +104,14 @@ pub fn section_label(project: &Project, data: &TypeData) -> Option<String> {
         && let ProfileShape::Round { d } | ProfileShape::RoundTube { d, .. } = def.shape
     {
         return Some(format!("Ø{}", cm(d)));
+    }
+    // An annular sector: its radii and turn (its box would read as a rectangle).
+    if let Some(def) = project.type_profile_def(data)
+        && let ProfileShape::AnnularSector { r_in, r_out, sweep } = def.shape
+    {
+        let decimals = usize::from((sweep - sweep.round()).abs() > 1e-6);
+        let radii = if r_in > 0.0 { format!("{}/{}", cm(r_in), cm(r_out)) } else { cm(r_out) };
+        return Some(format!("R{radii} {}°", format::number(sweep, decimals)));
     }
     Some(match data {
         TypeData::Beam { width, height, .. } => format!("{}×{}", cm(*width), cm(*height)),
@@ -868,5 +877,26 @@ mod section_label_tests {
             profile_mirror: false,
         };
         assert_eq!(section_label(&p, &column).as_deref(), Some("Ø30"));
+    }
+
+    /// Issue #718: the box of a sector column read as a rectangular section.
+    #[test]
+    fn an_annular_sector_column_is_tagged_with_its_radii_and_turn() {
+        let (mut p, id) = with_profile(ProfileMaterial::Concrete);
+        let column = TypeData::Column {
+            section: ColumnSection::Rectangular { width: 0.851, depth: 0.333 },
+            material: "m".into(),
+            profile: Some(id),
+            profile_rotation_deg: 0.0,
+            profile_mirror: false,
+        };
+        let mut label = |r_in, r_out, sweep| {
+            p.profiles.get_mut(&id).unwrap().shape = ProfileShape::AnnularSector { r_in, r_out, sweep };
+            section_label(&p, &column).unwrap()
+        };
+        assert_eq!(label(2.0, 2.2, 30.0), "R200/220 30°");
+        assert_eq!(label(2.0, 2.2, 22.5).replace(',', "."), "R200/220 22.5°");
+        // A circular sector has no inner radius.
+        assert_eq!(label(0.0, 0.5, 90.0), "R50 90°");
     }
 }

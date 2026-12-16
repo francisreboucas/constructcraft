@@ -201,7 +201,8 @@ fn hosted(
             }
             // The temporary dimensions on the floor, beside the face the pointer is on.
             let plane = PlaneXf::new(frame, g.base_z, g.world(offset, 0.0).extend(g.base_z));
-            opening_place::paint_dimensions(painter, &plane, g, offset, w.side, &state.typed);
+            let edges = (offset - size.0 * 0.5, offset + size.0 * 0.5);
+            opening_place::paint_dimensions(painter, &plane, g, edges, w.side, &state.typed);
             if w.placement.outside {
                 crate::tools::label(painter, cursor, t!("msg-opening-past-wall-end"));
             }

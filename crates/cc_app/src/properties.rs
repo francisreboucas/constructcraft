@@ -370,6 +370,10 @@ fn multi_edit(ui: &mut Ui, state: &mut AppState, category: Category) {
         }
     });
 
+    if category == Category::DetailLine {
+        crate::detail_ui::multi_style(ui, state, ids, elements);
+    }
+
     // The shared parameters every selected element has (a height only where
     // the top is not attached to a level).
     let attached = params.iter().any(|p| at_path(p, &["top", "Level"]).is_some());

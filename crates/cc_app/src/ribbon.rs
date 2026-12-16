@@ -431,15 +431,16 @@ fn small_button(ui: &mut Ui, glyph: Glyph<'_>, label: &str, enabled: bool, selec
     if enabled { r.on_hover_cursor(egui::CursorIcon::PointingHand) } else { r }
 }
 
-/// Small square icon button (quick access toolbar).
-fn icon_button(ui: &mut Ui, (icon, badge): (Icon, Option<Badge>), enabled: bool) -> Response {
+/// Small square icon button (quick access toolbar), in the accent color when `accent`.
+fn icon_button(ui: &mut Ui, (icon, badge): (Icon, Option<Badge>), enabled: bool, accent: bool) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, response) = ui.allocate_exact_size(vec2(26.0, 26.0), sense);
     if enabled && response.hovered() {
         ui.painter().rect_filled(rect, theme::RADIUS as f32, PALETTE.hover);
     }
     let color = if enabled { PALETTE.text_muted } else { PALETTE.text_faint.gamma_multiply(0.6) };
-    let tones = Tones { ink: color, ..Tones::of(theme::palette(ui.ctx()), badge, enabled, false) };
+    let tones = Tones::of(theme::palette(ui.ctx()), badge, enabled, accent);
+    let tones = if enabled && accent { tones } else { Tones { ink: color, ..tones } };
     icons::paint_toned(ui.painter(), rect.shrink(5.0), icon, tones, badge);
     response
 }
@@ -966,12 +967,17 @@ pub(crate) fn key_cap(ui: &mut Ui, keys: &str) -> egui::Response {
         .response
 }
 
-/// A small quick access button for `command`.
+/// A small quick access button for `command`; Save takes the accent color
+/// while the project has unsaved changes.
 fn command_icon(ui: &mut Ui, state: &mut AppState, command: UiCommand) {
     let why = command.unavailable(state);
-    let r = icon_button(ui, (command.icon(), command.badge()), why.is_none());
+    let unsaved = command == UiCommand::Save && state.session.doc.is_dirty();
+    let r = icon_button(ui, (command.icon(), command.badge()), why.is_none(), unsaved);
     let label = command.label(state);
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, why.is_none(), &label));
+    r.widget_info(|| match unsaved {
+        true => egui::WidgetInfo::selected(egui::WidgetType::Button, why.is_none(), true, &label),
+        false => egui::WidgetInfo::labeled(egui::WidgetType::Button, why.is_none(), &label),
+    });
     if command_tooltip(r, state, command, why).clicked() {
         commands::run(state, &ui.ctx().clone(), command);
     }
@@ -1064,7 +1070,7 @@ pub fn ribbon(ui: &mut Ui, state: &mut AppState) {
             command_icon(ui, state, UiCommand::CommandPalette);
             let command = UiCommand::ToggleRibbon;
             let icon = if collapsed { Icon::ChevronDown } else { Icon::ChevronUp };
-            let r = icon_button(ui, (icon, None), true);
+            let r = icon_button(ui, (icon, None), true, false);
             let label = command.label(state);
             r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
             if command_tooltip(r, state, command, None).clicked() {
@@ -2392,6 +2398,33 @@ fn selection_filter(ui: &mut Ui, state: &mut AppState) {
     }
 }
 
+/// The status bar's object snaps button (issue #694): a menu that stays open
+/// with the switches of Preferences, kept like them.
+fn snaps_menu(ui: &mut Ui, state: &mut AppState) {
+    use crate::snaps::SnapOption;
+    let snaps = &mut state.prefs.snaps;
+    let (rect, r) = ui.allocate_exact_size(vec2(20.0, 18.0), Sense::click());
+    if r.hovered() {
+        ui.painter().rect_filled(rect, theme::RADIUS as f32, PALETTE.hover);
+    }
+    let color = if snaps.enabled { PALETTE.accent_text } else { PALETTE.text_faint };
+    icons::paint(ui.painter(), egui::Rect::from_center_size(rect.center(), vec2(15.0, 15.0)), Icon::Snap, color);
+    let (label, enabled) = (t!("pref-group-snaps"), snaps.enabled);
+    r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, enabled, &label));
+    let r = r.on_hover_text(&label);
+    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ui.checkbox(&mut snaps.enabled, crate::i18n::tr(SnapOption::Enabled.key()));
+        ui.separator();
+        ui.add_enabled_ui(snaps.enabled, |ui| {
+            for option in SnapOption::KINDS {
+                ui.checkbox(snaps.get_mut(option), crate::i18n::tr(option.key()));
+            }
+            ui.separator();
+            ui.checkbox(&mut snaps.elements, crate::i18n::tr(SnapOption::Elements.key()));
+        });
+    });
+}
+
 pub fn status_bar(ui: &mut Ui, state: &mut AppState) {
     ui.horizontal(|ui| {
         if let Some(c) = state.cursor {
@@ -2442,6 +2475,8 @@ pub fn status_bar(ui: &mut Ui, state: &mut AppState) {
             crate::update::notice(ui, &mut state.updates);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            snaps_menu(ui, state);
+            ui.separator();
             let file = state
                 .session
                 .doc
