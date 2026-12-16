@@ -34,6 +34,8 @@ pub enum RibbonTab {
 pub enum PendingAction {
     /// A new project from the template of this measurement system.
     New(cc_core::MeasurementSystem),
+    /// A new project from this template file.
+    NewFromTemplate(std::path::PathBuf),
     Open,
     OpenPath(std::path::PathBuf),
     OpenSample(&'static str),
@@ -72,6 +74,11 @@ pub struct Dialogs {
     pub confirm: Option<PendingAction>,
     /// The New Project dialog, with the template picked in it.
     pub new_project: Option<cc_core::MeasurementSystem>,
+    /// The template files the New Project dialog lists, and the one picked (instead of `new_project`).
+    pub new_project_files: Vec<std::path::PathBuf>,
+    pub new_project_file: Option<std::path::PathBuf>,
+    /// The Save as Template dialog: whether the model's elements go along.
+    pub template_save: Option<bool>,
     pub error: Option<String>,
     /// A message to read about the project's fonts.
     pub fonts: Option<String>,

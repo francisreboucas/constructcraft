@@ -37,6 +37,8 @@ pub const MIN_STOCK: f64 = 0.1;
 pub const MAX_STOCK: f64 = 1000.0;
 /// Largest waste percentage.
 pub const MAX_WASTE: f64 = 100.0;
+/// Most transitions to other series in a series.
+pub const MAX_TRANSITIONS: usize = 200;
 /// The range of fitting angles, degrees.
 pub const MIN_ANGLE: f64 = 1.0;
 pub const MAX_ANGLE: f64 = 180.0;
@@ -269,6 +271,47 @@ impl CatalogFitting {
     }
 }
 
+/// The adapter between the fittings of a series and the pipes of another
+/// one (a PVC socket to a PE compression end): where pipes of both meet, the
+/// fitting is of the series that has the transition, and the pipes of the
+/// other join it through the adapter.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Transition {
+    /// The code of the other series.
+    pub to: String,
+    /// What the adapter is called; empty for a generic name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Distance between the two pipe ends in the adapter, m (`None`: by rule).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<f64>,
+    /// The sizes joined, as (this series', the other's) labels. Empty: each
+    /// size of the other series joins the nearest one of this series.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sizes: Vec<(String, String)>,
+}
+
+impl Transition {
+    /// Whether the transition of a series of sizes `own` is sound.
+    fn check(&self, own: &BTreeSet<&str>) -> Result<(), String> {
+        text("transition to", &self.to, MAX_TEXT, true)?;
+        text("transition name", &self.name, MAX_TEXT, false)?;
+        if self.length.is_some_and(|l| !(l.is_finite() && (0.0..=MAX_FITTING_LENGTH).contains(&l))) {
+            return Err("the transition's length is out of range".into());
+        }
+        if self.sizes.len() > MAX_SIZES {
+            return Err(format!("more than {MAX_SIZES} sizes in a transition"));
+        }
+        for (a, b) in &self.sizes {
+            if !own.contains(a.as_str()) {
+                return Err(format!("transition size {a:?} is not a pipe size of the series"));
+            }
+            text("transition size", b, MAX_TEXT, true)?;
+        }
+        Ok(())
+    }
+}
+
 /// A pipe series of the project.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PipeSeries {
@@ -305,6 +348,9 @@ pub struct PipeSeries {
     pub pipes: Vec<PipeSize>,
     #[serde(default)]
     pub fittings: Vec<CatalogFitting>,
+    /// The adapters from its fittings to pipes of other series, one per series.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transitions: Vec<Transition>,
 }
 
 fn no_waste(waste: &f64) -> bool {
@@ -419,6 +465,20 @@ impl PipeSeries {
         self.pipes.iter().find(|p| p.size == size)
     }
 
+    /// The transition to the series of code `code` (ignoring case), with its index.
+    pub fn transition_to(&self, code: &str) -> Option<(usize, &Transition)> {
+        self.transitions.iter().enumerate().find(|(_, t)| t.to.trim().eq_ignore_ascii_case(code.trim()))
+    }
+
+    /// Put `transition` in place of the one to the same series, or add it.
+    pub fn set_transition(&mut self, transition: Transition) {
+        let at = self.transition_to(&transition.to).map(|(i, _)| i);
+        match at.and_then(|i| self.transitions.get_mut(i)) {
+            Some(slot) => *slot = transition,
+            None => self.transitions.push(transition),
+        }
+    }
+
     /// The header's texts and the counts.
     fn check_header(&self) -> Result<(), String> {
         text("code", &self.code, MAX_TEXT, true)?;
@@ -470,6 +530,16 @@ impl PipeSeries {
             f.check(&sizes).map_err(|message| PipeFileError::Fitting { row, message })?;
             if !seen.insert(f.key()) {
                 return Err(PipeFileError::Fitting { row, message: "the fitting repeats".into() });
+            }
+        }
+        if self.transitions.len() > MAX_TRANSITIONS {
+            return Err(PipeFileError::Header(format!("more than {MAX_TRANSITIONS} transitions")));
+        }
+        let mut to = BTreeSet::new();
+        for t in &self.transitions {
+            t.check(&sizes).map_err(PipeFileError::Header)?;
+            if !to.insert(t.to.trim().to_lowercase()) {
+                return Err(PipeFileError::Header(format!("the transition to {} repeats", t.to)));
             }
         }
         Ok(())
@@ -542,6 +612,11 @@ impl PipeSeries {
             .take(MAX_FITTINGS)
             .collect();
         fixes += before - self.fittings.len();
+        let before = self.transitions.len();
+        let mut to = BTreeSet::new();
+        self.transitions.retain(|t| t.check(&sizes).is_ok() && to.insert(t.to.trim().to_lowercase()));
+        self.transitions.truncate(MAX_TRANSITIONS);
+        fixes += before - self.transitions.len();
         fixes
     }
 }
@@ -564,6 +639,7 @@ mod tests {
             pressure: String::new(),
             stock: None,
             waste: 0.0,
+            transitions: Vec::new(),
             sources: Vec::new(),
             pipes: vec![
                 PipeSize { size: "20".into(), de: 0.020, e: 0.0015, di: 0.017, stock: None },

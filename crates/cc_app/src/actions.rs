@@ -341,6 +341,7 @@ pub fn run_pending(state: &mut AppState, action: PendingAction) {
             state.prefs.new_project_system = system;
             state.message = t!("msg-new-project");
         }
+        PendingAction::NewFromTemplate(path) => new_from_template(state, &path),
         PendingAction::Open => open(state),
         PendingAction::OpenPath(path) => open_path(state, path),
         PendingAction::OpenSample(id) => {
@@ -355,6 +356,23 @@ pub fn run_pending(state: &mut AppState, action: PendingAction) {
         PendingAction::ImportRvt => import_rvt(state),
         PendingAction::Close => close_project(state),
         PendingAction::Quit => state.quit_confirmed = true,
+    }
+}
+
+/// Start a new project from a template file; one that cannot be read is an
+/// error and leaves the open project.
+fn new_from_template(state: &mut AppState, path: &std::path::Path) {
+    match cc_engine::commands::project_template::project_from_template(path) {
+        Ok((project, repairs)) => {
+            state.replace_document(Document::new(project));
+            state.message = if repairs > 0 {
+                t!("msg-opened-repaired", "path" => path.display(), "count" => repairs)
+            } else {
+                t!("msg-new-project")
+            };
+            state.dialogs.fonts = crate::drawing_fonts::missing_message(state.project());
+        }
+        Err(e) => state.dialogs.error = Some(t!("msg-open-failed", "error" => e.message)),
     }
 }
 

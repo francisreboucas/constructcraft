@@ -75,6 +75,7 @@ mod piles;
 mod pipe_fittings;
 mod pipe_tags;
 mod pipe_takeoff;
+mod pipe_transition;
 mod pipes;
 mod plan_view_depth;
 mod plugin_data;

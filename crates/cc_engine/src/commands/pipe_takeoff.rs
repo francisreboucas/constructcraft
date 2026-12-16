@@ -11,7 +11,7 @@ use crate::t;
 use cc_core::pipe_series::{FittingRowKind, MAX_STOCK, MAX_WASTE, MIN_STOCK};
 use cc_core::{Category, ElementTypeId, LevelId, PipeSeries, Project};
 use cc_geom::ModelGeometry;
-use cc_geom::fitting_catalog::{fitting_name, kind_key};
+use cc_geom::fitting_catalog::{Part, PartInfo, kind_key};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -92,11 +92,11 @@ fn stock_arg(stock: Option<f64>) -> Result<f64> {
 }
 
 /// The coupling of size `size` the series sells.
-fn coupling<'a>(series: &'a PipeSeries, size: &str) -> Option<&'a cc_core::CatalogFitting> {
+fn coupling(series: &PipeSeries, size: &str) -> Option<Part> {
     let same = |f: &&cc_core::CatalogFitting| {
         f.kind == FittingRowKind::Coupling && f.size == size && f.size2.as_ref().is_none_or(|s| s == size)
     };
-    series.fittings.iter().find(same)
+    series.fittings.iter().position(|f| same(&f)).map(Part::Row)
 }
 
 fn takeoff(p: &Project, g: &ModelGeometry, level: Option<LevelId>, fallback: f64) -> Takeoff {
@@ -118,10 +118,7 @@ fn takeoff(p: &Project, g: &ModelGeometry, level: Option<LevelId>, fallback: f64
             fittings.entry(item).or_insert_with(|| (kind.to_string(), 0, sold)).1 += n;
         }
     };
-    let row_item = |series: &PipeSeries, row: &cc_core::CatalogFitting| {
-        let name = fitting_name(&crate::i18n::tr(kind_key(row.kind)), row, series);
-        (series.code.clone(), name, row.size.clone(), row.size2.clone().unwrap_or_default())
-    };
+    let item = |series: &PipeSeries, i: PartInfo| (series.code.clone(), i.name, i.size, i.size2.unwrap_or_default());
     let mut pipes = Vec::new();
     for (id, of) in types {
         let Some(ty) = p.element_type(id) else { continue };
@@ -133,8 +130,8 @@ fn takeoff(p: &Project, g: &ModelGeometry, level: Option<LevelId>, fallback: f64
         let buy = (bars as f64 * (1.0 + waste / 100.0) - 1e-9).ceil().max(bars as f64) as u64;
         let diameter = (ty.diameter().unwrap_or(0.0) * 1000.0 * 100.0).round() / 100.0;
         let size = row.map_or_else(|| format!("Ø{diameter}"), |(_, r)| r.size.clone());
-        match row.and_then(|(s, r)| Some((s, coupling(s, &r.size)?))) {
-            Some((series, c)) => add(row_item(series, c), "coupling", joints, true),
+        match row.and_then(|(s, r)| Some((s, coupling(s, &r.size)?.info(s, crate::i18n::tr)?))) {
+            Some((series, info)) => add(item(series, info), "coupling", joints, true),
             None => {
                 let name = format!("{} {}", crate::i18n::tr(kind_key(FittingRowKind::Coupling)), ty.name);
                 let code = row.map_or_else(String::new, |(s, _)| s.code.clone());
@@ -173,8 +170,9 @@ fn takeoff(p: &Project, g: &ModelGeometry, level: Option<LevelId>, fallback: f64
         }
         let series = f.catalog.as_ref().and_then(|m| Some((m, p.pipe_series.get(&m.series)?)));
         if let Some((m, series)) = series.filter(|(m, _)| !m.is_missing()) {
-            for row in m.pieces.iter().filter_map(|x| series.fittings.get(x.row)) {
-                add(row_item(series, row), row.kind.code(), 1, true);
+            for info in m.pieces.iter().filter_map(|x| x.part.info(series, crate::i18n::tr)) {
+                let kind = info.kind;
+                add(item(series, info), kind, 1, true);
             }
             continue;
         }

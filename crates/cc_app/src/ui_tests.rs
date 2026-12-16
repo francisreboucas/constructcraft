@@ -2197,6 +2197,8 @@ fn library_manages_folders_in_preferences() {
     let dialog = harness.state().dialogs.preferences.as_ref().map(|d| d.section);
     assert_eq!(dialog, Some(crate::preferences::Section::FileLocations));
     let remove = format!("{} {}", t!("action-remove"), std::path::Path::new("/no/such/library/ccad").display());
+    harness.get_by_label(&remove).scroll_to_me();
+    harness.run();
     harness.get_by_label(&remove).click();
     harness.run();
     assert!(harness.state().prefs.library_folders.is_empty());
@@ -5698,6 +5700,7 @@ fn every_dialog_keeps_its_body_inside() {
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),
         ("new project".into(), Box::new(crate::new_project_dialog::open)),
+        ("save as template".into(), Box::new(crate::project_template_ui::open)),
         ("new component".into(), Box::new(crate::new_component_dialog::open)),
         ("component library".into(), Box::new(crate::library::open)),
         (
@@ -6053,6 +6056,68 @@ fn new_asks_for_the_template() {
     assert_eq!(state.dialogs.new_project, None);
     assert_eq!(state.dialogs.confirm, Some(crate::state::PendingAction::New(MeasurementSystem::Metric)));
     assert_eq!(state.project().info.uid, imperial, "kept until the changes are answered");
+}
+
+/// Issue #633: a template saved to the templates folder is listed by New
+/// Project, and Create starts a project from it, with no file of its own.
+#[test]
+fn new_lists_the_saved_templates() {
+    use crate::state::PendingAction;
+    let dir = std::env::temp_dir().join(format!("ccad-ui-templates-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut state = sample_state();
+    state.prefs.templates_folder = Some(dir.clone());
+    crate::project_template_ui::write(&mut state, &dir.join("Office"), false);
+    assert!(state.dialogs.error.is_none(), "{:?}", state.dialogs.error);
+    let uid = state.project().info.uid;
+    assert!(!state.project().elements.is_empty());
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::dialogs::show(ui.ctx(), state);
+    });
+    crate::commands::run(harness.state_mut(), &egui::Context::default(), crate::commands::UiCommand::New);
+    harness.run();
+    harness.get_by_label("Office").click();
+    harness.run();
+    assert_eq!(harness.state().dialogs.new_project_file, Some(dir.join("Office.cctpl")));
+    harness.get_by_role_and_label(Role::Button, &t!("new-project-create")).click();
+    harness.run();
+    let state = harness.state_mut();
+    assert!(state.project().info.uid != uid && state.project().elements.is_empty());
+    assert!(state.session.doc.path.is_none() && !state.session.doc.is_dirty() && !state.show_home);
+    // A template that is gone is an error, and the project stays.
+    let uid = state.project().info.uid;
+    crate::actions::run_pending(state, PendingAction::NewFromTemplate(dir.join("gone.cctpl")));
+    assert!(state.dialogs.error.is_some() && state.project().info.uid == uid);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Issue #688: the Pipe Catalog adds and removes a series' transitions.
+#[test]
+fn the_pipe_catalog_edits_transitions() {
+    use crate::pipe_catalog_dialog::Selection;
+    let mut state = sample_state();
+    let series: Vec<_> = state.project().pipe_series.values().map(|s| (s.id, s.code.clone())).collect();
+    let ((id, _), (_, other)) = (series[0].clone(), series[1].clone());
+    crate::pipe_catalog_dialog::open_on(&mut state, Some(Selection::Project(id)));
+    let mut harness = pipe_catalog_harness(state);
+    harness.run();
+    harness.get_by_label_contains(&t!("pipe-transitions")).click();
+    harness.run();
+    let dialog = harness.state_mut().dialogs.pipe_catalog.as_mut().unwrap();
+    dialog.transition = (other.clone(), "Adapter".into());
+    harness.run();
+    harness.get_by_label(&t!("pipe-transition-add")).click();
+    harness.run();
+    let to = |h: &Harness<'static, AppState>| -> Vec<(String, String)> {
+        let series = h.state().project().pipe_series_by_id(id).unwrap();
+        series.transitions.iter().map(|x| (x.to.clone(), x.name.clone())).collect()
+    };
+    assert_eq!(to(&harness), [(other, "Adapter".to_string())]);
+    harness.run();
+    let remove = format!("{} ", t!("action-remove"));
+    harness.get_by_label_contains(&remove).click();
+    harness.run();
+    assert!(to(&harness).is_empty());
 }
 
 /// Issue #159: the Detail Line tool takes typed values after the first

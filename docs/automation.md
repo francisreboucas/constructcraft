@@ -278,6 +278,15 @@ A curtain wall is a wall whose type has a curtain grid instead of layers: vertic
 {"command": "wall_create", "args": {"start": [2, 0], "end": [6, 0], "type": "Storefront", "height": 2.8}}
 ```
 
+### Project templates
+
+`project_template_save` writes the open project's setup to a template file (`.cctpl`, the project format): units, levels, materials, types, views, view templates, schedules, sheets, styles, filters and phases, without the project's name, number, client, address and place, nor the model's elements unless `elements` is true. `project_new` with `file` starts a project from it, or from any project file; the new project has ids of its own and no path, so `project_save` asks for one and the template stays as it is.
+
+```text
+{"command": "project_template_save", "args": {"path": "office.cctpl"}}
+{"command": "project_new", "args": {"file": "office.cctpl"}}
+```
+
 ### Pipe series
 
 A pipe series is one product line: its sizes (outside diameter, wall and inside diameter) and the fittings sold for it with their dimensions. `pipe_catalog` lists the 22 built-in series (Brazil, Europe, US) or, with `series`, one series' rows in millimeters. `pipe_series_import` copies a built-in series (`code`) or a series file (`path` or `text`, JSON in millimeters as `pipe_series_export` writes it) into the project; `on_clash` (`skip`, `replace`, `rename`) settles a code the project has, and `sizes` (`["all"]` or labels) also makes the pipe types, named after the series and size. `pipe_type_create` makes one type of a row, importing a built-in series when needed. A type of a series keeps the row's outside diameter (`type_set` takes `series` and `size`; a null `series` makes it free), and sizing uses the row's inside diameter: `mep_sizing` gives each run of a series the `size` it needs, and `mep_size_apply` keeps it in its series, making the missing type. `pipe_series_delete` refuses a series in use unless `detach`. The templates' pipe types are sizes of series, and older projects' template pipes are linked to them when opened.
@@ -286,9 +295,12 @@ A pipe series is one product line: its sizes (outside diameter, wall and inside 
 
 Where pipes of one series meet, the fitting is matched to the fittings sold for that series: an elbow takes the nearest catalog angle (within 7.5°), a tee or a wye (a branch meeting the run at 45°) its run and branch sizes, a coupling or a reducer its sizes. A reducing tee the series does not sell becomes a tee plus reducers on the branch, and a reducer that skips sizes a chain of up to three reducers (`status: composite`, with its `pieces`); a fitting with no row (a 60° elbow, a size the series lacks) is `missing`, with its `reason`. `mep_fittings` lists each with its `name` ("Elbow 90° PVC soldável 25 mm"), `series`, `size` and `size2`, and counts the missing ones. Matched fittings are drawn in 3D with the catalog's dimensions (rules on the outside diameter where a value is unknown), their laying lengths come off the pipes' `cut_length` (`element_get`, and the `CutLength` field of pipe schedules, beside `Series`, `Size` and `InsideDiameter`), and IFC export types each by an `IfcPipeFittingType` per catalog row; pipe segment types carry the `ConstructCAD_PipeSeries` property set.
 
+Pipes of two series meet through an adapter that one of them declares: `pipe_transition_set` takes the `series` the fittings are of, the series `to` adapt, and optionally the adapter's `name`, its `length` (meters) and the `sizes` it comes in (pairs `from`, `to`; by default each size is joined to the one of the same label or of the nearest outside diameter, within 10%). The fitting is then one of `series`, with a piece of kind `transition` on each pipe of the other; two pipes in line take the adapter alone. Without a transition the fitting is `missing`, with `reason` `series`. `pipe_transition_delete` removes one.
+
 ```text
 {"command": "pipe_series_import", "args": {"code": "EU-PVCU-1452-PN10", "sizes": ["d32", "d63"]}}
 {"command": "pipe_series_set", "args": {"series": "EU-PVCU-1452-PN10", "stock_length": 6, "sizes": {"d32": 4}, "waste_percent": 5}}
+{"command": "pipe_transition_set", "args": {"series": "EU-PVCU-1452-PN10", "to": "US-CU-L", "name": "PVC-U to copper adapter"}}
 {"command": "pipe_takeoff_export", "args": {"path": "pipes.csv"}}
 {"command": "pipe_type_create", "args": {"series": "US-CU-L", "size": "3/4\""}}
 {"command": "type_set", "args": {"type": "PVC-U pressure pipe PN10 d32", "params": {"size": "d50"}}}

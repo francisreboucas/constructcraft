@@ -276,6 +276,15 @@ Uma cortina de vidro é uma parede cujo tipo tem uma grade de cortina em vez de 
 {"command": "wall_create", "args": {"start": [2, 0], "end": [6, 0], "type": "Vitrine", "height": 2.8}}
 ```
 
+### Templates de projeto
+
+`project_template_save` grava a configuração do projeto aberto num arquivo de template (`.cctpl`, o formato de projeto): unidades, pavimentos, materiais, tipos, vistas, templates de vista, tabelas, folhas, estilos, filtros e fases, sem o nome, o número, o cliente, o endereço e o local do projeto, nem os elementos, a menos que `elements` seja verdadeiro. `project_new` com `file` começa um projeto a partir dele, ou de qualquer arquivo de projeto; o projeto novo tem ids próprios e nenhum caminho, então `project_save` pede um e o template fica como está.
+
+```text
+{"command": "project_template_save", "args": {"path": "escritorio.cctpl"}}
+{"command": "project_new", "args": {"file": "escritorio.cctpl"}}
+```
+
 ### Séries de tubos
 
 Uma série de tubos é uma linha de produtos: suas bitolas (diâmetro externo, parede e diâmetro interno) e as conexões vendidas para ela com suas dimensões. `pipe_catalog` lista as 22 séries embutidas (Brasil, Europa, EUA) ou, com `series`, as linhas de uma série em milímetros. `pipe_series_import` copia para o projeto uma série embutida (`code`) ou um arquivo de série (`path` ou `text`, JSON em milímetros como `pipe_series_export` o escreve); `on_clash` (`skip`, `replace`, `rename`) resolve um código que o projeto já tem, e `sizes` (`["all"]` ou rótulos) também cria os tipos de tubo, com o nome da série e da bitola. `pipe_type_create` cria um tipo de uma linha, importando uma série embutida quando preciso. Um tipo de uma série mantém o diâmetro externo da linha (`type_set` aceita `series` e `size`; `series` nulo o deixa livre), e o dimensionamento usa o diâmetro interno da linha: `mep_sizing` dá a cada trecho de uma série a bitola (`size`) necessária, e `mep_size_apply` o mantém na sua série, criando o tipo que faltar. `pipe_series_delete` recusa uma série em uso, a menos que `detach`. Os tipos de tubo dos modelos são bitolas de séries, e os tubos de modelo de projetos antigos são ligados a elas ao abrir.
@@ -284,9 +293,12 @@ Uma série de tubos é uma linha de produtos: suas bitolas (diâmetro externo, p
 
 Onde tubos de uma série se encontram, a conexão é casada com as conexões vendidas para essa série: um joelho pega o ângulo de catálogo mais próximo (até 7,5°), um tê ou uma junção (ramal a 45° do trecho principal) as bitolas do trecho e do ramal, uma luva ou uma redução as suas bitolas. Um tê de redução que a série não vende vira um tê mais reduções no ramal, e uma redução que pula bitolas uma cadeia de até três reduções (`status: composite`, com as peças em `pieces`); uma conexão sem linha (um joelho de 60°, uma bitola que a série não tem) fica `missing`, com o motivo em `reason`. `mep_fittings` lista cada uma com o nome (`name`, "Joelho 90° PVC soldável 25 mm"), `series`, `size` e `size2`, e conta as que faltam. As conexões casadas são desenhadas em 3D com as dimensões do catálogo (regras sobre o diâmetro externo onde falta um valor), seus comprimentos de encaixe saem do comprimento de corte dos tubos (`cut_length` em `element_get`, e o campo `CutLength` das tabelas de tubos, ao lado de `Series`, `Size` e `InsideDiameter`), e a exportação IFC tipa cada uma por um `IfcPipeFittingType` por linha do catálogo; os tipos de segmento de tubo levam o conjunto de propriedades `ConstructCAD_PipeSeries`.
 
+Tubos de duas séries se encontram por um adaptador que uma delas declara: `pipe_transition_set` recebe a série das conexões (`series`), a série a adaptar (`to`) e, se quiser, o nome do adaptador (`name`), o comprimento (`length`, metros) e as bitolas em que ele existe (`sizes`, pares `from`, `to`; por padrão cada bitola se liga à de mesmo rótulo ou à de diâmetro externo mais próximo, até 10%). A conexão é então de `series`, com uma peça do tipo `transition` em cada tubo da outra; dois tubos em linha levam só o adaptador. Sem transição, a conexão fica `missing`, com `reason` `series`. `pipe_transition_delete` remove uma.
+
 ```text
 {"command": "pipe_series_import", "args": {"code": "BR-PVC-SOLD", "sizes": ["40 mm", "50 mm"]}}
 {"command": "pipe_series_set", "args": {"series": "BR-PVC-SOLD", "stock_length": 6, "sizes": {"20 mm": 3}, "waste_percent": 5}}
+{"command": "pipe_transition_set", "args": {"series": "BR-PVC-SOLD", "to": "BR-COBRE-E", "name": "Adaptador PVC × cobre"}}
 {"command": "pipe_takeoff_export", "args": {"path": "tubos.csv"}}
 {"command": "pipe_type_create", "args": {"series": "BR-COBRE-E", "size": "22 mm"}}
 {"command": "type_set", "args": {"type": "Tubo PVC soldável 40 mm", "params": {"size": "60 mm"}}}

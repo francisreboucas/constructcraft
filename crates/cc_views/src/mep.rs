@@ -324,7 +324,7 @@ const MISSING: [u8; 3] = [200, 30, 30];
 /// first); a fitting with no catalog its kind and sizes; a missing one
 /// those and why it is missing. `true` when missing.
 pub fn fitting_lines(ctx: &TagCtx, f: &cc_geom::mep_net::Fitting) -> (Vec<String>, bool) {
-    use cc_geom::fitting_catalog::{MatchStatus, fitting_name, kind_key};
+    use cc_geom::fitting_catalog::MatchStatus;
     let label = ctx.label;
     let mut generic = vec![label(f.kind.key())];
     if let Some(a) = f.kind.nominal_angle() {
@@ -342,8 +342,7 @@ pub fn fitting_lines(ctx: &TagCtx, f: &cc_geom::mep_net::Fitting) -> (Vec<String
             let names: Vec<String> = m
                 .pieces
                 .iter()
-                .filter_map(|x| series.fittings.get(x.row))
-                .map(|row| fitting_name(&label(kind_key(row.kind)), row, series))
+                .filter_map(|x| Some(x.part.info(series, label)?.name))
                 .take(cc_core::tag::MAX_LINES)
                 .collect();
             (if names.is_empty() { vec![generic] } else { names }, false)

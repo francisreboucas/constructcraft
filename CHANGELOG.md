@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Your own project templates** (#633): *File → Save as Template…* keeps a project's units, levels, materials, types, views, schedules and sheets, with or without its elements, and *New* lists the saved templates under the metric and imperial ones. The folder is in *Preferences → File locations*. New command `project_template_save`, and `project_new` takes a `file`.
+- Pipes of **different series** can be joined (#688): a series declares its *Transitions* in the Pipe Catalog, and where pipes of both meet an adapter joins them, drawn in 3D, counted in the pipe takeoff and exported to IFC. Without one the fitting is reported as missing. New commands `pipe_transition_set` and `pipe_transition_delete`.
+- Flexible conduits are drawn **corrugated** in 3D, and the templates have **rigid conduits** as well (#680). A conduit type's *Flexible (corrugated)* box tells them apart; the template's conduits of older projects open as flexible.
 - *Dimension Length* and *Dimension Segments* dimension the selected walls and detail lines at once, the second stopping at openings and meeting walls (#706). New command `dimension_auto`.
 - The line of a dimension is **dragged** nearer to or farther from what it measures, by the line or its text, and snaps to parallel dimensions; *Text Only* hides its lines and marks (#706). New commands `dimension_line_move` and `dimension_text_only`.
 - A **pipe takeoff** counts the bars (or coils) pipes are cut from and the couplings long runs need, with the fittings where pipes meet, and saves them as CSV, one line per item (#696). It is in *Systems*; the stock length of a series or size and the waste are set in the *Pipe Catalog*. New commands `pipe_takeoff`, `pipe_takeoff_export` and `pipe_series_set`.

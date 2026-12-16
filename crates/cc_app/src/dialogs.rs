@@ -75,6 +75,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     // Before the unsaved changes question its Create may ask.
     crate::new_component_dialog::show(ctx, state);
     crate::new_project_dialog::show(ctx, state);
+    crate::project_template_ui::show(ctx, state);
     confirm(ctx, state);
     error(ctx, state);
     fonts(ctx, state);

@@ -1150,11 +1150,23 @@ fn structure_parameters(ui: &mut Ui, state: &mut AppState, ty: &ElementType) {
             });
         }
         TypeData::Pipe { .. } => pipe_rows(ui, state, ty),
-        TypeData::Conduit { diameter, .. } => {
+        TypeData::Conduit { diameter, flexible, .. } => {
             crate::table::section(ui, "type-dimensions", t!("section-dimensions"), |ui| {
                 size_row(ui, state, &t!("col-diameter"), tid, "pd", diameter, |d, v| {
                     if let TypeData::Conduit { diameter, .. } = d {
                         *diameter = v.clamp(0.005, 2.0);
+                    }
+                });
+                let mut on = flexible;
+                crate::table::row(ui, &t!("prop-conduit-flexible"), |ui| {
+                    let label = t!("prop-conduit-flexible");
+                    if crate::table::labeled_checkbox(ui, &mut on, &label).changed() {
+                        update(state, tid, "cf", |t| {
+                            if let TypeData::Conduit { flexible, .. } = &mut t.data {
+                                *flexible = on;
+                            }
+                        });
+                        state.session.doc.break_merge();
                     }
                 });
             });
