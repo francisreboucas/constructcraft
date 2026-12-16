@@ -414,7 +414,8 @@ fn paint_curve(painter: &Painter, xf: &Xf, c: &SketchCurve, stroke: Stroke) {
 }
 
 /// The grips of the selected detail lines of the active view: dragging one
-/// reshapes the line (`element_set`). Returns whether it took the pointer.
+/// reshapes the line (`element_set`); Shift holds the end of a straight line
+/// on the line itself, as a wall's. Returns whether it took the pointer.
 pub fn grips(ui: &Ui, resp: &Response, painter: &Painter, state: &mut AppState, xf: &Xf) -> bool {
     if let Some(Drag::DetailGrip { id, which }) = state.interaction.drag.clone() {
         let Some(curve) = curve_of(state, id) else {
@@ -425,7 +426,18 @@ pub fn grips(ui: &Ui, resp: &Response, painter: &Painter, state: &mut AppState, 
         let new = raw.map(|raw| {
             let shift = ui.input(|i| i.modifiers.shift);
             let level = state.active_level();
-            let s = snap_at(state, level, raw, None, &[], xf.scale, shift);
+            // The fixed end and the direction of a straight line held by Shift.
+            let held = match (&curve, which) {
+                (SketchCurve::Line { a, b }, 0) if shift => Some((*b, *a - *b)),
+                (SketchCurve::Line { a, b }, 1) if shift => Some((*a, *b - *a)),
+                _ => None,
+            };
+            let held = held.and_then(|(fixed, d)| Some((fixed, d.try_normalize()?)));
+            let s = snap_at(state, level, raw, held.map(|h| h.0), &[], xf.scale, shift && held.is_none());
+            let s = match held {
+                Some((fixed, dir)) => crate::tools::along_line(s, fixed, dir, crate::tools::round_step(xf.scale)),
+                None => s,
+            };
             draw_snap(painter, xf, s);
             sketch_mode::moved(&curve, which, s.point)
         });
@@ -620,8 +632,21 @@ pub fn style_picker(
     style: &mut Option<LineStyleRef>,
     allow_none: bool,
 ) -> bool {
+    let shown = style_label(*style, styles);
+    style_picker_shown(ui, id, styles, style, allow_none, shown)
+}
+
+/// [`style_picker`] with the text `shown` on the closed box.
+fn style_picker_shown(
+    ui: &mut Ui,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    styles: &LineStyles,
+    style: &mut Option<LineStyleRef>,
+    allow_none: bool,
+    shown: String,
+) -> bool {
     let before = *style;
-    egui::ComboBox::from_id_salt(id).selected_text(style_label(*style, styles)).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).selected_text(shown).show_ui(ui, |ui| {
         if allow_none {
             ui.selectable_value(style, None, t!("line-style-none"));
         }
@@ -636,6 +661,28 @@ pub fn style_picker(
         }
     });
     *style != before
+}
+
+/// The line style of several detail lines, marked when they differ; the one
+/// picked goes to every line in one undo step.
+pub fn multi_style(ui: &mut Ui, state: &mut AppState, ids: &[ElementId], elements: &[cc_core::Element]) {
+    let mut found = elements.iter().filter_map(|e| match &e.kind {
+        ElementKind::DetailLine(l) => Some(l.style),
+        _ => None,
+    });
+    let Some(first) = found.next() else { return };
+    let mut style = found.all(|s| s == first).then_some(first);
+    let styles = state.project().line_styles.clone();
+    let shown = if style.is_some() { style_label(style, &styles) } else { t!("props-varies") };
+    section(ui, "multi-detail-line", t!("section-graphics"), |ui| {
+        let changed = row(ui, &t!("label-line-style"), |ui| {
+            style_picker_shown(ui, "multi-detail-line-style", &styles, &mut style, false, shown)
+        });
+        if changed && let Some(style) = style {
+            let params = serde_json::json!({ "style": style.code(&styles) });
+            crate::engine_edit::elements(state, ids, None, None, Some(params));
+        }
+    });
 }
 
 /// The properties of a selected detail line: its style, view and size.

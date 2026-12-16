@@ -9522,6 +9522,79 @@ fn the_selection_is_filtered_by_category() {
     assert_eq!(harness.state().selection, std::collections::BTreeSet::from([grid]), "only the grids");
 }
 
+/// A drafting view with two detail lines, of different styles.
+fn two_detail_lines() -> (AppState, [cc_core::ElementId; 2]) {
+    let mut state = sample_state();
+    let create = cc_engine::commands::views::ViewCreate { kind: "drafting".into(), ..Default::default() };
+    let made = crate::actions::run_command(&mut state, create).unwrap();
+    let view = cc_core::ViewId(made["id"].as_u64().unwrap());
+    state.active_view = Some(view);
+    let mut line = |style, a: [f64; 2], b: [f64; 2]| {
+        let curve = cc_core::sketch::SketchCurve::Line { a: a.into(), b: b.into() };
+        crate::detail_ui::create(&mut state, view, cc_core::LineStyleRef::BuiltIn(style), &[curve]);
+        *state.selection.iter().next().unwrap()
+    };
+    let ids = [
+        line(cc_core::DetailStyle::Thin, [0.0, 0.0], [4.0, 2.0]),
+        line(cc_core::DetailStyle::Wide, [0.0, 5.0], [4.0, 5.0]),
+    ];
+    (state, ids)
+}
+
+fn detail_line(state: &AppState, id: cc_core::ElementId) -> cc_core::DetailLine {
+    match state.project().element(id).map(|e| &e.kind) {
+        Some(cc_core::ElementKind::DetailLine(l)) => l.clone(),
+        other => panic!("a detail line: {other:?}"),
+    }
+}
+
+/// Issue #707: the line style of several detail lines is changed at once.
+#[test]
+fn detail_lines_take_a_style_together() {
+    let (mut state, ids) = two_detail_lines();
+    state.selection = ids.into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(360.0, 900.0), egui::Theme::Light, |ui, state| {
+        egui::ScrollArea::vertical().show(ui, |ui| crate::properties::show(ui, state));
+    });
+    let depth = harness.state().session.doc.undo_depth();
+    harness.get_by_value(&t!("props-varies")).click();
+    harness.run();
+    harness.get_by_label(&crate::i18n::tr(cc_core::DetailStyle::Dashed.key())).click();
+    harness.run();
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1, "one undo step");
+    for id in ids {
+        let style = detail_line(harness.state(), id).style;
+        assert_eq!(style, cc_core::LineStyleRef::BuiltIn(cc_core::DetailStyle::Dashed));
+    }
+}
+
+/// Issue #707: with Shift, the end of a detail line stays on the line.
+#[test]
+fn shift_holds_a_detail_line_end_on_its_line() {
+    let (mut state, [id, _]) = two_detail_lines();
+    state.selection = [id].into();
+    let mut h = themed_harness(state, egui::vec2(600.0, 400.0), egui::Theme::Light, |ui, state| {
+        let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+        let (screen, origin) = (resp.rect.center(), glam::DVec2::ZERO);
+        let xf = crate::paint::Xf { screen, origin, scale: 20.0, turn: glam::DVec2::X };
+        crate::detail_ui::grips(ui, &resp, &painter, state, &xf);
+    });
+    h.run();
+    h.input_mut().events.push(egui::Event::ModifiersChanged(egui::Modifiers::SHIFT));
+    // The end at (4, 2), dragged right and down, off the line.
+    let from = egui::pos2(380.0, 160.0);
+    spline_press(&mut h, from, true);
+    for k in 1..=4 {
+        h.input_mut().events.push(egui::Event::PointerMoved(from + egui::vec2(20.0 * k as f32, 3.0 * k as f32)));
+        h.run();
+    }
+    spline_press(&mut h, from + egui::vec2(80.0, 12.0), false);
+    let cc_core::sketch::SketchCurve::Line { a, b } = detail_line(h.state(), id).curve else { panic!("a line") };
+    assert!(a.length() < 1e-9, "the other end stays: {a}");
+    assert!(b.length() > glam::DVec2::new(4.0, 2.0).length() + 0.5, "longer: {b}");
+    assert!(b.normalize().perp_dot(glam::DVec2::new(4.0, 2.0).normalize()).abs() < 1e-9, "on its line: {b}");
+}
+
 /// The properties panel's search keeps the rows whose name holds the text
 /// and leaves the others out: hidden, they no longer take clicks.
 #[test]
