@@ -57,6 +57,8 @@ pub enum Icon {
     ZoomFit,
     DetailLevel,
     VisualStyle,
+    /// Object snaps (a magnet).
+    Snap,
     /// The view bar's Clip to Crop toggle.
     CropView,
     /// The view bar's Show Crop Outline toggle.
@@ -240,7 +242,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 221] = [
+    pub const ALL: [Icon; 222] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -285,6 +287,7 @@ impl Icon {
         Icon::ZoomFit,
         Icon::DetailLevel,
         Icon::VisualStyle,
+        Icon::Snap,
         Icon::CropView,
         Icon::CropRegion,
         Icon::ProjectInfo,
@@ -511,6 +514,7 @@ impl Icon {
             Icon::ZoomFit => include_str!("../../../assets/icons/ui/zoom-fit.svg"),
             Icon::DetailLevel => include_str!("../../../assets/icons/ui/detail-level.svg"),
             Icon::VisualStyle => include_str!("../../../assets/icons/ui/visual-style.svg"),
+            Icon::Snap => include_str!("../../../assets/icons/ui/snap.svg"),
             Icon::CropView => include_str!("../../../assets/icons/ui/crop-view.svg"),
             Icon::CropRegion => include_str!("../../../assets/icons/ui/crop-region.svg"),
             Icon::ProjectInfo => include_str!("../../../assets/icons/ui/project-info.svg"),

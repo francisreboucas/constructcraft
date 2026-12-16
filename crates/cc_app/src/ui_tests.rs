@@ -9522,6 +9522,31 @@ fn the_selection_is_filtered_by_category() {
     assert_eq!(harness.state().selection, std::collections::BTreeSet::from([grid]), "only the grids");
 }
 
+/// Issue #694: the status bar's magnet opens the object snaps, which stay
+/// open while they are switched and close with a click outside.
+#[test]
+fn the_status_bar_switches_object_snaps() {
+    let state = sample_state();
+    let mut harness = themed_harness(state, egui::vec2(900.0, 500.0), egui::Theme::Light, |ui, state| {
+        ui.add_space(450.0);
+        crate::ribbon::status_bar(ui, state);
+    });
+    assert!(harness.state().prefs.snaps.midpoint && harness.state().prefs.snaps.enabled);
+    harness.get_by_role_and_label(Role::Button, &t!("pref-group-snaps")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::CheckBox, &t!("pref-snap-midpoint")).click();
+    harness.run();
+    assert!(!harness.state().prefs.snaps.midpoint);
+    harness.get_by_role_and_label(Role::CheckBox, &t!("pref-snap-enabled")).click();
+    harness.run();
+    let snaps = harness.state().prefs.snaps;
+    assert!(!snaps.enabled && snaps.endpoint && !snaps.midpoint, "the kinds are remembered");
+    spline_press(&mut harness, egui::pos2(40.0, 40.0), true);
+    spline_press(&mut harness, egui::pos2(40.0, 40.0), false);
+    harness.run();
+    assert!(harness.query_by_role_and_label(Role::CheckBox, &t!("pref-snap-enabled")).is_none(), "closed");
+}
+
 /// A drafting view with two detail lines, of different styles.
 fn two_detail_lines() -> (AppState, [cc_core::ElementId; 2]) {
     let mut state = sample_state();

@@ -2392,6 +2392,33 @@ fn selection_filter(ui: &mut Ui, state: &mut AppState) {
     }
 }
 
+/// The status bar's object snaps button (issue #694): a menu that stays open
+/// with the switches of Preferences, kept like them.
+fn snaps_menu(ui: &mut Ui, state: &mut AppState) {
+    use crate::snaps::SnapOption;
+    let snaps = &mut state.prefs.snaps;
+    let (rect, r) = ui.allocate_exact_size(vec2(20.0, 18.0), Sense::click());
+    if r.hovered() {
+        ui.painter().rect_filled(rect, theme::RADIUS as f32, PALETTE.hover);
+    }
+    let color = if snaps.enabled { PALETTE.accent_text } else { PALETTE.text_faint };
+    icons::paint(ui.painter(), egui::Rect::from_center_size(rect.center(), vec2(15.0, 15.0)), Icon::Snap, color);
+    let (label, enabled) = (t!("pref-group-snaps"), snaps.enabled);
+    r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, enabled, &label));
+    let r = r.on_hover_text(&label);
+    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ui.checkbox(&mut snaps.enabled, crate::i18n::tr(SnapOption::Enabled.key()));
+        ui.separator();
+        ui.add_enabled_ui(snaps.enabled, |ui| {
+            for option in SnapOption::KINDS {
+                ui.checkbox(snaps.get_mut(option), crate::i18n::tr(option.key()));
+            }
+            ui.separator();
+            ui.checkbox(&mut snaps.elements, crate::i18n::tr(SnapOption::Elements.key()));
+        });
+    });
+}
+
 pub fn status_bar(ui: &mut Ui, state: &mut AppState) {
     ui.horizontal(|ui| {
         if let Some(c) = state.cursor {
@@ -2442,6 +2469,8 @@ pub fn status_bar(ui: &mut Ui, state: &mut AppState) {
             crate::update::notice(ui, &mut state.updates);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            snaps_menu(ui, state);
+            ui.separator();
             let file = state
                 .session
                 .doc
