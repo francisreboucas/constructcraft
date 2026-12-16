@@ -9547,6 +9547,29 @@ fn the_status_bar_switches_object_snaps() {
     assert!(harness.query_by_role_and_label(Role::CheckBox, &t!("pref-snap-enabled")).is_none(), "closed");
 }
 
+/// Issue #679: Save stands out while there are unsaved changes.
+#[test]
+fn save_stands_out_with_unsaved_changes() {
+    use egui_kittest::kittest::NodeT;
+    let state = sample_state();
+    assert!(!state.session.doc.is_dirty());
+    let mut harness = ribbon_harness(state, 1400.0);
+    let save = crate::commands::UiCommand::Save.label(harness.state());
+    let lit = |h: &Harness<'_, AppState>| {
+        let button = h.get_by_role_and_label(Role::Button, &save);
+        button.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    assert!(!lit(&harness));
+    let level = harness.state().project().levels[0].id.0;
+    let args = serde_json::json!({"level": level, "start": [100, 100], "end": [106, 100], "height": 3.0});
+    harness.state_mut().session.execute("wall_create", args).unwrap();
+    harness.run();
+    assert!(lit(&harness));
+    harness.state_mut().session.doc.mark_saved();
+    harness.run();
+    assert!(!lit(&harness), "saved");
+}
+
 /// A drafting view with two detail lines, of different styles.
 fn two_detail_lines() -> (AppState, [cc_core::ElementId; 2]) {
     let mut state = sample_state();

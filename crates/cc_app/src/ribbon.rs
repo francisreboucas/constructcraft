@@ -431,15 +431,16 @@ fn small_button(ui: &mut Ui, glyph: Glyph<'_>, label: &str, enabled: bool, selec
     if enabled { r.on_hover_cursor(egui::CursorIcon::PointingHand) } else { r }
 }
 
-/// Small square icon button (quick access toolbar).
-fn icon_button(ui: &mut Ui, (icon, badge): (Icon, Option<Badge>), enabled: bool) -> Response {
+/// Small square icon button (quick access toolbar), in the accent color when `accent`.
+fn icon_button(ui: &mut Ui, (icon, badge): (Icon, Option<Badge>), enabled: bool, accent: bool) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, response) = ui.allocate_exact_size(vec2(26.0, 26.0), sense);
     if enabled && response.hovered() {
         ui.painter().rect_filled(rect, theme::RADIUS as f32, PALETTE.hover);
     }
     let color = if enabled { PALETTE.text_muted } else { PALETTE.text_faint.gamma_multiply(0.6) };
-    let tones = Tones { ink: color, ..Tones::of(theme::palette(ui.ctx()), badge, enabled, false) };
+    let tones = Tones::of(theme::palette(ui.ctx()), badge, enabled, accent);
+    let tones = if enabled && accent { tones } else { Tones { ink: color, ..tones } };
     icons::paint_toned(ui.painter(), rect.shrink(5.0), icon, tones, badge);
     response
 }
@@ -966,12 +967,17 @@ pub(crate) fn key_cap(ui: &mut Ui, keys: &str) -> egui::Response {
         .response
 }
 
-/// A small quick access button for `command`.
+/// A small quick access button for `command`; Save takes the accent color
+/// while the project has unsaved changes.
 fn command_icon(ui: &mut Ui, state: &mut AppState, command: UiCommand) {
     let why = command.unavailable(state);
-    let r = icon_button(ui, (command.icon(), command.badge()), why.is_none());
+    let unsaved = command == UiCommand::Save && state.session.doc.is_dirty();
+    let r = icon_button(ui, (command.icon(), command.badge()), why.is_none(), unsaved);
     let label = command.label(state);
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, why.is_none(), &label));
+    r.widget_info(|| match unsaved {
+        true => egui::WidgetInfo::selected(egui::WidgetType::Button, why.is_none(), true, &label),
+        false => egui::WidgetInfo::labeled(egui::WidgetType::Button, why.is_none(), &label),
+    });
     if command_tooltip(r, state, command, why).clicked() {
         commands::run(state, &ui.ctx().clone(), command);
     }
@@ -1064,7 +1070,7 @@ pub fn ribbon(ui: &mut Ui, state: &mut AppState) {
             command_icon(ui, state, UiCommand::CommandPalette);
             let command = UiCommand::ToggleRibbon;
             let icon = if collapsed { Icon::ChevronDown } else { Icon::ChevronUp };
-            let r = icon_button(ui, (icon, None), true);
+            let r = icon_button(ui, (icon, None), true, false);
             let label = command.label(state);
             r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
             if command_tooltip(r, state, command, None).clicked() {
