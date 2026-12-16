@@ -45,6 +45,7 @@ mod icons;
 mod interact;
 mod interior_ui;
 mod jobs;
+mod key_sequence;
 mod level_head_ui;
 mod level_mark_ui;
 mod library;

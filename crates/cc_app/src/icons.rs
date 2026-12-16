@@ -185,6 +185,8 @@ pub enum Icon {
     Blend,
     Equal,
     DimOrdinate,
+    DimSegments,
+    DimTextOnly,
     DimAngular,
     DimRadial,
     DimDiameter,
@@ -242,7 +244,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 222] = [
+    pub const ALL: [Icon; 224] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -412,6 +414,8 @@ impl Icon {
         Icon::Blend,
         Icon::Equal,
         Icon::DimOrdinate,
+        Icon::DimSegments,
+        Icon::DimTextOnly,
         Icon::DimAngular,
         Icon::DimRadial,
         Icon::DimDiameter,
@@ -639,6 +643,8 @@ impl Icon {
             Icon::Blend => include_str!("../../../assets/icons/ui/blend.svg"),
             Icon::Equal => include_str!("../../../assets/icons/ui/equal.svg"),
             Icon::DimOrdinate => include_str!("../../../assets/icons/ui/dim-ordinate.svg"),
+            Icon::DimSegments => include_str!("../../../assets/icons/ui/dim-segments.svg"),
+            Icon::DimTextOnly => include_str!("../../../assets/icons/ui/dim-text-only.svg"),
             Icon::DimAngular => include_str!("../../../assets/icons/ui/dim-angular.svg"),
             Icon::DimRadial => include_str!("../../../assets/icons/ui/dim-radial.svg"),
             Icon::DimDiameter => include_str!("../../../assets/icons/ui/dim-diameter.svg"),

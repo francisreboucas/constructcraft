@@ -382,6 +382,30 @@ pub fn dimensions(d: &mut Drawing2D, project: &Project, view: ViewId, scale: u32
     }
 }
 
+/// Dimensions that show only their text have no line to click: their text's
+/// box picks them, where the view still shows it.
+pub fn text_only_picks(d: &mut Drawing2D, project: &Project, view: ViewId, scale: u32) {
+    let shown: std::collections::BTreeSet<_> = d
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            crate::Prim::Text { element: Some(id), .. } => Some(*id),
+            _ => None,
+        })
+        .collect();
+    for id in shown {
+        let Some(e) = project.element(id) else { continue };
+        let ElementKind::Dimension(dim) = &e.kind else { continue };
+        if !dim.text_only || dim.view != view {
+            continue;
+        }
+        let (text_size, style) = dimension_type(project, e.type_id);
+        if let Some(layout) = dimension_layout(dim, scale, &style) {
+            d.pick_areas.push((text_box(&layout, &style.font, text_size, scale), id));
+        }
+    }
+}
+
 /// The pen of a style's lines, if it sets any.
 fn line_pen(style: &DimensionStyle) -> Option<Pen> {
     (style.line_weight.is_some() || style.color.is_some()).then_some(Pen {
@@ -591,6 +615,10 @@ pub fn dimension_layout(dim: &Dimension, scale: u32, style: &DimensionStyle) -> 
             (format!("{prefix} {}", format::meters(dim.value())), mid + up * text_offset, angle)
         }
     };
+    if dim.text_only {
+        lines.clear();
+        marks.clear();
+    }
     Some(DimensionLayout { lines, marks, text: style.label(&text), text_pos, text_angle })
 }
 
@@ -619,6 +647,7 @@ mod tests {
             kind,
             refs: Default::default(),
             locked: None,
+            text_only: false,
         }
     }
 

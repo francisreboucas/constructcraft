@@ -49,7 +49,7 @@ const TOOLTIPS_KEY: &str = "detailed_tooltips";
 const SELECT_3D_KEY: &str = "select_drag_3d";
 /// eframe storage key of the trackpad preference ("0" when two-finger scrolling zooms).
 const TRACKPAD_KEY: &str = "trackpad_pans";
-/// eframe storage key of the custom two-letter shortcuts (`CommandId=KEYS` per line).
+/// eframe storage key of the custom typed shortcuts (`CommandId=KEYS` per line).
 const SHORTCUTS_KEY: &str = "shortcut_keys";
 /// eframe storage key of the CAD blocks preference ("1" when blocks become detail components).
 const CAD_BLOCKS_KEY: &str = "cad_blocks";
@@ -262,15 +262,17 @@ fn folder(text: Option<String>) -> Option<PathBuf> {
 }
 
 /// Custom shortcuts stored as `CommandId=KEYS` lines: only commands that
-/// exist and may change keys, with two capital letters or none.
+/// exist and may change keys, with keys that can be typed or none.
 fn shortcut_lines(text: &str) -> BTreeMap<String, String> {
     text.lines()
         .take(MAX_SHORTCUTS)
         .filter_map(|line| {
             let (id, keys) = line.trim_end_matches('\r').split_once('=')?;
             let command = crate::commands::UiCommand::from_id(id.trim())?;
-            let keys = keys.trim().to_ascii_uppercase();
-            let valid = keys.is_empty() || crate::commands::is_letter_keys(&keys);
+            let keys = keys.trim();
+            let known = crate::key_sequence::normalize(keys);
+            let valid = known.eq_ignore_ascii_case(keys);
+            let keys = known;
             (valid && command.customizable()).then(|| (command.id(), keys))
         })
         .collect()
@@ -610,9 +612,18 @@ struct ShortcutEditor {
     filter: String,
     /// The search field took the focus when the page first showed.
     searched: bool,
-    /// The command whose keys are being typed, the letters so far, and why
-    /// they were refused (keys of another command).
-    editing: Option<(UiCommand, String, Option<String>)>,
+    editing: Option<KeysEdit>,
+}
+
+/// The keys being typed for a command.
+#[derive(Debug, Clone)]
+struct KeysEdit {
+    command: UiCommand,
+    text: String,
+    /// Why they were refused (keys of another command).
+    why: Option<String>,
+    /// The command's custom keys before the edit, which refused keys bring back.
+    before: Option<String>,
 }
 
 /// Open the Preferences window on `section` (or show that section if it is open).
@@ -944,7 +955,7 @@ fn keys_of(custom: &BTreeMap<String, String>, command: UiCommand) -> Option<Stri
     command.keys_with(custom.get(&command.id()).map(String::as_str))
 }
 
-/// Give `command` the two-letter `keys` (empty: none), or tell which command
+/// Give `command` the typed `keys` (empty: none), or tell which command
 /// has them already.
 fn set_keys(custom: &mut BTreeMap<String, String>, command: UiCommand, keys: &str) -> Result<(), UiCommand> {
     if !keys.is_empty()
@@ -963,8 +974,8 @@ fn set_keys(custom: &mut BTreeMap<String, String>, command: UiCommand, keys: &st
     Ok(())
 }
 
-/// The Shortcuts page: every command with its keys; two-letter keys are
-/// typed in place, Ctrl chords are fixed.
+/// The Shortcuts page: every command with its keys; typed keys are
+/// changed in place (Shift held gives `Shift+W`), Ctrl chords are fixed.
 fn shortcuts(ui: &mut Ui, state: &mut AppState, editor: &mut ShortcutEditor) {
     // The search field, framed, with its icon inside.
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), egui::Sense::hover());
@@ -1005,96 +1016,109 @@ fn shortcuts(ui: &mut Ui, state: &mut AppState, editor: &mut ShortcutEditor) {
         for (command, label) in commands {
             let keys = keys_of(&custom, command);
             let changed = custom.contains_key(&command.id());
-            settings::list_row(ui, &label, |ui| {
-                // Right to left: Default, then what the keys were or why they
-                // were refused, then the keys.
-                ui.spacing_mut().item_spacing.x = 8.0;
-                if command.customizable() && changed {
-                    let reset = settings::button(ui, changed, &t!("pref-shortcut-reset"));
-                    reset.widget_info(|| {
-                        let text = format!("{} {label}", t!("pref-shortcut-reset"));
-                        egui::WidgetInfo::labeled(egui::WidgetType::Button, changed, text)
+            // Commands can share a name (Copy with CO and with Ctrl+C).
+            let row = |ui: &mut Ui| {
+                settings::list_row(ui, &label, |ui| {
+                    // Right to left: Default, then what the keys were or why they
+                    // were refused, then the keys.
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    if command.customizable() && changed {
+                        let reset = settings::button(ui, changed, &t!("pref-shortcut-reset"));
+                        reset.widget_info(|| {
+                            let text = format!("{} {label}", t!("pref-shortcut-reset"));
+                            egui::WidgetInfo::labeled(egui::WidgetType::Button, changed, text)
+                        });
+                        if reset.clicked() {
+                            change = Some((command, command.default_shortcut().unwrap_or_default().to_string()));
+                        }
+                    }
+                    if !command.customizable() {
+                        crate::ribbon::key_cap(ui, &keys.unwrap_or_default()).on_hover_text(t!("pref-shortcut-fixed"));
+                        return;
+                    }
+                    // Beside a key that always works (Delete), the box holds only the typed keys.
+                    let fixed = command.fixed_key();
+                    let keys = keys.filter(|k| fixed.is_none() || crate::key_sequence::is_typed_keys(k));
+                    let editing = editor.editing.as_ref().filter(|e| e.command == command);
+                    if let Some(why) = editing.and_then(|e| e.why.as_ref()) {
+                        ui.label(RichText::new(why).size(11.5).color(PALETTE.danger));
+                    } else if changed {
+                        let default = command.default_shortcut().unwrap_or("—");
+                        let text = t!("pref-shortcut-default", "keys" => default);
+                        ui.label(RichText::new(text).size(11.5).color(PALETTE.text_faint));
+                    }
+                    let mut text = editing.map_or_else(|| keys.clone().unwrap_or_default(), |e| e.text.clone());
+                    let field = egui::TextEdit::singleline(&mut text)
+                        .id(ui.id().with(("shortcut", command.id())))
+                        .desired_width(66.0)
+                        .char_limit(crate::key_sequence::SHIFT.len() + 1)
+                        .horizontal_align(Align::Center)
+                        .font(egui::FontId::new(12.5, theme::semibold()))
+                        .hint_text("—");
+                    settings::framed(ui);
+                    let r = ui.add(field);
+                    r.widget_info(|| {
+                        egui::WidgetInfo::text_edit(true, keys.clone().unwrap_or_default(), &text, &label)
                     });
-                    if reset.clicked() {
-                        change = Some((command, command.default_shortcut().unwrap_or_default().to_string()));
+                    // A key pressed with Shift is the whole shortcut.
+                    let shift = |i: &egui::InputState| i.events.iter().rev().find_map(crate::key_sequence::shift_key);
+                    let shifted = r.has_focus().then(|| ui.input(shift)).flatten();
+                    let text = match shifted {
+                        Some(key) => format!("{}{key}", crate::key_sequence::SHIFT),
+                        None => crate::key_sequence::normalize(&text),
+                    };
+                    if r.gained_focus() {
+                        // Typed keys replace the old ones.
+                        if let Some(mut s) = egui::text_edit::TextEditState::load(ui.ctx(), r.id) {
+                            let all = egui::text_selection::CCursorRange::two(
+                                egui::text::CCursor::new(0),
+                                egui::text::CCursor::new(text.chars().count()),
+                            );
+                            s.cursor.set_char_range(Some(all));
+                            s.store(ui.ctx(), r.id);
+                        }
                     }
-                }
-                if !command.customizable() {
-                    crate::ribbon::key_cap(ui, &keys.unwrap_or_default()).on_hover_text(t!("pref-shortcut-fixed"));
-                    return;
-                }
-                // Beside a key that always works (Delete), the box holds only the letters.
-                let fixed = command.fixed_key();
-                let keys = keys.filter(|k| fixed.is_none() || crate::commands::is_letter_keys(k));
-                let editing = editor.editing.as_ref().filter(|(c, _, _)| *c == command);
-                if let Some((_, _, Some(why))) = editing {
-                    ui.label(RichText::new(why).size(11.5).color(PALETTE.danger));
-                } else if changed {
-                    let default = command.default_shortcut().unwrap_or("—");
-                    let text = t!("pref-shortcut-default", "keys" => default);
-                    ui.label(RichText::new(text).size(11.5).color(PALETTE.text_faint));
-                }
-                let mut text = editing.map_or_else(|| keys.clone().unwrap_or_default(), |e| e.1.clone());
-                let field = egui::TextEdit::singleline(&mut text)
-                    .id(ui.id().with(("shortcut", command.id())))
-                    .char_limit(2)
-                    .desired_width(44.0)
-                    .horizontal_align(Align::Center)
-                    .font(egui::FontId::new(12.5, theme::semibold()))
-                    .hint_text("—");
-                settings::framed(ui);
-                let r = ui.add(field);
-                r.widget_info(|| egui::WidgetInfo::text_edit(true, keys.clone().unwrap_or_default(), &text, &label));
-                let text: String =
-                    text.chars().filter(char::is_ascii_alphabetic).map(|c| c.to_ascii_uppercase()).collect();
-                if r.gained_focus() {
-                    // Typed letters replace the keys.
-                    if let Some(mut s) = egui::text_edit::TextEditState::load(ui.ctx(), r.id) {
-                        let all = egui::text_selection::CCursorRange::two(
-                            egui::text::CCursor::new(0),
-                            egui::text::CCursor::new(text.chars().count()),
-                        );
-                        s.cursor.set_char_range(Some(all));
-                        s.store(ui.ctx(), r.id);
-                    }
-                }
-                if r.gained_focus() || (r.has_focus() && editor.editing.as_ref().is_none_or(|e| e.0 != command)) {
-                    editor.editing = Some((command, text.clone(), None));
-                } else if r.changed()
-                    && let Some(e) = editor.editing.as_mut()
-                {
-                    e.1 = text.clone();
-                    e.2 = None;
-                    if text.len() == 2 {
+                    if r.gained_focus()
+                        || (r.has_focus() && editor.editing.as_ref().is_none_or(|e| e.command != command))
+                    {
+                        let before = custom.get(&command.id()).cloned();
+                        editor.editing = Some(KeysEdit { command, text: text.clone(), why: None, before });
+                    } else if (r.changed() || shifted.is_some())
+                        && let Some(e) = editor.editing.as_mut()
+                    {
+                        e.text.clone_from(&text);
+                        e.why = None;
+                        // An empty field takes the keys away.
                         change = Some((command, text.clone()));
                     }
-                }
-                if r.lost_focus() {
-                    // Leaving the field empty takes the keys away; one letter keeps the old ones.
-                    if text.is_empty() && keys.is_some() {
-                        change = Some((command, String::new()));
-                    }
-                    if editor.editing.as_ref().is_some_and(|e| e.0 == command && e.2.is_none()) {
+                    if r.lost_focus()
+                        && editor.editing.as_ref().is_some_and(|e| e.command == command && e.why.is_none())
+                    {
                         editor.editing = None;
                     }
-                }
-                if let Some(key) = fixed {
-                    crate::ribbon::key_cap(ui, key).on_hover_text(t!("pref-shortcut-fixed"));
-                }
-            });
+                    if let Some(key) = fixed {
+                        crate::ribbon::key_cap(ui, key).on_hover_text(t!("pref-shortcut-fixed"));
+                    }
+                })
+            };
+            ui.push_id(command.id(), row);
         }
     });
     if let Some((command, keys)) = change {
-        match set_keys(&mut state.prefs.shortcut_keys, command, &keys) {
-            Ok(()) => {
-                if editor.editing.as_ref().is_some_and(|e| e.0 == command) {
-                    editor.editing = Some((command, keys, None));
-                }
-            }
-            Err(other) => {
-                let why = t!("pref-shortcut-taken", "keys" => keys.clone(), "command" => other.label(state));
-                editor.editing = Some((command, keys, Some(why)));
-            }
+        let edit = editor.editing.as_mut().filter(|e| e.command == command);
+        // Each key typed starts over from the keys before the edit, so that
+        // `R` on the way to a refused `RO` is not kept.
+        let custom = &mut state.prefs.shortcut_keys;
+        if let Some(e) = &edit {
+            match &e.before {
+                Some(before) => custom.insert(command.id(), before.clone()),
+                None => custom.remove(&command.id()),
+            };
+        }
+        let refused = set_keys(custom, command, &keys).err();
+        let why = refused.map(|c| t!("pref-shortcut-taken", "keys" => keys.clone(), "command" => c.label(state)));
+        if let Some(e) = edit {
+            (e.text, e.why) = (keys, why);
         }
     }
 }
@@ -1254,13 +1278,13 @@ mod tests {
     }
 
     /// Stored shortcuts are hostile input: unknown commands, fixed Ctrl
-    /// chords and keys that are not two letters are dropped.
+    /// chords and keys that cannot be typed are dropped.
     #[test]
     fn stored_shortcuts_are_checked() {
         let keys = shortcut_lines(
-            "Move=mo\nPin=\nNoSuchCommand=XX\nSave=SS\nRotate=R1\nUndo=ZZ\r\nbroken line\nCopyElements= cp ",
+            "Move=mo\nPin=\nNoSuchCommand=XX\nSave=SS\nRotate=R-1\nAlign=ABCD\nOffset=rmt\nArray=shift+1\nUndo=ZZ\r\nbroken line\nCopyElements= cp ",
         );
-        let expected = [("CopyElements", "CP"), ("Move", "MO"), ("Pin", "")];
+        let expected = [("CopyElements", "CP"), ("Move", "MO"), ("Pin", ""), ("Offset", "RMT"), ("Array", "Shift+1")];
         assert_eq!(keys, expected.map(|(a, b)| (a.to_string(), b.to_string())).into_iter().collect());
         let many: String = (0..2000).map(|_| "Move=MO\n").collect();
         assert_eq!(shortcut_lines(&many).len(), 1);

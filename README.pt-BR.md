@@ -43,7 +43,7 @@ A página da [última versão](https://github.com/francisreboucas/constructcraft
 
 Os menus, atalhos, painéis e ferramentas que suas mãos já conhecem. Produtivo desde o primeiro dia, sem reaprender.
 
-O ConstructCraft segue as convenções comuns às ferramentas CAD e BIM de desktop: barra de acesso rápido no canto superior esquerdo, ribbon com abas, paleta de propriedades e navegador de projeto encaixados na lateral, e atalhos de teclado padrão e de duas letras. São convenções gerais; o ConstructCraft não copia ícones, arte ou textos de nenhum produto (veja [Independência](#independência)).
+O ConstructCraft segue as convenções comuns às ferramentas CAD e BIM de desktop: barra de acesso rápido no canto superior esquerdo, ribbon com abas, paleta de propriedades e navegador de projeto encaixados na lateral, e atalhos de teclado padrão e de duas letras, que você pode trocar por uma, duas ou três teclas. São convenções gerais; o ConstructCraft não copia ícones, arte ou textos de nenhum produto (veja [Independência](#independência)).
 
 A dica de cada botão mostra o atalho, o que ele faz, por que está indisponível quando aparece acinzentado e o comando do motor por trás dele. **Ctrl+Shift+P** abre uma paleta que encontra qualquer comando, vista ou comando do motor pelo nome; **Ctrl+F1** recolhe o ribbon até as abas. Veja o [guia da interface](docs/interface.pt-BR.md).
 
@@ -166,6 +166,7 @@ Sem o Revit, uma compilação com o recurso opcional `rvt` abre o próprio arqui
 | Ctrl+F1 | Recolher / expandir o ribbon | SA | Selecionar todas as instâncias na vista |
 | GP / UG | Agrupar / Desagrupar | ME | Medir entre duas referências |
 | DE | Demolir (na fase da vista) | CS | Criar semelhante (a ferramenta e o tipo do elemento selecionado) |
+| KS | Teclas de atalho | | |
 
 Navegação 2D: roda do mouse dá zoom e o botão do meio faz pan. Navegação 3D: arrastar com o botão esquerdo orbita, botão direito ou do meio faz pan e a roda dá zoom.
 

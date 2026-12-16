@@ -562,6 +562,13 @@ pub enum Drag {
         ids: Vec<ElementId>,
         copy: bool,
     },
+    /// The line of dimensions, away from or toward what they measure; `lead`
+    /// is the one the drag started on (see `dim_edit::drag_line`).
+    DimLine {
+        ids: Vec<ElementId>,
+        lead: ElementId,
+        start: DVec2,
+    },
     /// The tag of an element, as drawn when the drag started.
     Tag {
         tag: cc_views::TagHandle,
@@ -3497,6 +3504,7 @@ fn dimension_tool(
         kind,
         refs: Default::default(),
         locked: None,
+        text_only: false,
     };
     match mode {
         DimensionMode::Aligned | DimensionMode::Linear | DimensionMode::Ordinate => {
@@ -3741,7 +3749,7 @@ fn place_chain(state: &mut AppState, type_id: ElementTypeId, chain: &DimChain, t
 
 /// The dashed guide from the end of another dimension's line to the line
 /// being placed on it.
-fn draw_line_guide(painter: &Painter, xf: &Xf, reference: DVec2, point: DVec2) {
+pub(crate) fn draw_line_guide(painter: &Painter, xf: &Xf, reference: DVec2, point: DVec2) {
     let (a, b) = (xf.to_screen(reference), xf.to_screen(point));
     let stroke = Stroke::new(1.0, TEMP_DIM.gamma_multiply(0.7));
     if a.distance(b) > 1.0 {
@@ -3751,7 +3759,7 @@ fn draw_line_guide(painter: &Painter, xf: &Xf, reference: DVec2, point: DVec2) {
 }
 
 /// Paint a dimension being placed, as it will be drawn.
-fn paint_dimension(
+pub(crate) fn paint_dimension(
     painter: &Painter,
     xf: &Xf,
     d: &cc_core::Dimension,
@@ -4617,7 +4625,7 @@ fn section_tool(ui: &Ui, resp: &Response, painter: &Painter, state: &mut AppStat
 }
 
 /// Resize cursor along a screen direction (end handles stretch along the element).
-fn resize_cursor(dir: egui::Vec2) -> egui::CursorIcon {
+pub(crate) fn resize_cursor(dir: egui::Vec2) -> egui::CursorIcon {
     // Fold the angle into [0°, 180°): screen y points down.
     let angle = dir.y.atan2(dir.x).to_degrees().rem_euclid(180.0);
     match angle {
@@ -5347,6 +5355,7 @@ fn select(
             Some(
                 Drag::Grip { .. }
                 | Drag::DetailGrip { .. }
+                | Drag::DimLine { .. }
                 | Drag::Bend { .. }
                 | Drag::Knot { .. }
                 | Drag::Hotspot { .. }

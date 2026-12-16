@@ -5,30 +5,26 @@
 
 use crate::actions;
 use crate::icons::{Badge, Icon};
+use crate::key_sequence::is_typed_keys;
 use crate::ribbon::{category_icon, dimension_icon};
 use crate::state::{AppState, PendingAction};
 use crate::t;
 use crate::tools::{ComponentGroup, DimensionMode, Tool};
 use cc_core::{Category, ViewCategory};
 
-/// The user's two-letter keys by command id (empty: no keys), as
+/// The user's keys by command id (empty: no keys), as
 /// Preferences → Shortcuts sets them; `preferences::sync_look` keeps it in
 /// step with the preferences.
 static KEY_OVERRIDES: std::sync::RwLock<std::collections::BTreeMap<String, String>> =
     std::sync::RwLock::new(std::collections::BTreeMap::new());
 
-/// Use `keys` (command id → two letters, or empty) as the custom shortcuts.
+/// Use `keys` (command id → typed keys, or empty) as the custom shortcuts.
 pub fn set_key_overrides(keys: &std::collections::BTreeMap<String, String>) {
     if let Ok(mut current) = KEY_OVERRIDES.write()
         && *current != *keys
     {
         current.clone_from(keys);
     }
-}
-
-/// Two ASCII capital letters, the form of the keys typed in a view.
-pub fn is_letter_keys(keys: &str) -> bool {
-    keys.len() == 2 && keys.chars().all(|c| c.is_ascii_uppercase())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,6 +58,8 @@ pub enum UiCommand {
     About,
     CheckUpdates,
     Preferences,
+    /// Preferences at its Keyboard shortcuts page.
+    KeyboardShortcuts,
     Undo,
     Redo,
     Default3D,
@@ -182,6 +180,12 @@ pub enum UiCommand {
     LevelMarkPlan,
     LevelMarkSection,
     AddLeader,
+    /// The whole length of the selected walls and detail lines.
+    DimensionLength,
+    /// Their segments: between openings, or between crossings.
+    DimensionSegments,
+    /// Only the text of the selected dimensions.
+    DimensionTextOnly,
     DetailLine,
     FilledRegion,
     MaskingRegion,
@@ -388,6 +392,7 @@ impl UiCommand {
             About,
             CheckUpdates,
             Preferences,
+            KeyboardShortcuts,
             Undo,
             Redo,
             Default3D,
@@ -461,6 +466,9 @@ impl UiCommand {
             LevelMarkPlan,
             LevelMarkSection,
             AddLeader,
+            DimensionLength,
+            DimensionSegments,
+            DimensionTextOnly,
             DetailLine,
             FilledRegion,
             MaskingRegion,
@@ -570,9 +578,16 @@ impl UiCommand {
         all
     }
 
-    /// The command a two-letter key sequence runs.
+    /// The command the typed `keys` run (`WA`, `1`, `Shift+W`).
+    #[cfg(test)]
     pub fn from_keys(keys: &str) -> Option<UiCommand> {
         Self::all().into_iter().find(|c| c.shortcut().as_deref() == Some(keys))
+    }
+
+    /// The commands with keys typed in a view, and the keys.
+    pub fn typed_keys() -> Vec<(String, UiCommand)> {
+        let keys = |c: UiCommand| c.shortcut().filter(|k| is_typed_keys(k)).map(|k| (k, c));
+        Self::all().into_iter().filter_map(keys).collect()
     }
 
     /// The command named `id` (see [`UiCommand::id`]).
@@ -600,6 +615,7 @@ impl UiCommand {
             About => Icon::About,
             CheckUpdates => Icon::Update,
             Preferences => Icon::Settings,
+            KeyboardShortcuts => Icon::Keyboard,
             Undo => Icon::Undo,
             Redo => Icon::Redo,
             Default3D | New3D => Icon::View3D,
@@ -699,6 +715,9 @@ impl UiCommand {
             LevelMarkPlan => Icon::LevelMarkPlan,
             LevelMarkSection => Icon::LevelMarkSection,
             AddLeader => Icon::Leader,
+            DimensionLength => Icon::DimLinear,
+            DimensionSegments => Icon::DimSegments,
+            DimensionTextOnly => Icon::DimTextOnly,
             Move => Icon::Move,
             CopyElements | ClipboardCopy => Icon::Copy,
             Rotate => Icon::Rotate,
@@ -845,6 +864,7 @@ impl UiCommand {
             About => t!("dlg-about"),
             CheckUpdates => t!("action-check-updates"),
             Preferences => t!("action-preferences"),
+            KeyboardShortcuts => t!("pref-shortcuts"),
             Undo => t!("action-undo"),
             Redo => t!("action-redo"),
             Default3D => t!("action-default-3d"),
@@ -946,6 +966,9 @@ impl UiCommand {
             LevelMarkPlan => t!("tool-level-mark-plan"),
             LevelMarkSection => t!("tool-level-mark-section"),
             AddLeader => t!("tool-add-leader"),
+            DimensionLength => t!("action-dim-length"),
+            DimensionSegments => t!("action-dim-segments"),
+            DimensionTextOnly => t!("action-dim-text-only"),
             Move => t!("tool-move"),
             CopyElements => t!("tool-copy"),
             Rotate => t!("tool-rotate"),
@@ -1089,6 +1112,7 @@ impl UiCommand {
             About => t!("cmd-desc-about"),
             CheckUpdates => t!("cmd-desc-check-updates"),
             Preferences => t!("cmd-desc-preferences"),
+            KeyboardShortcuts => t!("cmd-desc-keyboard-shortcuts"),
             Undo => t!("cmd-desc-undo"),
             Redo => t!("cmd-desc-redo"),
             Default3D => t!("cmd-desc-default-3d"),
@@ -1206,6 +1230,9 @@ impl UiCommand {
             LevelMarkPlan => t!("cmd-desc-level-mark-plan"),
             LevelMarkSection => t!("cmd-desc-level-mark-section"),
             AddLeader => t!("hint-add-leader-button"),
+            DimensionLength => t!("cmd-desc-dim-length"),
+            DimensionSegments => t!("cmd-desc-dim-segments"),
+            DimensionTextOnly => t!("cmd-desc-dim-text-only"),
             Move => t!("cmd-desc-move"),
             CopyElements => t!("cmd-desc-copy-elements"),
             Rotate => t!("cmd-desc-rotate"),
@@ -1306,16 +1333,16 @@ impl UiCommand {
         }
     }
 
-    /// Keyboard shortcut: a Ctrl chord or a two-letter sequence typed in a
-    /// view; two-letter keys follow the user's choices (Preferences →
+    /// Keyboard shortcut: a Ctrl chord or keys typed in a view (see
+    /// [`crate::key_sequence`]); typed keys follow the user's choices (Preferences →
     /// Shortcuts).
     pub fn shortcut(self) -> Option<String> {
         let custom = KEY_OVERRIDES.read().ok().and_then(|keys| keys.get(&self.id()).cloned());
         self.keys_with(custom.as_deref())
     }
 
-    /// The keys the command has when the user chose `custom` for it (two
-    /// letters, or empty for none).
+    /// The keys the command has when the user chose `custom` for it (typed
+    /// keys, or empty for none).
     pub fn keys_with(self, custom: Option<&str>) -> Option<String> {
         let default = self.default_shortcut().map(str::to_string);
         match custom {
@@ -1328,7 +1355,7 @@ impl UiCommand {
         }
     }
 
-    /// The key that always runs the command, whatever two letters the user
+    /// The key that always runs the command, whatever keys the user
     /// gives it as well: Delete deletes.
     pub fn fixed_key(self) -> Option<&'static str> {
         (self == UiCommand::Delete).then(|| self.default_shortcut()).flatten()
@@ -1339,11 +1366,11 @@ impl UiCommand {
         format!("{self:?}")
     }
 
-    /// Whether the user may change the keys: two-letter ones and commands
-    /// without keys, and Delete, which takes two letters beside its key
+    /// Whether the user may change the keys: typed ones and commands
+    /// without keys, and Delete, which takes typed keys beside its own
     /// (Ctrl chords and Esc are fixed).
     pub fn customizable(self) -> bool {
-        self.fixed_key().is_some() || self.default_shortcut().is_none_or(is_letter_keys)
+        self.fixed_key().is_some() || self.default_shortcut().is_none_or(is_typed_keys)
     }
 
     /// The keys the command has before any change by the user.
@@ -1432,6 +1459,7 @@ impl UiCommand {
             Paint => "PA",
             ToggleRibbon => "Ctrl+F1",
             Preferences => "Ctrl+,",
+            KeyboardShortcuts => "KS",
             CommandPalette => "Ctrl+Shift+P",
             _ => return None,
         })
@@ -1554,6 +1582,8 @@ impl UiCommand {
             BrowserOrganization => "browser_schemes_list",
             LevelMarkPlan | LevelMarkSection => "level_mark_create",
             AddLeader => "text_add_leader",
+            DimensionLength | DimensionSegments => "dimension_auto",
+            DimensionTextOnly => "dimension_text_only",
             Move => "elements_move",
             CopyElements | Array => "elements_copy",
             Rotate => "elements_rotate",
@@ -1630,7 +1660,8 @@ impl UiCommand {
         }
         let project_open = state.project_open && !state.show_home;
         match self {
-            Home | New | Open | ImportIfc | About | CheckUpdates | Preferences | ToggleRibbon | CommandPalette => {
+            Home | New | Open | ImportIfc | About | CheckUpdates | Preferences | KeyboardShortcuts | ToggleRibbon
+            | CommandPalette => {
                 return None;
             }
             #[cfg(feature = "rvt")]
@@ -1754,6 +1785,12 @@ impl UiCommand {
                 Some(t!("why-select-rooms"))
             }
             LevelMarkSection if !active_view_is(state, |v| v.projection().is_some()) => Some(t!("why-open-section")),
+            DimensionLength | DimensionSegments if crate::dim_edit::measurable(state).is_empty() => {
+                Some(t!("why-select-walls-lines"))
+            }
+            DimensionTextOnly if crate::dim_edit::selected_text_only(state).0.is_empty() => {
+                Some(t!("why-select-dimensions"))
+            }
             AddLeader if crate::ribbon::selected_text(state).is_none() && !self.selected(state) => {
                 Some(t!("why-select-text"))
             }
@@ -1940,6 +1977,7 @@ impl UiCommand {
             MaskingRegion => matches!(tool, Tool::Sketch { category: Category::MaskingRegion, .. }),
             LevelMarkPlan | LevelMarkSection => matches!(tool, Tool::LevelMark { .. }),
             AddLeader => matches!(tool, Tool::AddLeader { .. }),
+            DimensionTextOnly => crate::dim_edit::selected_text_only(state).1,
             Move => *tool == Tool::Move,
             CopyElements => *tool == Tool::Copy,
             Rotate => *tool == Tool::Rotate,
@@ -2228,13 +2266,22 @@ pub fn contextual(state: &AppState) -> Vec<(String, Vec<UiCommand>)> {
             list.push(EditBoundary);
         }
         list.extend_from_slice(match category {
-            Category::Wall => {
-                &[FlipWalls, AttachTop, DetachTop, EditWallProfile, ResetWallProfile, Place(Category::WallOpening)][..]
-            }
+            Category::Wall => &[
+                FlipWalls,
+                AttachTop,
+                DetachTop,
+                EditWallProfile,
+                ResetWallProfile,
+                Place(Category::WallOpening),
+                DimensionLength,
+                DimensionSegments,
+            ][..],
             Category::Roof => &[JoinRoof, UnjoinRoof],
             Category::Grid => &[AlignGridEnds],
             Category::Sweep => &[EditProfile],
             Category::Text => &[AddLeader],
+            Category::DetailLine => &[DimensionLength, DimensionSegments],
+            Category::Dimension => &[DimensionTextOnly],
             Category::Room => &[RoomInteriorElevations],
             _ => &[],
         });
@@ -2296,6 +2343,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         About => state.dialogs.about = true,
         CheckUpdates => state.updates.start(ctx, true),
         Preferences => crate::preferences::open(state, crate::preferences::Section::General),
+        KeyboardShortcuts => crate::preferences::open(state, crate::preferences::Section::Shortcuts),
         Undo => match state.sketch.as_mut() {
             Some(s) => s.undo(),
             None => {
@@ -2579,6 +2627,12 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
             state.message = t!("hint-interior-elevation");
         }
         RoomInteriorElevations => crate::interior_ui::for_selected_rooms(state),
+        DimensionLength => crate::dim_edit::auto_dimension(state, false),
+        DimensionSegments => crate::dim_edit::auto_dimension(state, true),
+        DimensionTextOnly => {
+            let (ids, all) = crate::dim_edit::selected_text_only(state);
+            crate::dim_edit::set_text_only(state, &ids, !all);
+        }
         Elevations => {
             let first = state.project().views_of(ViewCategory::Elevation).next().map(|v| v.id);
             if let Some(id) = first {

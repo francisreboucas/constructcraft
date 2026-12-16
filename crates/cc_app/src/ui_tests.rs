@@ -396,6 +396,8 @@ fn ribbon_buttons_are_accessible() {
     // A room: its interior elevations.
     picks.push(vec![first(cc_core::Category::Room)]);
     picks.push(vec![cc_core::ElementId(sweep), cc_core::ElementId(text)]);
+    // A dimension: whether it shows only its text.
+    picks.push(vec![first(cc_core::Category::Dimension)]);
     let sheet = project.sheets_in_order()[0];
     for pick in picks {
         let mut state = sample_state();
@@ -1468,6 +1470,62 @@ fn the_pipe_catalog_loads_a_series_and_makes_types() {
     }
 }
 
+/// Issue #696: the stock length of a series and of one of its sizes is
+/// typed in the Pipe Catalog, and Systems counts the bars to buy with it.
+#[test]
+fn stock_lengths_are_typed_and_the_bars_counted() {
+    use crate::pipe_catalog_dialog::Selection;
+    let mut state = sample_state();
+    let args = serde_json::json!({"series": "BR-PVC-ESG-R", "size": "DN 100"});
+    let t = state.session.execute("pipe_type_create", args).unwrap();
+    let args = serde_json::json!({"start": [0.0, 30.0], "end": [14.0, 30.0], "type": t["id"], "system": "sanitary"});
+    state.session.execute("pipe_create", args).unwrap();
+    let id = state.project().pipe_series_by_code("BR-PVC-ESG-R").map(|s| s.id).unwrap();
+    crate::pipe_catalog_dialog::open_on(&mut state, Some(Selection::Project(id)));
+    let mut h = pipe_catalog_harness(state);
+    h.run();
+    let stock = |s: &AppState| {
+        let x = &s.project().pipe_series[&id];
+        (x.stock, x.row("DN 100").and_then(|r| r.stock))
+    };
+    let own = format!("{} DN 100", t!("takeoff-stock"));
+    for (field, typed, want) in [
+        (t!("takeoff-stock"), "3", (Some(3.0), None)),
+        (own.clone(), "7", (Some(3.0), Some(7.0))),
+        (own, "", (Some(3.0), None)),
+    ] {
+        h.get_by_role_and_label(Role::TextInput, &field).click();
+        h.run();
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.key_press(egui::Key::Backspace);
+        h.run();
+        if !typed.is_empty() {
+            h.get_by_role_and_label(Role::TextInput, &field).type_text(typed);
+            h.run();
+        }
+        h.key_press(egui::Key::Enter);
+        h.run();
+        h.run();
+        assert_eq!(stock(h.state()), want, "{field}: {typed:?}");
+    }
+    h.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    h.run();
+    // 14 m of 3 m bars.
+    let takeoff = cc_engine::commands::pipe_takeoff::PipeTakeoff::default();
+    let out = h.state_mut().session.run(takeoff).unwrap();
+    let row = out["pipes"].as_array().unwrap().iter().find(|r| r["type"] == t["id"]).unwrap().clone();
+    assert_eq!((&row["bars"], &row["couplings"]), (&serde_json::json!(5), &serde_json::json!(4)), "{row}");
+    let mut state = std::mem::replace(h.state_mut(), sample_state());
+    state.dialogs.systems = true;
+    let mut h = themed_harness(state, egui::vec2(1100.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::systems_dialog::show(ui.ctx(), state)
+    });
+    h.run();
+    let name = row["name"].as_str().unwrap();
+    assert!(h.query_by_label(&t!("takeoff-pipes")).is_some());
+    assert!(h.query_all_by_label(name).next().is_some(), "{name}");
+}
+
 /// A pipe type of a series picks its size from the series' rows and shows
 /// the row's diameters read-only.
 #[test]
@@ -2170,6 +2228,54 @@ fn preferences_change_shortcuts() {
     assert!(harness.state().prefs.shortcut_keys.is_empty(), "Default restores the keys");
     harness.get_by_label(&t!("action-ok")).click();
     harness.run();
+    crate::commands::set_key_overrides(&Default::default());
+}
+
+/// Issue #715: one key, three keys and Shift with a key are shortcuts too;
+/// refused keys bring back those before, and the page has keys of its own.
+#[test]
+fn preferences_take_longer_and_shifted_shortcuts() {
+    use crate::commands::UiCommand;
+    let mut state = sample_state();
+    let plan = state.project().views_of(cc_core::ViewCategory::FloorPlan).next().map(|v| v.id);
+    state.active_view = plan;
+    let mut harness = app_harness(state);
+    let text = |h: &mut Harness<'_, AppState>, t: &str| {
+        for c in t.chars() {
+            h.input_mut().events.push(egui::Event::Text(c.to_string()));
+            h.run();
+        }
+    };
+    text(&mut harness, "ks");
+    assert_eq!(
+        harness.state().dialogs.preferences.as_ref().map(|d| d.section),
+        Some(crate::preferences::Section::Shortcuts)
+    );
+    let label = UiCommand::Demolish.label(harness.state());
+    harness.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).unwrap().type_text(&label);
+    harness.run();
+    harness.query_all_by_role(Role::TextInput).find(|n| n.value().as_deref() == Some("DE")).unwrap().click();
+    harness.run();
+    let custom = |h: &Harness<'_, AppState>| h.state().prefs.shortcut_keys.get("Demolish").cloned();
+    text(&mut harness, "rm");
+    assert_eq!(custom(&harness), None, "RM is the room's");
+    text(&mut harness, "t");
+    assert_eq!(custom(&harness).as_deref(), Some("RMT"));
+    let press = |h: &mut Harness<'_, AppState>, key: egui::Key| {
+        let modifiers = egui::Modifiers::SHIFT;
+        let event = |pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers };
+        h.input_mut().events.extend([event(true), egui::Event::Text(key.name().into()), event(false)]);
+        h.run();
+    };
+    press(&mut harness, egui::Key::W);
+    assert_eq!(custom(&harness).as_deref(), Some("Shift+W"));
+    harness.get_by_label(&t!("action-ok")).click();
+    harness.run();
+    // In a view, Shift and the key start the command.
+    harness.state_mut().prefs.shortcut_keys = [("Measure".to_string(), "Shift+W".to_string())].into();
+    crate::commands::set_key_overrides(&harness.state().prefs.shortcut_keys);
+    press(&mut harness, egui::Key::W);
+    assert_eq!(harness.state().tool, crate::tools::Tool::Measure);
     crate::commands::set_key_overrides(&Default::default());
 }
 
@@ -9641,6 +9747,66 @@ fn shift_holds_a_detail_line_end_on_its_line() {
     assert!(a.length() < 1e-9, "the other end stays: {a}");
     assert!(b.length() > glam::DVec2::new(4.0, 2.0).length() + 0.5, "longer: {b}");
     assert!(b.normalize().perp_dot(glam::DVec2::new(4.0, 2.0).normalize()).abs() < 1e-9, "on its line: {b}");
+}
+
+/// Issue #706: the detail lines selected are dimensioned at once, the line
+/// of the dimension is dragged away from what it measures, by its line or by
+/// its text once only that shows, and lines up with other dimensions.
+#[test]
+fn a_dimension_is_placed_at_once_and_its_line_dragged() {
+    use crate::commands::UiCommand;
+    let (mut state, [_, id]) = two_detail_lines();
+    state.selection = [id].into();
+    crate::commands::run(&mut state, &egui::Context::default(), UiCommand::DimensionLength);
+    let [dim] = state.selection.iter().copied().collect::<Vec<_>>()[..] else { panic!("one dimension selected") };
+    let placed = move |state: &AppState| match state.project().element(dim).map(|e| &e.kind) {
+        Some(cc_core::ElementKind::Dimension(d)) => (**d).clone(),
+        other => panic!("a dimension: {other:?}"),
+    };
+    let before = placed(&state);
+    assert!((before.value() - 4.0).abs() < 1e-9 && before.offset > 0.0, "{before:?}");
+    let view = before.view;
+    let mut h = themed_harness(state, egui::vec2(600.0, 400.0), egui::Theme::Light, |ui, state| {
+        let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+        let (screen, origin) = (resp.rect.center(), glam::DVec2::ZERO);
+        let xf = crate::paint::Xf { screen, origin, scale: 20.0, turn: glam::DVec2::X };
+        let Some(view) = state.active_view else { return };
+        let drawing = state.session.drawing(view).unwrap_or_default();
+        crate::dim_edit::canvas(ui, &resp, &painter, state, view, &xf, 1.0, &drawing);
+    });
+    h.run();
+    let screen = |x: f64, y: f64| egui::pos2(300.0 + x as f32 * 20.0, 200.0 - y as f32 * 20.0);
+    let drag = |h: &mut Harness<'static, AppState>, from: egui::Pos2, by: egui::Vec2| {
+        spline_press(h, from, true);
+        for k in 1..=4 {
+            h.input_mut().events.push(egui::Event::PointerMoved(from + by * (k as f32 / 4.0)));
+            h.run();
+        }
+        spline_press(h, from + by, false);
+    };
+    // Up by 40 points (2 m) and sideways, which does not count.
+    let depth = h.state().session.doc.undo_depth();
+    drag(&mut h, screen(0.6, 5.0 + before.offset), egui::vec2(30.0, -40.0));
+    let after = placed(h.state());
+    assert_eq!((after.a, after.b), (before.a, before.b), "what it measures stays");
+    assert!((after.offset - before.offset - 2.0).abs() < 0.11, "{} {}", before.offset, after.offset);
+    assert_eq!(h.state().session.doc.undo_depth(), depth + 1, "one undo step");
+    // Only the text: dragged by it, though not selected.
+    crate::commands::run(h.state_mut(), &egui::Context::default(), UiCommand::DimensionTextOnly);
+    assert!(placed(h.state()).text_only);
+    h.state_mut().selection.clear();
+    h.run();
+    let drawing = h.state_mut().session.drawing(view).unwrap();
+    let area = &drawing.pick_areas.iter().find(|a| a.1 == dim).unwrap().0;
+    let middle = area.iter().sum::<glam::DVec2>() / area.len() as f64;
+    // Onto the line of a parallel dimension, from a little short of it.
+    let args = serde_json::json!({"view": view.0, "a": [5.0, 5.0], "b": [6.0, 5.0], "offset": 0.77});
+    h.state_mut().session.execute("dimension_create", args).unwrap();
+    h.run();
+    drag(&mut h, screen(middle.x, middle.y), egui::vec2(0.0, (after.offset - 0.9) as f32 * 20.0));
+    let last = placed(h.state());
+    assert!((last.offset - 0.77).abs() < 1e-6, "on the other line: {}", last.offset);
+    assert!(h.state().selection.contains(&dim));
 }
 
 /// The properties panel's search keeps the rows whose name holds the text

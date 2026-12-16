@@ -72,7 +72,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     }
     session::begin(state);
     let mut ok = 0;
-    let response = Dialog::new("systems", t!("dlg-systems")).width(720.0).show(
+    let response = Dialog::new("systems", t!("dlg-systems")).width(860.0).show(
         ctx,
         |ui| body(ui, state),
         |f| {
@@ -146,6 +146,7 @@ fn body(ui: &mut Ui, state: &mut AppState) {
         ui.add_space(8.0);
     }
     loads(ui, state);
+    pipes(ui, state);
     fittings(ui, state);
 }
 
@@ -273,6 +274,73 @@ pub fn sizing(ctx: &Context, state: &mut AppState) {
     }
     if response.clicked.is_some() || response.dismissed {
         state.dialogs.sizing = false;
+    }
+}
+
+/// The pipes to buy (issue #696): bars of their stock length and the
+/// couplings long runs take, with the whole list to CSV.
+fn pipes(ui: &mut Ui, state: &mut AppState) {
+    use cc_engine::commands::pipe_takeoff::PipeTakeoff;
+    let Ok(out) = state.session.run(PipeTakeoff::default()) else { return };
+    let rows = out["pipes"].as_array().cloned().unwrap_or_default();
+    if rows.is_empty() {
+        return;
+    }
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t!("takeoff-pipes")).strong());
+        if ui.button(t!("schedule-export-csv")).on_hover_text(t!("takeoff-export-hint")).clicked() {
+            export_pipes(state);
+        }
+    });
+    let meters = |v: &serde_json::Value| cc_views::format::length(v.as_f64().unwrap_or(0.0));
+    egui::Grid::new("pipe-takeoff").num_columns(7).striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
+        for h in [
+            t!("category-pipe"),
+            t!("col-pipe-size"),
+            t!("prop-length"),
+            t!("prop-cut-length"),
+            t!("takeoff-stock"),
+            t!("takeoff-bars"),
+            t!("takeoff-couplings"),
+        ] {
+            ui.label(RichText::new(h).color(PALETTE.text_muted));
+        }
+        ui.end_row();
+        for r in &rows {
+            // Long names are cut, whole in the tooltip.
+            ui.scope(|ui| {
+                ui.set_max_width(190.0);
+                ui.add(egui::Label::new(r["name"].as_str().unwrap_or_default()).truncate());
+            });
+            ui.label(r["size"].as_str().unwrap_or_default());
+            ui.label(meters(&r["length"]));
+            ui.label(meters(&r["cut_length"]));
+            if r["stock_assumed"].as_bool() == Some(true) {
+                let text = RichText::new(format!("{} *", meters(&r["stock_length"]))).color(PALETTE.text_muted);
+                ui.label(text).on_hover_text(t!("takeoff-stock-assumed"));
+            } else {
+                ui.label(meters(&r["stock_length"]));
+            }
+            ui.label(r["bars_to_buy"].to_string());
+            ui.label(r["couplings"].to_string());
+            ui.end_row();
+        }
+    });
+}
+
+fn export_pipes(state: &mut AppState) {
+    let name = format!("{}.csv", t!("takeoff-pipes"));
+    let dialog = rfd::FileDialog::new().add_filter(t!("file-filter-csv"), &["csv"]).set_file_name(name);
+    let Some(mut path) = dialog.save_file() else { return };
+    if path.extension().is_none() {
+        path.set_extension("csv");
+    }
+    let (level, stock_length) = (None, None);
+    let command = cc_engine::commands::pipe_takeoff::PipeTakeoffExport { path: path.clone(), level, stock_length };
+    match state.session.run(command) {
+        Ok(_) => state.message = t!("msg-exported", "path" => path.display()),
+        Err(e) => state.dialogs.error = Some(t!("msg-export-failed", "error" => e.message)),
     }
 }
 
