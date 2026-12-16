@@ -505,6 +505,41 @@ mod tests {
         assert!((dimension(&state, id).unwrap().value() - 3.5).abs() < 1e-9);
     }
 
+    /// Issue #713: a selected door is measured from its edges, and a typed
+    /// value puts that edge at that distance.
+    #[test]
+    fn a_selected_opening_is_measured_from_its_edges() {
+        let mut state = sample();
+        let view = plan(&state);
+        let level = state.project().levels[0].id.0;
+        let mut wall = |start: [f64; 2], end: [f64; 2]| {
+            let args = serde_json::json!({"level": level, "start": start, "end": end, "height": 3.0});
+            state.session.execute("wall_create", args).unwrap()["id"].as_u64().unwrap()
+        };
+        let host = wall([100.0, 100.0], [106.0, 100.0]);
+        wall([100.0, 98.0], [100.0, 102.0]);
+        wall([106.0, 98.0], [106.0, 102.0]);
+        let args = serde_json::json!({"wall": host, "offset": 2.0});
+        let door = ElementId(state.session.execute("door_create", args).unwrap()["id"].as_u64().unwrap());
+        state.sync();
+        state.selection = BTreeSet::from([door]);
+        let ty = state.project().element(door).unwrap().type_id;
+        let half = state.project().element_type(ty).unwrap().opening_size().unwrap().0 / 2.0;
+        let drawing = state.drawing(view).unwrap();
+        let found = temps(&state, &drawing);
+        assert_eq!(found.len(), 2, "{found:?}");
+        let to_start = found.iter().find(|t| t.away.x > 0.5).cloned().unwrap();
+        let to_end = found.iter().find(|t| t.away.x < -0.5).unwrap();
+        assert!((to_start.from.x - (102.0 - half)).abs() < 1e-9, "{to_start:?}");
+        assert!((to_end.from.x - (102.0 + half)).abs() < 1e-9, "{to_end:?}");
+        let current = to_start.from.distance(to_start.to);
+        let target = Target::Offset { ids: vec![door], dir: to_start.away, current };
+        apply_text(&mut state, &target, "1").unwrap();
+        let offset = state.project().element(door).and_then(|e| e.as_hosted()).unwrap().offset;
+        let edge = 100.0 + offset - half;
+        assert!((edge - to_start.to.x - 1.0).abs() < 1e-6, "{edge}");
+    }
+
     #[test]
     fn a_selected_column_shows_editable_distances() {
         let mut state = sample();
@@ -597,7 +632,8 @@ fn nearest_along(
 
 /// Temporary dimensions of the single selected element in a plan: walls,
 /// beams and grids to the nearest parallel linework on each side; columns
-/// and components along X and Y; doors and windows along their wall.
+/// and components along X and Y; doors and windows along their wall, from
+/// their edges.
 pub fn temps(state: &AppState, drawing: &Drawing2D) -> Vec<Temp> {
     let [id] = state.selection.iter().copied().collect::<Vec<_>>()[..] else { return Vec::new() };
     let project = state.project();
@@ -637,10 +673,11 @@ pub fn temps(state: &AppState, drawing: &Drawing2D) -> Vec<Temp> {
             let Some(w) = project.element(h.host).and_then(|e| e.as_wall()) else { return out };
             let Some(u) = (w.end - w.start).try_normalize() else { return out };
             let center = w.start + u * h.offset;
+            let half = project.element_type(el.type_id).and_then(|t| t.opening_size()).map_or(0.0, |s| s.0 * 0.5);
             // The host's own faces run along the move; other walls cross it.
             skip.insert(h.host);
             for d in [u, -u] {
-                probe(center, d, &skip);
+                probe(center + d * half, d, &skip);
             }
         }
         _ => {}

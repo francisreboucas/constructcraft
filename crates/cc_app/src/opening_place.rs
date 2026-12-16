@@ -2,8 +2,8 @@
 //! `crate::place3d`): where its center goes along the wall, from the
 //! cursor, a snap of its center or one of its edges to an imported drawing
 //! or the underlay (issue #251), or a distance typed from either end of the
-//! wall (issue #250), and the temporary dimensions from its center to both
-//! ends.
+//! wall (issue #250), and the temporary dimensions from its edges to both
+//! ends (issue #713).
 
 use crate::paint::PlanScreen;
 use crate::tools::{TEMP_DIM, TypedInput, dim_text};
@@ -52,9 +52,9 @@ pub fn center_range(g: &WallGeom, width: f64) -> Option<(f64, f64)> {
 }
 
 /// The center of an opening `width` wide on `g` for the cursor at wall-local
-/// `(u, v)`: a typed distance first (the first field from the wall's start,
-/// the second, after Tab, from its end; the active one wins when both are
-/// typed), else a snap of its center or an edge to `features` within `r`,
+/// `(u, v)`: a typed distance first (the first field from the wall's start
+/// to the opening's near edge, the second, after Tab, from its other edge to
+/// the wall's end; the active one wins when both are typed), else a snap of its center or an edge to `features` within `r`,
 /// else the cursor; always kept inside the wall. `None` when the wall is too short.
 pub fn place(
     g: &WallGeom,
@@ -65,7 +65,7 @@ pub fn place(
     typed: &TypedInput,
 ) -> Option<Placement> {
     let (lo, hi) = center_range(g, width)?;
-    if let Some(offset) = typed_offset(g, typed) {
+    if let Some(offset) = typed_offset(g, width, typed) {
         let outside = !(lo - 1e-9..=hi + 1e-9).contains(&offset);
         return Some(Placement { offset: offset.clamp(lo, hi), snapped: None, outside });
     }
@@ -77,10 +77,11 @@ pub fn place(
     Some(Placement { offset, snapped, outside: false })
 }
 
-/// The center a typed distance asks for, along the wall from its start.
-fn typed_offset(g: &WallGeom, typed: &TypedInput) -> Option<f64> {
-    let from_start = typed.length_value();
-    let from_end = typed.second_length().map(|d| g.length - d);
+/// The center, along the wall from its start, of an opening `width` wide
+/// whose edge is at the typed distance from an end of the wall.
+fn typed_offset(g: &WallGeom, width: f64, typed: &TypedInput) -> Option<f64> {
+    let from_start = typed.length_value().map(|d| d + width * 0.5);
+    let from_end = typed.second_length().map(|d| g.length - d - width * 0.5);
     if typed.angle_active { from_end.or(from_start) } else { from_start.or(from_end) }
 }
 
@@ -128,14 +129,14 @@ fn crossing(g: &WallGeom, a: DVec2, b: DVec2, r: f64) -> Option<f64> {
     (v.abs() <= g.half + r && (0.0..=g.length).contains(&u)).then_some(u)
 }
 
-/// Draw the temporary dimensions from the opening's center at `offset` to
-/// both ends of the wall, beside its face on side `side` (1 left, -1
+/// Draw the temporary dimensions from the edges of the opening, from `u0` to
+/// `u1` along the wall, to the wall's ends, beside its face on side `side` (1 left, -1
 /// right), with the typed values in place of the measures being typed.
 pub fn paint_dimensions(
     painter: &Painter,
     xf: &impl PlanScreen,
     g: &WallGeom,
-    offset: f64,
+    (u0, u1): (f64, f64),
     side: f64,
     typed: &TypedInput,
 ) {
@@ -148,13 +149,12 @@ pub fn paint_dimensions(
         }
     };
     // Witness lines from the face out past the dimension line.
-    for u in [0.0, offset, g.length] {
+    for u in [0.0, u0, u1, g.length] {
         let from = g.world(u, side * (g.half + 3.0 / scale));
         let to = g.world(u, v + side * 5.0 / scale);
         segment(from, to, thin);
     }
-    let fields =
-        [(0.0, offset, &typed.length, !typed.angle_active), (offset, g.length, &typed.angle, typed.angle_active)];
+    let fields = [(0.0, u0, &typed.length, !typed.angle_active), (u1, g.length, &typed.angle, typed.angle_active)];
     for (u0, u1, text, active) in fields {
         if u1 - u0 < 1e-6 {
             continue;
@@ -223,15 +223,16 @@ mod tests {
         let g = wall();
         let none = CadSnap::default();
         let p = place(&g, 1.0, (4.0, 0.0), &none, 0.05, &typed("1,5", "", false)).unwrap();
-        assert!((p.offset - 1.5).abs() < 1e-9 && !p.outside);
-        // From the end after Tab.
+        // The edge toward the start is 1.5 m from it, so the center is at 2 m.
+        assert!((p.offset - 2.0).abs() < 1e-9 && !p.outside);
+        // From the end to the other edge after Tab.
         let p = place(&g, 1.0, (1.0, 0.0), &none, 0.05, &typed("1,5", "2", true)).unwrap();
-        assert!((p.offset - 4.0).abs() < 1e-9);
+        assert!((p.offset - 3.5).abs() < 1e-9);
         // The other field when the active one is empty.
         let p = place(&g, 1.0, (1.0, 0.0), &none, 0.05, &typed("", "2", false)).unwrap();
-        assert!((p.offset - 4.0).abs() < 1e-9);
+        assert!((p.offset - 3.5).abs() < 1e-9);
         // Past the end of the wall.
-        let p = place(&g, 1.0, (1.0, 0.0), &none, 0.05, &typed("5,8", "", false)).unwrap();
+        let p = place(&g, 1.0, (1.0, 0.0), &none, 0.05, &typed("5,2", "", false)).unwrap();
         assert!(p.outside);
     }
 
@@ -253,7 +254,7 @@ mod tests {
         assert!(p.snapped.is_none());
         // A typed distance wins over snaps.
         let p = place(&g, 1.0, (2.03, 0.05), &f, 0.05, &typed("3", "", false)).unwrap();
-        assert!((p.offset - 3.0).abs() < 1e-9 && p.snapped.is_none());
+        assert!((p.offset - 3.5).abs() < 1e-9 && p.snapped.is_none());
     }
 
     #[test]
