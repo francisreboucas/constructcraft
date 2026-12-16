@@ -591,6 +591,9 @@ pub enum TypeData {
     Conduit {
         diameter: f64,
         material: String,
+        /// Flexible conduit: its wall is corrugated in 3D (a rigid one's is smooth).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        flexible: bool,
     },
     /// Cable trays of outside `width` x `height`, built as `style` says.
     CableTray {

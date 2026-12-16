@@ -34,6 +34,7 @@ pub enum UiCommand {
     Open,
     Save,
     SaveAs,
+    SaveTemplate,
     CloseProject,
     ImportIfc,
     /// Open a Revit project (.rvt) as a new project, converted to IFC first.
@@ -374,6 +375,7 @@ impl UiCommand {
             Open,
             Save,
             SaveAs,
+            SaveTemplate,
             CloseProject,
             ImportIfc,
             #[cfg(feature = "rvt")]
@@ -604,7 +606,7 @@ impl UiCommand {
             #[cfg(feature = "rvt")]
             ImportRvt => Icon::Open,
             Save => Icon::Save,
-            SaveAs => Icon::SaveAs,
+            SaveAs | SaveTemplate => Icon::SaveAs,
             CloseProject => Icon::CloseProject,
             ExportIfc | ExportGltf => Icon::Export,
             ExportPdf | ExportSvg | Sheet => Icon::Sheet,
@@ -846,6 +848,7 @@ impl UiCommand {
             Open => t!("action-open"),
             Save => t!("action-save"),
             SaveAs => t!("action-save-as"),
+            SaveTemplate => t!("action-save-template"),
             CloseProject => t!("action-close-project"),
             ImportIfc => t!("action-import-ifc"),
             #[cfg(feature = "rvt")]
@@ -1094,6 +1097,7 @@ impl UiCommand {
             Open => t!("cmd-desc-open"),
             Save => t!("cmd-desc-save"),
             SaveAs => t!("cmd-desc-save-as"),
+            SaveTemplate => t!("cmd-desc-save-template"),
             CloseProject => t!("cmd-desc-close-project"),
             ImportIfc => t!("cmd-desc-import-ifc"),
             #[cfg(feature = "rvt")]
@@ -1472,6 +1476,7 @@ impl UiCommand {
             New => "project_new",
             Open => "project_open",
             Save | SaveAs => "project_save",
+            SaveTemplate => "project_template_save",
             VisualProgramming => "graph_run",
             ImportIfc => "ifc_import",
             #[cfg(feature = "rvt")]
@@ -2325,6 +2330,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         SaveAs => {
             actions::save(state, true);
         }
+        SaveTemplate => crate::project_template_ui::open(state),
         CloseProject => actions::guarded(state, PendingAction::Close),
         ImportIfc => actions::guarded(state, PendingAction::ImportIfc),
         #[cfg(feature = "rvt")]

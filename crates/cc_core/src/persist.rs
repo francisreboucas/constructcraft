@@ -28,7 +28,9 @@ use std::path::Path;
 /// crop shape and view breaks) and a viewport's title placement and
 /// crop on the sheet (`Viewport::title_offset`, `title_line`, `show_crop`),
 /// which older builds would drop.
-pub const FORMAT_VERSION: u32 = 42;
+/// 43: a conduit type's `flexible` and a pipe series' `transitions`, which
+/// older builds would drop.
+pub const FORMAT_VERSION: u32 = 43;
 
 /// Largest project file read, bytes (pictures and textures are kept in it).
 pub const MAX_FILE_BYTES: u64 = 1 << 30;
@@ -102,7 +104,8 @@ pub fn from_ron_with_repairs_localized(
     // version 29 adds tag types and per-view tag placements (older files: the
     // default tag types, and their moved tags as placements);
     // version 30 adds pipe series (older files: the template's pipe types, by name and
-    // diameter, become sizes of the template's series).
+    // diameter, become sizes of the template's series); version 43 tells flexible
+    // conduits from rigid ones (older files: the template's, by name, are flexible).
     let mut project = file.project;
     if file.format_version < 11 {
         project.ensure_phases(&|key| crate::project::template_default(key).to_string());
@@ -118,6 +121,9 @@ pub fn from_ron_with_repairs_localized(
     project.ensure_annotation_types();
     if file.format_version < 30 {
         project.link_old_template_pipes(translate);
+    }
+    if file.format_version < 43 {
+        project.mark_old_flexible_conduits(translate);
     }
     // After repair, so types whose profile was gone get one again, and after
     // the annotation types, which may add a column or beam type.

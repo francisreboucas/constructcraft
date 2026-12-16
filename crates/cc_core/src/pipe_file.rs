@@ -6,7 +6,7 @@
 use crate::Uid;
 use crate::pipe_series::{
     CatalogFitting, FittingRowKind, MAX_FILE_BYTES, MAX_FITTINGS, MAX_SIZES, PipeJoint, PipeMaterial, PipeSeries,
-    PipeSeriesId, PipeSize, PipeUse, SeriesSource,
+    PipeSeriesId, PipeSize, PipeUse, SeriesSource, Transition,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -44,6 +44,9 @@ pub struct SeriesFile {
     pub pipes: Vec<Value>,
     #[serde(default)]
     pub fittings: Vec<Value>,
+    /// The adapters to pipes of other series, `length` in millimeters.
+    #[serde(default)]
+    pub transitions: Vec<Transition>,
 }
 
 /// A pipe row of a file, millimeters.
@@ -152,6 +155,11 @@ pub fn read_series(text: &str) -> Result<PipeSeries, PipeFileError> {
         sources: file.sources,
         pipes,
         fittings,
+        transitions: file
+            .transitions
+            .into_iter()
+            .map(|t| Transition { length: t.length.map(|v| v * MM), ..t })
+            .collect(),
     };
     series.check()?;
     Ok(series)
@@ -251,7 +259,29 @@ pub fn write_series(series: &PipeSeries) -> String {
             format!("{{{}}}", fields.join(", "))
         })
         .collect();
-    list(&mut out, "fittings", fittings, true);
+    let transitions: Vec<String> = series
+        .transitions
+        .iter()
+        .map(|t| {
+            let mut fields = vec![format!("\"to\": {}", quoted(&t.to))];
+            if !t.name.is_empty() {
+                fields.push(format!("\"name\": {}", quoted(&t.name)));
+            }
+            if let Some(v) = t.length {
+                fields.push(format!("\"length\": {}", mm(v)));
+            }
+            if !t.sizes.is_empty() {
+                let pairs: Vec<String> =
+                    t.sizes.iter().map(|(a, b)| format!("[{}, {}]", quoted(a), quoted(b))).collect();
+                fields.push(format!("\"sizes\": [{}]", pairs.join(", ")));
+            }
+            format!("{{{}}}", fields.join(", "))
+        })
+        .collect();
+    list(&mut out, "fittings", fittings, transitions.is_empty());
+    if !transitions.is_empty() {
+        list(&mut out, "transitions", transitions, true);
+    }
     out += "}\n";
     out
 }

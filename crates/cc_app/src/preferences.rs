@@ -59,6 +59,8 @@ const SNAPS_KEY: &str = "object_snaps";
 const MACRO_FOLDER_KEY: &str = "macro_folder";
 /// eframe storage key of the default projects folder.
 const PROJECTS_FOLDER_KEY: &str = "projects_folder";
+/// eframe storage key of the project templates folder (empty: the default one).
+const TEMPLATES_FOLDER_KEY: &str = "templates_folder";
 /// eframe storage key of the autosave interval (minutes, 0 = off).
 const AUTOSAVE_KEY: &str = "autosave_minutes";
 /// eframe storage key of the number of recent projects kept.
@@ -149,6 +151,8 @@ pub struct Preferences {
     pub macro_folder: Option<PathBuf>,
     /// Where the project file dialogs start.
     pub projects_folder: Option<PathBuf>,
+    /// Folder of the user's project templates (see [`Preferences::templates_dir`]).
+    pub templates_folder: Option<PathBuf>,
     /// Minutes between autosave copies of unsaved changes (0: off).
     pub autosave_minutes: u32,
     /// How many recent projects the home screen lists.
@@ -205,6 +209,7 @@ impl Default for Preferences {
             library_folders: Vec::new(),
             macro_folder: None,
             projects_folder: None,
+            templates_folder: None,
             autosave_minutes: 1,
             recent_count: 12,
             plugin_folder: None,
@@ -316,6 +321,7 @@ impl Preferences {
             library_folders: get(LIBRARY_KEY).map(|v| path_lines(&v, MAX_LIBRARY_FOLDERS)).unwrap_or_default(),
             macro_folder: folder(get(MACRO_FOLDER_KEY)),
             projects_folder: folder(get(PROJECTS_FOLDER_KEY)),
+            templates_folder: folder(get(TEMPLATES_FOLDER_KEY)),
             autosave_minutes: number(AUTOSAVE_KEY).map_or(d.autosave_minutes, |v| v.min(60) as u32),
             recent_count: number(RECENT_COUNT_KEY).map_or(d.recent_count, |v| v.clamp(1, MAX_RECENT as u64) as usize),
             plugin_folder: folder(get(PLUGIN_FOLDER_KEY)),
@@ -363,6 +369,7 @@ impl Preferences {
         let text = |p: &Option<PathBuf>| p.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         set(MACRO_FOLDER_KEY, text(&self.macro_folder));
         set(PROJECTS_FOLDER_KEY, text(&self.projects_folder));
+        set(TEMPLATES_FOLDER_KEY, text(&self.templates_folder));
         set(AUTOSAVE_KEY, self.autosave_minutes.to_string());
         set(RECENT_COUNT_KEY, self.recent_count.to_string());
         set(PLUGIN_FOLDER_KEY, text(&self.plugin_folder));
@@ -403,6 +410,14 @@ impl Preferences {
     /// The default projects folder, if set and present.
     pub fn projects_dir(&self) -> Option<&Path> {
         self.projects_folder.as_deref().filter(|p| p.is_dir())
+    }
+
+    /// The project templates folder: the one set, else `templates` in the
+    /// app's data folder (`None` when there is none).
+    pub fn templates_dir(&self) -> Option<PathBuf> {
+        // Tests never list the user's own templates.
+        let default = if cfg!(test) { None } else { crate::recovery::data_dir().map(|d| d.join("templates")) };
+        self.templates_folder.clone().or(default)
     }
 
     /// The plugins folder: the one set, else `plugins` in the app's data
@@ -879,6 +894,9 @@ fn file_locations(ui: &mut Ui, state: &mut AppState) {
     let prefs = &mut state.prefs;
     settings::group(ui, &t!("pref-group-folders"));
     folder_setting(ui, &t!("pref-projects-folder"), Some(&t!("pref-folders-hint")), &mut prefs.projects_folder);
+    let default = crate::recovery::data_dir().map(|d| d.join("templates").display().to_string()).unwrap_or_default();
+    let hint = t!("pref-templates-folder-hint", "path" => default);
+    folder_setting(ui, &t!("pref-templates-folder"), Some(&hint), &mut prefs.templates_folder);
     folder_setting(ui, &t!("pref-macro-folder"), None, &mut prefs.macro_folder);
 
     settings::group(ui, &t!("lib-folders"));
@@ -1165,6 +1183,7 @@ mod tests {
             library_folders: vec![PathBuf::from("/lib/a"), PathBuf::from("C:\\lib b")],
             macro_folder: Some(PathBuf::from("/macros")),
             projects_folder: Some(PathBuf::from("/projects")),
+            templates_folder: Some(PathBuf::from("/templates")),
             autosave_minutes: 0,
             recent_count: 20,
             plugin_folder: Some(PathBuf::from("/plugins")),

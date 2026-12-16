@@ -82,6 +82,7 @@ mod preferences;
 mod preselect;
 mod profile_sketch;
 mod profiles_dialog;
+mod project_template_ui;
 mod properties;
 mod property_line_ui;
 mod recovery;

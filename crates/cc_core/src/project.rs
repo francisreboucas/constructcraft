@@ -421,7 +421,7 @@ impl Project {
             types.push((n(key), TypeData::pipe(diameter, n("tpl-mat-pvc"))));
         }
         for (key, diameter) in s.conduits {
-            types.push((n(key), TypeData::Conduit { diameter, material: n("tpl-mat-pvc") }));
+            types.push((n(key), TypeData::Conduit { diameter, material: n("tpl-mat-pvc"), flexible: true }));
         }
         types.extend([
             (n("tpl-type-room"), TypeData::Room {}),
@@ -525,6 +525,13 @@ impl Project {
         let data = TypeData::graded_rebar(diameter, n("tpl-mat-steel"), grade);
         p.types
             .insert(id, ElementType { id, name: n(key), data, info: Default::default(), uid: crate::Uid::generate() });
+        // The rigid conduits (issue #680), last for the same reason.
+        for (key, diameter) in s.rigid_conduits {
+            let id = ElementTypeId(p.alloc_id());
+            let data = TypeData::Conduit { diameter, material: n("tpl-mat-pvc"), flexible: false };
+            let uid = crate::Uid::generate();
+            p.types.insert(id, ElementType { id, name: n(key), data, info: Default::default(), uid });
+        }
         p
     }
 
@@ -555,6 +562,23 @@ impl Project {
         for view in self.views.values_mut() {
             if let ViewKind::Legend { types } = &mut view.kind {
                 types.extend(added.iter().copied());
+            }
+        }
+    }
+
+    /// Make flexible the conduit types of a file older than format 43 named
+    /// as the template's flexible ones (in either system, through `translate`
+    /// or the Portuguese defaults): they had nothing else to say so.
+    pub(crate) fn mark_old_flexible_conduits(&mut self, translate: &dyn Fn(&str) -> Option<String>) {
+        let names: std::collections::BTreeSet<String> = crate::MeasurementSystem::ALL
+            .into_iter()
+            .flat_map(|system| crate::template_spec::TemplateSpec::of(system).conduits)
+            .flat_map(|(key, _)| [Some(template_default(key).to_string()), translate(key)])
+            .flatten()
+            .collect();
+        for t in self.types.values_mut().filter(|t| names.contains(&t.name)) {
+            if let TypeData::Conduit { flexible, .. } = &mut t.data {
+                *flexible = true;
             }
         }
     }
@@ -793,7 +817,7 @@ impl Project {
             let pvc = n("tpl-mat-pvc");
             for (key, diameter) in s.conduits.into_iter().take(2) {
                 let id = ElementTypeId(self.alloc_id());
-                let data = TypeData::Conduit { diameter, material: pvc.clone() };
+                let data = TypeData::Conduit { diameter, material: pvc.clone(), flexible: true };
                 self.types.insert(
                     id,
                     ElementType { id, name: n(key), data, info: Default::default(), uid: crate::Uid::generate() },
@@ -1796,6 +1820,9 @@ pub fn template_default(key: &str) -> &'static str {
         "tpl-type-conduit-20" => "Eletroduto flexível 20 mm",
         "tpl-type-conduit-25" => "Eletroduto flexível 25 mm",
         "tpl-type-conduit-32" => "Eletroduto flexível 32 mm",
+        "tpl-type-conduit-rigid-20" => "Eletroduto rígido 20 mm",
+        "tpl-type-conduit-rigid-25" => "Eletroduto rígido 25 mm",
+        "tpl-type-conduit-rigid-32" => "Eletroduto rígido 32 mm",
         "tpl-sys-cold-water" => "Água fria",
         "tpl-sys-cold-water-code" => "AF",
         "tpl-sys-hot-water" => "Água quente",
@@ -1878,6 +1905,9 @@ pub fn template_default(key: &str) -> &'static str {
         "tpl-imp-type-conduit-1-2" => "Eletroduto flexível 1/2\"",
         "tpl-imp-type-conduit-3-4" => "Eletroduto flexível 3/4\"",
         "tpl-imp-type-conduit-1" => "Eletroduto flexível 1\"",
+        "tpl-imp-type-conduit-rigid-1-2" => "Eletroduto rígido 1/2\"",
+        "tpl-imp-type-conduit-rigid-3-4" => "Eletroduto rígido 3/4\"",
+        "tpl-imp-type-conduit-rigid-1" => "Eletroduto rígido 1\"",
         "tpl-imp-type-grid" => "Eixo 3/8\"",
         "tpl-imp-type-dimension" => "Cota linear 3/32\"",
         "tpl-imp-type-text" => "Texto 3/32\"",

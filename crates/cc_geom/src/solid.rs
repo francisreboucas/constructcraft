@@ -114,6 +114,9 @@ pub struct Solid {
     /// shares with them, and shade and make silhouettes with its facets, as
     /// its own faces do.
     pub joined: Vec<Face>,
+    /// A ribbed surface (a corrugated conduit): the creases between its
+    /// smooth facets shade but draw no lines, so it does not turn black from afar.
+    pub ribbed: bool,
 }
 
 /// The axes a texture is laid along on a face with normal `n`: plan X and Y
@@ -174,6 +177,7 @@ impl Solid {
             material: None,
             painted: Default::default(),
             joined: Vec::new(),
+            ribbed: false,
         }
     }
 
@@ -322,7 +326,7 @@ impl Solid {
             let cos = other.normal.dot(face.normal);
             // A face lying against the face of a joined piece is inside the body: none of its edges show.
             cos >= COPLANAR_COS
-                || (face.smooth && other.smooth && cos > SMOOTH_COS)
+                || (face.smooth && other.smooth && (self.ribbed || cos > SMOOTH_COS))
                 || (fj >= own && cos <= -COPLANAR_COS)
         };
         let mut covers: Vec<Vec<(f64, f64)>> = vec![Vec::new(); all.len()];

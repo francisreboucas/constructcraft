@@ -2114,8 +2114,11 @@ impl<'a> Exporter<'a> {
         let mut written = Vec::new();
         let mut typed: BTreeMap<(&'static str, &'static str), Vec<Id>> = BTreeMap::new();
         let project = self.project;
-        // Catalog fittings: one type per series row (its name and kind).
-        let mut rows: BTreeMap<(cc_core::PipeSeriesId, usize), (String, &'static str, Vec<Id>)> = BTreeMap::new();
+        // Catalog fittings: one type per series row or adapter (its name and kind).
+        let mut rows: BTreeMap<
+            (cc_core::PipeSeriesId, cc_geom::fitting_catalog::Part),
+            (String, &'static str, Vec<Id>),
+        > = BTreeMap::new();
         for (i, f) in geom.mep.fittings.iter().enumerate() {
             let Some(storey) = self.storey_placement(f.level) else { continue };
             let level_z = self.project.level_elevation(f.level);
@@ -2123,7 +2126,8 @@ impl<'a> Exporter<'a> {
                 && let Some(series) = project.pipe_series.get(&m.series)
             {
                 for (k, piece) in m.pieces.iter().enumerate() {
-                    let Some(row) = series.fittings.get(piece.row) else { continue };
+                    let word = |key: &'static str| cc_geom::fitting_catalog::english_word(key).to_string();
+                    let Some(info) = piece.part.info(series, word) else { continue };
                     let items: Vec<Id> = piece
                         .bodies
                         .iter()
@@ -2155,12 +2159,9 @@ impl<'a> Exporter<'a> {
                     let at = piece.at;
                     let placement =
                         self.local_placement(Some(storey), Frame::at(DVec3::new(at.x, at.y, at.z - level_z)));
-                    let name = cc_geom::fitting_catalog::fitting_name(
-                        cc_geom::fitting_catalog::english_word(row.kind),
-                        row,
-                        series,
-                    );
-                    let kind = pipe_fitting_type(row.kind);
+                    let name = info.name;
+                    // An adapter joins two pipes of different sizes or materials.
+                    let kind = piece.part.row(series).map_or("TRANSITION", |row| pipe_fitting_type(row.kind));
                     let gid = self.guid(&format!("fitting-{i}-{}-{k}", f.node));
                     let product = self.w.add(
                         "IFCPIPEFITTING",
@@ -2176,7 +2177,10 @@ impl<'a> Exporter<'a> {
                             Value::Enum(kind)
                         ],
                     );
-                    rows.entry((m.series, piece.row)).or_insert_with(|| (name, kind, Vec::new())).2.push(product);
+                    rows.entry((m.series, piece.part.clone()))
+                        .or_insert_with(|| (name, kind, Vec::new()))
+                        .2
+                        .push(product);
                     self.contained.entry(f.level).or_default().push(product);
                     written.push((f.system, product));
                 }
@@ -2268,7 +2272,12 @@ impl<'a> Exporter<'a> {
             let gid = self.guid(&format!("fitting-deftype-{entity}-{kind}"));
             self.w.add("IFCRELDEFINESBYTYPE", args![gid, n.clone(), n.clone(), n.clone(), objects, ty]);
         }
-        for ((series, row), (name, kind, objects)) in rows {
+        for ((series, part), (name, kind, objects)) in rows {
+            use cc_geom::fitting_catalog::Part;
+            let row = match part {
+                Part::Row(i) => i.to_string(),
+                Part::Transition { index, size, size2 } => format!("transition-{index}-{size}-{size2}"),
+            };
             let gid = self.guid(&format!("fitting-row-type-{}-{row}", series.0));
             let ty = self.w.add(
                 "IFCPIPEFITTINGTYPE",

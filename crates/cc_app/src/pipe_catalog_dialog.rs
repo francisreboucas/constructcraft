@@ -23,6 +23,7 @@ use cc_core::pipe_catalog::Region;
 use cc_core::{ElementId, ElementTypeId, PipeSeriesId, Project, TypeData};
 use cc_engine::Ref;
 use cc_engine::commands::pipe_takeoff::PipeSeriesSet;
+use cc_engine::commands::pipe_transition::{PipeTransitionDelete, PipeTransitionSet};
 use cc_engine::commands::pipes as cmd;
 use egui::{Context, RichText, Stroke, Ui};
 use serde_json::Value;
@@ -64,6 +65,8 @@ pub struct PipeCatalogDialog {
     /// The size labels checked for *Create types*.
     pub(crate) picked: BTreeSet<String>,
     error: Option<String>,
+    /// The transition being added: the other series' code and the adapter's name.
+    pub(crate) transition: (String, String),
     cache: Cache,
     edits: Edits,
 }
@@ -85,6 +88,7 @@ pub fn open_on(state: &mut AppState, select: Option<Selection>) {
         use_: None,
         picked: BTreeSet::new(),
         error: None,
+        transition: Default::default(),
         cache: Cache::default(),
         edits,
     });
@@ -380,6 +384,75 @@ fn stock(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog, id: PipeS
     }
 }
 
+/// The adapters from series `id` to other ones (`pipe_transition_set`,
+/// `pipe_transition_delete`).
+fn transitions(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog, id: PipeSeriesId) {
+    let Some(series) = state.project().pipe_series_by_id(id) else { return };
+    let own = series.code.clone();
+    let listed: Vec<(String, String)> = series.transitions.iter().map(|x| (x.to.clone(), x.name.clone())).collect();
+    let rows = || d.cache.project.iter().chain(&d.cache.built_in);
+    let name_of = |code: &str| rows().find(|r| r.code == code).map_or_else(|| code.to_string(), |r| r.name.clone());
+    let mut options: Vec<(String, String)> = Vec::new();
+    for r in rows() {
+        let used = r.code == own || listed.iter().any(|(to, _)| *to == r.code);
+        if !used && !options.iter().any(|(code, _)| *code == r.code) {
+            options.push((r.code.clone(), r.name.clone()));
+        }
+    }
+    let names: Vec<String> = listed.iter().map(|(to, _)| name_of(to)).collect();
+    if !options.iter().any(|(code, _)| *code == d.transition.0) {
+        d.transition.0.clear();
+    }
+    let chosen = options.iter().find(|(code, _)| *code == d.transition.0).map_or("—", |(_, name)| name.as_str());
+    let (mut remove, mut add) = (None, false);
+    let title = format!("{} ({})", t!("pipe-transitions"), listed.len());
+    table::section_closed(ui, "pipe-catalog-transitions", title, |ui| {
+        ui.add(egui::Label::new(theme::muted(t!("pipe-transitions-hint"))).wrap());
+        for ((to, adapter), name) in listed.iter().zip(&names) {
+            ui.horizontal(|ui| {
+                let label = format!("{} {name}", t!("action-remove"));
+                let r = ui.button("×").on_hover_text(&label);
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
+                if r.clicked() {
+                    remove = Some(to.clone());
+                }
+                let text = if adapter.is_empty() { name.clone() } else { format!("{name} · {adapter}") };
+                ui.add(egui::Label::new(text).truncate());
+            });
+        }
+        egui::Grid::new("pipe-transition-new").num_columns(2).spacing([14.0, 4.0]).show(ui, |ui| {
+            ui.label(t!("pipe-transition-to"));
+            egui::ComboBox::from_id_salt("pipe-transition-to").width(300.0).truncate().selected_text(chosen).show_ui(
+                ui,
+                |ui| {
+                    for (code, name) in &options {
+                        ui.selectable_value(&mut d.transition.0, code.clone(), name);
+                    }
+                },
+            );
+            ui.end_row();
+            let label = ui.label(t!("pipe-transition-name"));
+            ui.add(egui::TextEdit::singleline(&mut d.transition.1).desired_width(300.0)).labelled_by(label.id);
+            ui.end_row();
+        });
+        table::button_row(ui, |ui| {
+            let button = egui::Button::new(t!("pipe-transition-add"));
+            add = ui.add_enabled(!d.transition.0.is_empty(), button).clicked();
+        });
+    });
+    let series = Ref::Id(id.0);
+    if let Some(to) = remove {
+        run(state, &mut d.error, PipeTransitionDelete { series, to: Ref::Name(to) });
+    } else if add {
+        let (to, name) = d.transition.clone();
+        let name = Some(name.trim().to_string()).filter(|n| !n.is_empty());
+        let command = PipeTransitionSet { series, to: Ref::Name(to), name, length: None, sizes: Vec::new() };
+        if run(state, &mut d.error, command).is_some() {
+            d.transition = Default::default();
+        }
+    }
+}
+
 /// The pipe types of the project that are sizes of series `id`: size label → type id.
 fn types_of(project: &Project, id: PipeSeriesId) -> Vec<(String, ElementTypeId)> {
     project
@@ -539,6 +612,9 @@ fn details(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog) {
             );
         });
     });
+    if let Some(id) = project_series {
+        transitions(ui, state, d, id);
+    }
 }
 
 /// Load the selected built-in series (and make types of `sizes`), or make
@@ -606,7 +682,7 @@ pub fn grouped_types(project: &Project, types: Vec<TypeItem>) -> Vec<TypeGroup> 
 /// catalog ones by name, and the first one the series does not sell with
 /// the reason (None when the pipe meets no catalog fitting).
 pub fn fittings_message(state: &mut AppState, id: ElementId) -> Option<(String, bool)> {
-    use cc_geom::fitting_catalog::{MatchStatus, fitting_name, kind_key};
+    use cc_geom::fitting_catalog::MatchStatus;
     let fittings: Vec<cc_geom::mep_net::Fitting> =
         state.session.geometry().mep.fittings.iter().filter(|f| f.branch_runs.contains(&id)).cloned().collect();
     let project = state.project();
@@ -622,8 +698,8 @@ pub fn fittings_message(state: &mut AppState, id: ElementId) -> Option<(String, 
             MatchStatus::Missing(_) => {}
             _ => {
                 for piece in &m.pieces {
-                    if let Some(row) = series.fittings.get(piece.row) {
-                        names.push(fitting_name(&tr(kind_key(row.kind)), row, series));
+                    if let Some(info) = piece.part.info(series, tr) {
+                        names.push(info.name);
                     }
                 }
             }

@@ -118,7 +118,7 @@ fn side_column(ui: &mut Ui, state: &AppState, page: Page) -> Option<Action> {
             }
         }
     };
-    commands(ui, &[New, Open, Save, SaveAs]);
+    commands(ui, &[New, Open, Save, SaveAs, SaveTemplate]);
     let recent = t!("home-recent");
     if row(ui, icons::Icon::Open, &recent, true, page == Page::Recent).clicked() {
         action = Some(Action::Page(Page::Recent));

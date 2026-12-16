@@ -19,12 +19,26 @@ pub struct ProjectNew {
     /// `imperial` (feet and inches, round imperial sizes).
     #[serde(default)]
     pub template: Option<String>,
+    /// Instead of `template`: the path of a template file (.cctpl, see `project_template_save`) or of a
+    /// project to start from. The new project has no file yet; that one is left as it is.
+    #[serde(default)]
+    pub file: Option<PathBuf>,
 }
 
 impl Command for ProjectNew {
     const NAME: &'static str = "project_new";
     const KIND: CommandKind = CommandKind::File;
     fn run(self, s: &mut Session) -> Result<Value> {
+        if let Some(file) = &self.file {
+            if self.template.is_some() {
+                return Err(EngineError::invalid("give template or file, not both"));
+            }
+            let (project, repairs) = super::project_template::project_from_template(file)?;
+            s.replace(Document::new(project));
+            let mut out = summary(s);
+            out["repairs"] = json!(repairs);
+            return Ok(out);
+        }
         let system = match self.template.as_deref() {
             None => MeasurementSystem::Metric,
             Some(code) => MeasurementSystem::from_code(code).ok_or_else(|| {
