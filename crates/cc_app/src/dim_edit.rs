@@ -8,6 +8,9 @@
 //! the move direction translate; walls, beams and grids along it stretch
 //! their nearest end. This works in plans, where drawing coordinates are
 //! model coordinates; elsewhere only free dimensions change.
+//!
+//! Dragging a dimension's line (or the text of a selected one) moves the
+//! line away from or toward what it measures (issue #706).
 
 use crate::paint::Xf;
 use crate::state::AppState;
@@ -75,6 +78,9 @@ pub fn canvas(
     if state.tool != crate::tools::Tool::Select {
         return false;
     }
+    if drag_line(ui, resp, painter, state, view, xf, px_per_mm, drawing) {
+        return true;
+    }
     if selection_temps(ui, resp, painter, state, view, xf, drawing) {
         return true;
     }
@@ -113,6 +119,173 @@ pub fn canvas(
         return true;
     }
     false
+}
+
+/// The dimension a drag from `origin` takes by its line, and those that go
+/// with it: the other dimensions selected, when it is one of them.
+fn line_grabbed(
+    state: &AppState,
+    view: ViewId,
+    xf: &Xf,
+    px_per_mm: f64,
+    painter: &Painter,
+    drawing: &Drawing2D,
+    origin: Pos2,
+) -> Option<(ElementId, Vec<ElementId>)> {
+    let p = state.project();
+    let has_line = |id: ElementId| {
+        dimension(state, id).is_some_and(|d| d.view == view && d.line_moved(DVec2::ZERO).is_some()) && !p.is_pinned(id)
+    };
+    // The end grips of selected walls, beams and grids come first.
+    let on_grip = state.selection.iter().take(50).any(|id| {
+        let ends = p.element(*id).and_then(cc_core::wall_ops::line_of);
+        ends.is_some_and(|(a, b)| [a, b].iter().any(|e| xf.to_screen(*e).distance(origin) <= 7.0))
+    });
+    if on_grip {
+        return None;
+    }
+    let on_text = |id: &ElementId| {
+        has_line(*id)
+            && text_box(state, *id, view, xf, px_per_mm, painter).is_some_and(|(center, size, angle)| {
+                let local = egui::emath::Rot2::from_angle(angle).inverse() * (origin - center);
+                local.x.abs() <= size.x / 2.0 + 4.0 && local.y.abs() <= size.y / 2.0 + 4.0
+            })
+    };
+    let (w, tol) = (xf.to_world(origin), 5.0 / xf.scale);
+    let lead = state
+        .selection
+        .iter()
+        .take(200)
+        .copied()
+        .find(on_text)
+        .or_else(|| drawing.hit_test_line(w, tol))
+        .or_else(|| drawing.hit_test(w, tol))
+        .filter(|id| has_line(*id))?;
+    if !state.selection.contains(&lead) {
+        return Some((lead, vec![lead]));
+    }
+    // With other elements selected too, the drag moves them all as always.
+    let all = state.selection.iter().all(|id| dimension(state, *id).is_some());
+    all.then(|| (lead, state.selection.iter().copied().collect()))
+}
+
+/// How far the lines go when `lead` is dragged by `raw`: its own line in
+/// round steps, or onto the line of a parallel dimension nearby (with the
+/// guide that shows it).
+fn line_delta(
+    state: &AppState,
+    ids: &[ElementId],
+    lead: &Dimension,
+    raw: DVec2,
+    scale: f64,
+) -> (DVec2, Option<cc_core::dim_line::LineAlignment>) {
+    let Some(n) = lead.direction().map(DVec2::perp) else { return (raw, None) };
+    let Some(moved) = lead.line_moved(raw) else { return (DVec2::ZERO, None) };
+    let others = state.project().elements.values().filter_map(|e| match &e.kind {
+        ElementKind::Dimension(o) if o.view == lead.view && !ids.contains(&e.id) => Some(&**o),
+        _ => None,
+    });
+    let line = cc_core::dim_line::align(&moved, others, crate::tools::SNAP_PX / scale);
+    let step = crate::tools::round_step(scale);
+    let offset = line.map_or((moved.offset / step).round() * step, |l| l.offset);
+    (n * (offset - lead.offset), line)
+}
+
+/// Drag the line of dimensions (issue #706): what they measure stays, and
+/// the preview shows them as they will be. Ctrl copies, as for any element.
+/// Returns true while the drag goes on.
+#[allow(clippy::too_many_arguments)]
+fn drag_line(
+    ui: &Ui,
+    resp: &Response,
+    painter: &Painter,
+    state: &mut AppState,
+    view: ViewId,
+    xf: &Xf,
+    px_per_mm: f64,
+    drawing: &Drawing2D,
+) -> bool {
+    use crate::tools::Drag;
+    if resp.drag_started_by(egui::PointerButton::Primary)
+        && state.interaction.drag.is_none()
+        && !ui.input(|i| i.modifiers.command)
+        && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+        && let Some((lead, ids)) = line_grabbed(state, view, xf, px_per_mm, painter, drawing, origin)
+    {
+        state.selection = ids.iter().copied().collect();
+        state.interaction.drag = Some(Drag::DimLine { ids, lead, start: xf.to_world(origin) });
+    }
+    let Some(Drag::DimLine { ids, lead, start }) = state.interaction.drag.clone() else { return false };
+    let (Some(d), Some(pos)) = (dimension(state, lead), resp.interact_pointer_pos().or(resp.hover_pos())) else {
+        state.interaction.drag = None;
+        return false;
+    };
+    if d.view != view {
+        return false;
+    }
+    let (delta, line) = line_delta(state, &ids, &d, xf.to_world(pos) - start, xf.scale);
+    if let Some(line) = line {
+        crate::tools::draw_line_guide(painter, xf, line.reference, line.point);
+    }
+    let scale = state.project().view(view).map_or(1, |v| v.scale.max(1));
+    for id in &ids {
+        let Some(moved) = dimension(state, *id).and_then(|d| d.line_moved(delta)) else { continue };
+        let ty = state.project().element(*id).map(|e| e.type_id);
+        let Some(style) = ty.map(|t| cc_views::dimension_type(state.project(), t).1) else { continue };
+        crate::tools::paint_dimension(painter, xf, &moved, scale, &style);
+    }
+    if let Some(n) = d.direction().map(DVec2::perp) {
+        ui.ctx().set_cursor_icon(crate::tools::resize_cursor(xf.to_screen(start + n) - xf.to_screen(start)));
+    }
+    if resp.drag_stopped() {
+        state.interaction.drag = None;
+        if delta.length() > 1e-6 {
+            let command = cc_engine::commands::auto_dimension::DimensionLineMove {
+                ids: ids.iter().map(|id| id.0).collect(),
+                delta: delta.to_array(),
+            };
+            crate::actions::run_command(state, command);
+        }
+    }
+    true
+}
+
+/// Dimension the selected walls and detail lines, whole or in segments
+/// (`dimension_auto`); the new dimensions are selected, so that their line
+/// can be dragged at once.
+pub fn auto_dimension(state: &mut AppState, segments: bool) {
+    let ids = measurable(state).into_iter().map(|id| id.0).collect();
+    let view = state.active_view.map(|v| cc_engine::Ref::Id(v.0));
+    let command =
+        cc_engine::commands::auto_dimension::DimensionAuto { ids, view, segments, offset: None, type_ref: None };
+    match state.session.run(command) {
+        Ok(out) => {
+            let ids = out["ids"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_u64);
+            state.selection = ids.map(ElementId).collect();
+        }
+        Err(e) => state.message = e.message,
+    }
+}
+
+/// The selected walls and detail lines.
+pub fn measurable(state: &AppState) -> Vec<ElementId> {
+    let kind = |id: &ElementId| state.project().element(*id).map(|e| &e.kind);
+    let fits = |id: &ElementId| matches!(kind(id), Some(ElementKind::Wall(_) | ElementKind::DetailLine(_)));
+    state.selection.iter().copied().filter(fits).collect()
+}
+
+/// The selected dimensions, and whether all of them show only their text.
+pub fn selected_text_only(state: &AppState) -> (Vec<ElementId>, bool) {
+    let found: Vec<(ElementId, bool)> =
+        state.selection.iter().filter_map(|id| Some((*id, dimension(state, *id)?.text_only))).collect();
+    let all = !found.is_empty() && found.iter().all(|f| f.1);
+    (found.into_iter().map(|f| f.0).collect(), all)
+}
+
+/// Show only the text of dimensions, or all of them (`dimension_text_only`).
+pub fn set_text_only(state: &mut AppState, ids: &[ElementId], text_only: bool) {
+    let ids = ids.iter().map(|id| id.0).collect();
+    crate::actions::run_command(state, cc_engine::commands::auto_dimension::DimensionTextOnly { ids, text_only });
 }
 
 /// Lock or unlock a dimension with `dimension_lock`; errors go to the status bar.
@@ -306,6 +479,7 @@ mod tests {
             kind: Default::default(),
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let id = state.create_element("dim".into(), level, ty, ElementKind::Dimension(Box::new(dim)));
         state.sync();
@@ -354,6 +528,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::X },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let id = state.create_element("dim".into(), level, ty, ElementKind::Dimension(Box::new(dim)));
         state.sync();
@@ -407,6 +582,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::X },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let refs = cc_engine::dimensions::associate(state.project(), &drawing, &dim).refs;
         assert!(refs[0].is_none() && refs[1].is_some_and(|r| r.element() == Some(cid)));
@@ -458,6 +634,7 @@ mod tests {
             kind: DimensionKind::Angular { vertex, rays: Default::default() },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let dim = cc_engine::dimensions::associate(state.project(), &drawing, &dim);
         assert!(dim.refs.iter().all(Option::is_some), "{:?}", dim.refs);
@@ -492,6 +669,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::Y },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let dim = cc_engine::dimensions::associate(state.project(), &drawing, &dim);
         let targets: Vec<_> = dim.refs.iter().map(|r| r.map(|r| r.target)).collect();

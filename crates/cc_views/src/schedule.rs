@@ -1064,11 +1064,9 @@ fn format_total(field: ScheduleField, sum: f64) -> String {
     }
 }
 
-/// The table as CSV: `;`-separated when the decimal separator is a comma, so
-/// spreadsheets in those locales open it directly. `header` and `cell`
-/// translate keys.
-pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cell) -> String) -> String {
-    let header = |key: &str| header(key);
+/// One line of a CSV file, ended: the cells quoted where they need it, with
+/// `;` between them when the decimal separator is a comma.
+pub fn csv_line(cells: &[String]) -> String {
     let sep = if format::number(0.5, 1).contains(',') { ';' } else { ',' };
     let quote = |s: &str| {
         if formula_like(s) {
@@ -1080,11 +1078,17 @@ pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cel
             s.to_string()
         }
     };
+    let cells: Vec<String> = cells.iter().map(|c| quote(c)).collect();
+    format!("{}\r\n", cells.join(&sep.to_string()))
+}
+
+/// The table as CSV: `;`-separated when the decimal separator is a comma, so
+/// spreadsheets in those locales open it directly. `header` and `cell`
+/// translate keys.
+pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cell) -> String) -> String {
+    let header = |key: &str| header(key);
     let mut out = String::new();
-    let mut line = |cells: Vec<String>| {
-        out.push_str(&cells.iter().map(|c| quote(c)).collect::<Vec<_>>().join(&sep.to_string()));
-        out.push_str("\r\n");
-    };
+    let mut line = |cells: Vec<String>| out.push_str(&csv_line(&cells));
     let mut tables = vec![table];
     tables.extend(table.summary.as_deref());
     for (i, t) in tables.into_iter().enumerate() {

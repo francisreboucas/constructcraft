@@ -61,7 +61,7 @@ pub use legend::legend;
 pub use plan::{is_structural, plan, plan_of, section_far_line, section_pieces};
 pub use projected::{Frame, Look, axonometric, elevation, section, view_frame, with_stop};
 pub use schedule::{
-    Cell, Row, SPLIT_GAP, Split as ScheduleSplit, Table, field_value, schedule, schedule_where, to_csv,
+    Cell, Row, SPLIT_GAP, Split as ScheduleSplit, Table, csv_line, field_value, schedule, schedule_where, to_csv,
     totaled_by_default,
 };
 pub use shadow::{Catch as ShadowCatch, Indoors, Shadows, Skip as ShadowSkip, Storey};
@@ -324,6 +324,7 @@ pub fn generate_temporary(
         d.line(e, c, LineStyle::Cut, None);
     }
     hole_picks(&mut d, project, geom, view, &mut resolver);
+    annotate::text_only_picks(&mut d, project, view.id, view.scale);
     // The sun path last, over everything: neither cropped nor overridden.
     sun_path::draw(&mut d, project, geom, view, label);
     pick_ranks(&mut d, project);

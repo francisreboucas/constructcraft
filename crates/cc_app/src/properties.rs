@@ -1179,6 +1179,11 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
                     }
                 });
                 dimension_lock_row(ui, state, id, d);
+                let (mut on, label) = (d.text_only, t!("action-dim-text-only"));
+                let r = row(ui, &label, |ui| crate::table::labeled_checkbox(ui, &mut on, &label));
+                if r.on_hover_text(t!("cmd-desc-dim-text-only")).changed() {
+                    crate::dim_edit::set_text_only(state, &[id], on);
+                }
             });
         }
         ElementKind::Floor(f) => {

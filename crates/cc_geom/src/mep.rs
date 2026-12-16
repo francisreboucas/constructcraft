@@ -323,6 +323,57 @@ pub fn pipe_cut_lengths(
     cuts
 }
 
+/// The pieces each pipe run is cut into: the stretches between the fittings
+/// on its middle (tees, crosses), each less the laying lengths of the catalog
+/// fittings at its ends. They add up to [`pipe_cut_lengths`].
+pub fn pipe_pieces(
+    net: &crate::mep_net::MepNetwork,
+    segments: &std::collections::BTreeMap<ElementId, SegmentGeom>,
+) -> std::collections::BTreeMap<ElementId, Vec<f64>> {
+    /// Fittings nearer than this to an end, or to each other, are at one place (meters).
+    const SAME: f64 = 1e-3;
+    // Along each run: where its fittings are, and what they take of it on
+    // which side (+1: of the stretch after it, -1: of the one before).
+    let mut on: std::collections::BTreeMap<ElementId, Vec<(f64, f64, f64)>> = Default::default();
+    for f in net.fittings.iter().filter(|f| f.category == cc_core::Category::Pipe) {
+        let laying = f.catalog.as_ref().filter(|m| !m.is_missing()).map(|m| m.laying.as_slice()).unwrap_or_default();
+        for (i, (run, (dir, _))) in f.branch_runs.iter().zip(&f.branches).enumerate() {
+            let Some(g) = segments.get(run) else { continue };
+            let Some(u) = (g.b - g.a).try_normalize() else { continue };
+            let at = (f.point - g.a).dot(u);
+            let side = if dir.dot(u) >= 0.0 { 1.0 } else { -1.0 };
+            on.entry(*run).or_default().push((at, side, laying.get(i).copied().unwrap_or(0.0)));
+        }
+    }
+    segments
+        .iter()
+        .filter(|(_, g)| g.tray.is_none())
+        .map(|(id, g)| {
+            let length = g.length();
+            let fittings = on.remove(id).unwrap_or_default();
+            let mut stops: Vec<f64> =
+                fittings.iter().map(|f| f.0).filter(|at| *at > SAME && *at < length - SAME).collect();
+            stops.sort_by(f64::total_cmp);
+            stops.dedup_by(|a, b| (*a - *b).abs() <= SAME);
+            stops.insert(0, 0.0);
+            stops.push(length);
+            let pieces = stops.windows(2).filter_map(|w| {
+                let (from, to) = (*w.first()?, *w.get(1)?);
+                let taken: f64 = fittings
+                    .iter()
+                    .filter(|(at, side, _)| {
+                        let end = if *side > 0.0 { from } else { to };
+                        (at - end).abs() <= SAME
+                    })
+                    .map(|f| f.2)
+                    .sum();
+                Some((to - from - taken).max(0.0))
+            });
+            (*id, pieces.collect())
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

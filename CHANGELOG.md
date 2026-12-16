@@ -13,9 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Dragging the end grip of a wall moves that wall alone; hold **Alt** to take the walls joined at that end along, as every drag did before. A small label says so when the pointer rests on such a grip for 1.5 seconds, and the preview shows the joined walls while Alt is held. `element_move_end` still takes the joined walls along unless `joined` is false.
 - Temporary dimensions of doors, windows, niches and wall openings run from their **edges** instead of their center (#713), while placing one in plans and 3D views and with one selected in a plan. A distance typed while placing is the clear length of wall up to the opening's nearest edge. `door_create` and the other commands still take the center as `offset`.
 - The tag of an annular sector column reads its inner and outer radii and turn (`R200/220 30°`, or `R50 90°` for a circular sector) instead of the size of its bounding box, which read as a rectangular column (#718).
+- Keyboard shortcuts can be **one to three keys**, letters or digits, or Shift with a key, instead of two letters (#715). A shortcut that starts a longer one waits a moment for the next key, and **KS** opens *Preferences → Keyboard shortcuts*.
 
 ### Added
 
+- *Dimension Length* and *Dimension Segments* dimension the selected walls and detail lines at once, the second stopping at openings and meeting walls (#706). New command `dimension_auto`.
+- The line of a dimension is **dragged** nearer to or farther from what it measures, by the line or its text, and snaps to parallel dimensions; *Text Only* hides its lines and marks (#706). New commands `dimension_line_move` and `dimension_text_only`.
+- A **pipe takeoff** counts the bars (or coils) pipes are cut from and the couplings long runs need, with the fittings where pipes meet, and saves them as CSV, one line per item (#696). It is in *Systems*; the stock length of a series or size and the waste are set in the *Pipe Catalog*. New commands `pipe_takeoff`, `pipe_takeoff_export` and `pipe_series_set`.
 - A magnet in the **status bar** opens the object snaps (#694): a switch for all of them, one for each kind of point and one for every element in the view. The menu stays open until a click outside, and the settings are those of *Preferences → Drawing & navigation*.
 - The **Save** button of the quick access toolbar takes the accent color while the project has unsaved changes (#679).
 - With several detail lines selected, the properties change their **line style** at once, and **Shift** while dragging the end of a straight detail line holds it on the line's own direction, as it does for walls (#707).

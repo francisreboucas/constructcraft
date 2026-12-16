@@ -33,6 +33,12 @@ pub struct SeriesFile {
     pub joint: PipeJoint,
     #[serde(default)]
     pub pressure: String,
+    /// Length of the bars or coils the pipes are sold in.
+    #[serde(default)]
+    pub stock: Option<f64>,
+    /// Percentage added to the number of bars for waste.
+    #[serde(default)]
+    pub waste: f64,
     #[serde(default)]
     pub sources: Vec<SeriesSource>,
     pub pipes: Vec<Value>,
@@ -47,6 +53,8 @@ struct PipeRow {
     de: f64,
     e: f64,
     di: f64,
+    #[serde(default)]
+    stock: Option<f64>,
 }
 
 /// A fitting row of a file, millimeters.
@@ -101,7 +109,13 @@ pub fn read_series(text: &str) -> Result<PipeSeries, PipeFileError> {
     let mut pipes = Vec::with_capacity(file.pipes.len());
     for (row, v) in file.pipes.into_iter().enumerate() {
         let r: PipeRow = serde_json::from_value(v).map_err(|e| PipeFileError::Pipe { row, message: e.to_string() })?;
-        pipes.push(PipeSize { size: r.size, de: r.de * MM, e: r.e * MM, di: r.di * MM });
+        pipes.push(PipeSize {
+            size: r.size,
+            de: r.de * MM,
+            e: r.e * MM,
+            di: r.di * MM,
+            stock: r.stock.map(|v| v * MM),
+        });
     }
     let mut fittings = Vec::with_capacity(file.fittings.len());
     for (row, v) in file.fittings.into_iter().enumerate() {
@@ -133,6 +147,8 @@ pub fn read_series(text: &str) -> Result<PipeSeries, PipeFileError> {
         use_: file.use_,
         joint: file.joint,
         pressure: file.pressure,
+        stock: file.stock.map(|v| v * MM),
+        waste: file.waste,
         sources: file.sources,
         pipes,
         fittings,
@@ -170,6 +186,12 @@ pub fn write_series(series: &PipeSeries) -> String {
     out += &format!("  \"use\": {},\n", quoted(series.use_.code()));
     out += &format!("  \"joint\": {},\n", quoted(series.joint.code()));
     out += &format!("  \"pressure\": {},\n", quoted(&series.pressure));
+    if let Some(stock) = series.stock {
+        out += &format!("  \"stock\": {},\n", mm(stock));
+    }
+    if series.waste != 0.0 {
+        out += &format!("  \"waste\": {},\n", number(series.waste));
+    }
     let list = |out: &mut String, name: &str, rows: Vec<String>, last: bool| {
         if rows.is_empty() {
             *out += &format!("  \"{name}\": []");
@@ -195,7 +217,14 @@ pub fn write_series(series: &PipeSeries) -> String {
         .pipes
         .iter()
         .map(|p| {
-            format!("{{\"size\": {}, \"de\": {}, \"e\": {}, \"di\": {}}}", quoted(&p.size), mm(p.de), mm(p.e), mm(p.di))
+            let stock = p.stock.map_or_else(String::new, |v| format!(", \"stock\": {}", mm(v)));
+            format!(
+                "{{\"size\": {}, \"de\": {}, \"e\": {}, \"di\": {}{stock}}}",
+                quoted(&p.size),
+                mm(p.de),
+                mm(p.e),
+                mm(p.di)
+            )
         })
         .collect();
     list(&mut out, "pipes", pipes, false);

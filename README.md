@@ -43,7 +43,7 @@ The [latest release](https://github.com/francisreboucas/constructcraft/releases/
 
 The menus, shortcuts, panels and tools your hands already know. Productive on day one, no retraining.
 
-ConstructCraft follows the conventions shared by desktop CAD and BIM tools: the quick access toolbar at the top left, a ribbon of tabs, the properties palette and project browser docked at the side, and standard and two-letter keyboard shortcuts. These are general conventions; ConstructCraft does not copy any product's icons, artwork or wording (see [Independence](#independence)).
+ConstructCraft follows the conventions shared by desktop CAD and BIM tools: the quick access toolbar at the top left, a ribbon of tabs, the properties palette and project browser docked at the side, and standard and two-letter keyboard shortcuts, which you can change to one, two or three keys. These are general conventions; ConstructCraft does not copy any product's icons, artwork or wording (see [Independence](#independence)).
 
 Every button's tooltip shows its shortcut, what it does, why it is unavailable when it is greyed out, and the engine command behind it. **Ctrl+Shift+P** opens a command palette that finds any command, view or engine command by name; **Ctrl+F1** collapses the ribbon to its tabs. See the [interface guide](docs/interface.md).
 
@@ -176,7 +176,7 @@ Without Revit, a build with the optional `rvt` feature opens the `.rvt` file its
 | VG | Visibility/Graphics | EH | Hide in view |
 | HH / HI | Temporarily hide / isolate elements | HC / IC | Temporarily hide / isolate categories |
 | HR | Reset temporary hide/isolate | DE | Demolish (in the view's phase) |
-| CS | Create similar (the selected element's tool and type) | | |
+| CS | Create similar (the selected element's tool and type) | KS | Keyboard shortcuts |
 
 2D navigation: the mouse wheel zooms and the middle button pans. 3D navigation: left drag orbits, Shift+left drag selects with a window or crossing box (swapped by a preference), right or middle drag pans and the wheel zooms.
 

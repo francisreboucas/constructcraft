@@ -20,7 +20,7 @@ pub(crate) fn not_pinned(p: &Project, id: ElementId) -> Result<()> {
 }
 
 /// Split `ids` into free and pinned elements (pinned ones are not changed).
-fn unpinned(p: &Project, ids: Vec<ElementId>) -> (Vec<ElementId>, Vec<ElementId>) {
+pub(crate) fn unpinned(p: &Project, ids: Vec<ElementId>) -> (Vec<ElementId>, Vec<ElementId>) {
     ids.into_iter().partition(|id| !p.is_pinned(*id))
 }
 
@@ -131,8 +131,8 @@ impl Command for ElementsNudge {
             match (element.owner_view(), model) {
                 (Some(owner), _) if owner != view_id => skipped.push(id),
                 (Some(_), _) => match &element.kind {
-                    ElementKind::Dimension(d) if tied(d, &moving) => match line_moved(d, delta) {
-                        Some(d) => kinds.push((id, ElementKind::Dimension(d))),
+                    ElementKind::Dimension(d) if tied(d, &moving) => match d.line_moved(delta) {
+                        Some(d) => kinds.push((id, ElementKind::Dimension(Box::new(d)))),
                         None => skipped.push(id),
                     },
                     _ => flat.push(id),
@@ -177,24 +177,6 @@ impl Command for ElementsNudge {
 /// Whether a dimension measures something that is not among `moving`.
 fn tied(d: &cc_core::Dimension, moving: &BTreeSet<ElementId>) -> bool {
     d.clone().all_refs_mut().flatten().any(|r| r.element().is_none_or(|id| !moving.contains(&id)))
-}
-
-/// `d` with its line moved by `delta`, its ends where they are: away from
-/// them, or an angle's arc along its middle. `None` for a radius or a diameter.
-fn line_moved(d: &cc_core::Dimension, delta: DVec2) -> Option<Box<cc_core::Dimension>> {
-    let mut d = d.clone();
-    d.offset = match d.kind {
-        cc_core::DimensionKind::Angular { vertex, .. } => {
-            let ray = |p: DVec2| (p - vertex).normalize_or_zero();
-            let moved = d.offset + delta.dot((ray(d.a) + ray(d.b)).try_normalize()?);
-            if moved <= 0.0 {
-                return None;
-            }
-            moved
-        }
-        _ => d.offset + delta.dot(d.direction()?.perp()),
-    };
-    Some(Box::new(d))
 }
 
 /// `kind` moved up whole by `dz`; `None` for what has no height of its own

@@ -1069,6 +1069,9 @@ pub struct Dimension {
     /// Only a dimension that [`Dimension::can_lock`] in a plan is locked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locked: Option<f64>,
+    /// Draw only the value, without dimension and witness lines (#706).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub text_only: bool,
 }
 
 /// How a dimension measures.
@@ -1120,6 +1123,24 @@ impl Dimension {
             _ => &mut [],
         };
         self.refs.iter_mut().chain(rays.iter_mut())
+    }
+
+    /// The dimension with its line moved by `delta`, its ends where they are:
+    /// away from them, or an angle's arc along its middle. `None` for a
+    /// radius or a diameter, which have no such line.
+    pub fn line_moved(&self, delta: DVec2) -> Option<Self> {
+        let offset = match self.kind {
+            DimensionKind::Angular { vertex, .. } => {
+                let ray = |p: DVec2| (p - vertex).normalize_or_zero();
+                let moved = self.offset + delta.dot((ray(self.a) + ray(self.b)).try_normalize()?);
+                if moved <= 0.0 {
+                    return None;
+                }
+                moved
+            }
+            _ => self.offset + delta.dot(self.direction()?.perp()),
+        };
+        offset.is_finite().then(|| Dimension { offset, ..self.clone() })
     }
 
     /// Whether the dimension can be locked: a linear or aligned one whose

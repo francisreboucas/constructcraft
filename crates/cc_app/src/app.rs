@@ -241,7 +241,7 @@ impl ConstructApp {
     }
 }
 
-/// The keyboard shortcuts of the app: Ctrl ones, plain keys and two-letter tool keys.
+/// The keyboard shortcuts of the app: Ctrl ones, plain keys and the tools' typed keys.
 pub(crate) fn shortcuts(ctx: &egui::Context, state: &mut AppState) {
     let cmd = |i: &mut egui::InputState, k| i.consume_key(Modifiers::COMMAND, k);
     let cmd_shift = |i: &mut egui::InputState, k| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, k);
@@ -381,31 +381,53 @@ pub(crate) fn shortcuts(ctx: &egui::Context, state: &mut AppState) {
             _ => {}
         }
     }
+    let now = ctx.input(|i| i.time);
+    if let Some(command) = state.key_sequence.due(now) {
+        run_typed(state, ctx, command);
+    }
+    // The keys come from the command table, as the tooltips show them.
+    let table = crate::commands::UiCommand::typed_keys();
+    // The text of a key that ran a shortcut with Shift.
+    let mut used = false;
     for event in events {
+        if let Some(key) = crate::key_sequence::shift_key(&event)
+            && !(typing_length && key.is_ascii_digit())
+        {
+            let keys = format!("{}{key}", crate::key_sequence::SHIFT);
+            used = false;
+            if let Some((_, command)) = table.iter().find(|(k, _)| *k == keys) {
+                state.key_sequence.clear();
+                run_typed(state, ctx, *command);
+                used = true;
+            }
+            continue;
+        }
         let Event::Text(text) = event else { continue };
+        if std::mem::take(&mut used) {
+            continue;
+        }
         for ch in text.chars() {
             if typing_length && crate::detail_ui::typed_target(state).type_char(ch, two_lengths) {
                 continue;
             }
-            if !ch.is_ascii_alphabetic() {
-                continue;
-            }
-            state.key_buffer.push(ch.to_ascii_uppercase());
-            if state.key_buffer.len() > 2 {
-                state.key_buffer.remove(0);
-            }
-            // Two-letter shortcuts come from the command table, as the tooltips show them.
-            if let Some(command) = crate::commands::UiCommand::from_keys(&state.key_buffer) {
-                // Letters given to Delete delete what the Delete key does.
-                let picked = state.sheet_selection.is_some() || state.section_selection.is_some();
-                if command == crate::commands::UiCommand::Delete && picked {
-                    delete_picked(state);
-                } else {
-                    crate::commands::invoke(state, ctx, command);
-                }
-                state.key_buffer.clear();
+            for command in state.key_sequence.push(ch, now, &table) {
+                run_typed(state, ctx, command);
             }
         }
+    }
+    if let Some(wait) = state.key_sequence.waits(now) {
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
+    }
+}
+
+/// Run the command of typed keys. Keys given to Delete delete what the
+/// Delete key does.
+fn run_typed(state: &mut AppState, ctx: &egui::Context, command: crate::commands::UiCommand) {
+    let picked = state.sheet_selection.is_some() || state.section_selection.is_some();
+    if command == crate::commands::UiCommand::Delete && picked {
+        delete_picked(state);
+    } else {
+        crate::commands::invoke(state, ctx, command);
     }
 }
 
@@ -774,7 +796,7 @@ pub(crate) fn escape_step(state: &mut AppState) {
         state.section_selection = None;
         state.crop_selection = None;
     }
-    state.key_buffer.clear();
+    state.key_sequence.clear();
 }
 
 #[cfg(test)]
