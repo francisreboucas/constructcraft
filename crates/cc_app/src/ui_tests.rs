@@ -12059,3 +12059,67 @@ fn the_room_palette_edits_several_rooms_in_one_step() {
     assert!(a.finishes.surfaces.is_empty() && b.finishes.surfaces.is_empty());
     assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some("Z8A — Tile"));
 }
+
+#[test]
+fn the_room_palette_picker_shows_matches_after_a_search_shrinks_again() {
+    use cc_core::ElementKind;
+    use cc_core::finish::SurfaceKind;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let tiled = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z7A", "name": "Tiled Floor", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let oak = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z7B", "name": "Oak Floor", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let scheme = run(
+        &mut state,
+        "finish_scheme_create",
+        serde_json::json!({"code": "Z7S", "name": "Test scheme", "surfaces": {"floor": tiled}}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let room = room_ids(&state)[0];
+    run(&mut state, "room_finish_clear", serde_json::json!({"rooms": [room.0]}));
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "scheme": scheme}));
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": tiled}));
+    state.selection = [room].into_iter().collect();
+    let mut harness = room_palette_harness(state);
+    harness.run();
+    let floor_label = t!("fm-surface-floor");
+    harness.get_by_role_and_label(Role::ComboBox, &floor_label).click();
+    harness.run();
+    let search_hint = t!("fm-search");
+    let search = harness
+        .query_all_by_role(Role::TextInput)
+        .find(|n| n.accesskit_node().placeholder() == Some(search_hint.as_str()))
+        .expect("picker search");
+    search.click();
+    harness.run();
+    harness.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).unwrap().type_text("Floor 3");
+    harness.run();
+    assert!(harness.query_by_label(&t!("fm-palette-no-match")).is_some(), "no matches while searching");
+    assert!(harness.query_by_label("Z7B — Oak Floor").is_none());
+    // Removing the digit widens the results again; the fixed popup height keeps
+    // the second finish visible and clickable instead of clipped off screen.
+    harness.key_press(egui::Key::Backspace);
+    harness.run();
+    assert!(harness.query_by_label("Z7A — Tiled Floor").is_some());
+    harness.get_by_label("Z7B — Oak Floor").click();
+    harness.run();
+    let finishes = match &harness.state().project().element(room).unwrap().kind {
+        ElementKind::Room(r) => r.finishes.clone(),
+        _ => panic!("room"),
+    };
+    assert_eq!(finishes.surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(oak)));
+}
