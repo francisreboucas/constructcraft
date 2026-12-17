@@ -8,7 +8,6 @@
 //! explicitly (used by tests and previews).
 
 use cc_core::Units;
-use cc_core::finish::FinishMeasurement;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -379,23 +378,6 @@ pub fn parse_area_with(units: &Units, text: &str) -> Option<f64> {
         }
     }
     parse_number(t).map(|v| v / units.area.unit.per_square_meter())
-}
-
-/// A short statement of the finish measurement convention for schedule notes
-/// and exports, with its threshold in `units` and their decimals.
-pub fn finish_measurement_note(m: &FinishMeasurement, units: &Units, comma: bool) -> String {
-    let mut parts = vec![format!("area basis {}", m.area_basis.code())];
-    if m.deduct_openings_from_walls {
-        parts.push(format!("openings over {} deducted from walls", area_with(units, comma, m.opening_threshold)));
-    } else {
-        parts.push("no opening deductions from walls".into());
-    }
-    if m.deduct_doors_from_base {
-        parts.push("floor-level doors deducted from base".into());
-    } else {
-        parts.push("no door deductions from base".into());
-    }
-    format!("Finish quantities: {}", parts.join("; "))
 }
 
 /// Parse a slope as rise over run: a number in the slope unit (percent,
@@ -1245,23 +1227,5 @@ mod tests {
         assert!((parse_area_with(&imperial, "1 m²").unwrap() - 1.0).abs() < 1e-9);
         assert!((parse_area_with(&imperial, "10.7639104").unwrap() - 1.0).abs() < 1e-6);
         assert!((parse_area_with(&imperial, "1 ft²").unwrap() - 0.09290304).abs() < 1e-9);
-    }
-
-    #[test]
-    fn finish_measurement_note_follows_project_area_units_and_decimals() {
-        let mut m = FinishMeasurement::default();
-        m.opening_threshold = 0.5;
-        let metric = Units::default();
-        let note = finish_measurement_note(&m, &metric, false);
-        assert!(note.contains("area basis net"), "{note}");
-        assert!(note.contains("openings over 0.50 m² deducted from walls"), "{note}");
-        let mut imperial = Units::imperial();
-        imperial.area.decimals = 3;
-        let note = finish_measurement_note(&m, &imperial, false);
-        assert!(note.contains("openings over 5.382 ft² deducted from walls"), "{note}");
-        let mut no_symbol = metric;
-        no_symbol.area.symbol = false;
-        let note = finish_measurement_note(&m, &no_symbol, false);
-        assert!(note.contains("openings over 0.50 deducted from walls"), "{note}");
     }
 }

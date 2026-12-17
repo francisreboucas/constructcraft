@@ -11336,9 +11336,9 @@ fn the_measurements_dialog_threshold_follows_project_area_units() {
     let stored = harness.state().project().finish_measurement.opening_threshold;
     assert!((stored - 0.5).abs() < 1e-3, "{stored} m²");
     let units = harness.state().project().units.clone();
-    let note = cc_views::format::finish_measurement_note(&harness.state().project().finish_measurement, &units, comma);
+    let note = crate::i18n::finish_measurement_note(&harness.state().project().finish_measurement, &units, comma);
     let shown = cc_views::format::area_with(&units, comma, stored);
-    assert!(note.contains(&format!("openings over {shown} deducted from walls")), "{note}");
+    assert!(note.contains(&shown), "{note}");
     assert!(harness.query_all_by_label(&note).count() >= 1, "note shown: {note}");
 
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
