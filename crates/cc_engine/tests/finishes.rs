@@ -1,6 +1,6 @@
 //! Room finishes catalogue, schemes and room surface assignments.
 
-use cc_core::finish::SurfaceKind;
+use cc_core::finish::{MAX_ATTRIBUTES, SurfaceKind};
 use cc_core::{Category, Element, ElementId, ElementKind, FinishId, FinishSchemeId, Room, Uid};
 use cc_engine::{EngineError, ErrorCode, Session};
 use serde_json::{Value, json};
@@ -647,5 +647,27 @@ fn unicode_case_duplicate_names_match_repair() {
     let list = run(&mut s, "finish_scheme_list", json!({}));
     let copied = list["schemes"].as_array().unwrap().iter().find(|x| x["id"] == json!(auto_scheme)).unwrap();
     assert_eq!(copied["name"], "Área seca 2");
+    assert_eq!(s.project().repairs_needed(), 0);
+}
+
+#[test]
+fn choice_allowed_values_are_capped() {
+    let allowed = |n: usize| (0..n).map(|i| json!(format!("v{i}"))).collect::<Vec<_>>();
+    let args = |n: usize| {
+        json!({
+            "name": format!("Choice {n}"),
+            "surface": "floor",
+            "unit": "square_metre",
+            "attributes": [{"name": "slip", "value": {"type": "choice", "value": "v0"}, "allowed": allowed(n)}],
+        })
+    };
+    let mut s = Session::default();
+    let ok = id(&run(&mut s, "finish_create", args(MAX_ATTRIBUTES)));
+    let got = run(&mut s, "finish_get", json!({"finish": ok}));
+    assert_eq!(got["attributes"][0]["allowed"].as_array().unwrap().len(), MAX_ATTRIBUTES);
+    let err = fails(&mut s, "finish_create", args(MAX_ATTRIBUTES + 1));
+    assert_eq!(err.code, ErrorCode::InvalidArguments);
+    assert!(err.message.contains("at most"), "{}", err.message);
+    assert_eq!(run(&mut s, "finish_list", json!({}))["finishes"].as_array().unwrap().len(), 1);
     assert_eq!(s.project().repairs_needed(), 0);
 }

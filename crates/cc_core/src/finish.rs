@@ -234,6 +234,9 @@ impl FinishAttribute {
                 if self.allowed.is_empty() {
                     return Err("choice attributes need allowed values".into());
                 }
+                if self.allowed.len() > MAX_ATTRIBUTES {
+                    return Err(format!("a choice attribute has at most {MAX_ATTRIBUTES} allowed values"));
+                }
                 if self.allowed.iter().any(|a| a.trim().is_empty() || a.chars().count() > MAX_TEXT) {
                     return Err("a choice allowed value is empty or too long".into());
                 }
@@ -259,7 +262,9 @@ impl FinishAttribute {
         let before = self.allowed.len();
         self.allowed.retain(|a| !a.trim().is_empty() && a.chars().count() <= MAX_TEXT);
         repairs += before - self.allowed.len();
+        let before = self.allowed.len();
         self.allowed.truncate(MAX_ATTRIBUTES);
+        repairs += before - self.allowed.len();
         if let FinishValue::Text { value } = &mut self.value {
             repairs += truncate_text(value, MAX_DESCRIPTION);
         }
@@ -1100,6 +1105,38 @@ mod tests {
             max: None,
         };
         assert!(text.validate().is_err());
+    }
+
+    #[test]
+    fn choice_allowed_values_respect_the_cap_and_repair_counts_truncation() {
+        let choice = |allowed_len: usize, value: String| FinishAttribute {
+            name: "finish".into(),
+            definition: String::new(),
+            source: String::new(),
+            value: FinishValue::Choice { value },
+            allowed: (0..allowed_len).map(|i| format!("v{i}")).collect(),
+            min: None,
+            max: None,
+        };
+        let mut at_cap = choice(MAX_ATTRIBUTES, format!("v{}", MAX_ATTRIBUTES - 1));
+        assert!(at_cap.validate().is_ok());
+        assert_eq!(at_cap.repair(), 0);
+
+        let mut too_many = choice(MAX_ATTRIBUTES + 1, format!("v{}", MAX_ATTRIBUTES - 1));
+        let err = too_many.validate().unwrap_err();
+        assert!(err.contains("at most"), "{err}");
+        assert_eq!(too_many.repair(), 1);
+        assert_eq!(too_many.allowed.len(), MAX_ATTRIBUTES);
+        assert!(too_many.validate().is_ok());
+        assert_eq!(too_many.value, FinishValue::Choice { value: format!("v{}", MAX_ATTRIBUTES - 1) });
+        assert_eq!(too_many.repair(), 0);
+
+        let mut dropped_value = choice(MAX_ATTRIBUTES + 1, format!("v{}", MAX_ATTRIBUTES));
+        assert_eq!(dropped_value.repair(), 2);
+        assert_eq!(dropped_value.allowed.len(), MAX_ATTRIBUTES);
+        assert_eq!(dropped_value.value, FinishValue::Choice { value: "v0".into() });
+        assert!(dropped_value.validate().is_ok());
+        assert_eq!(dropped_value.repair(), 0);
     }
 
     #[test]
