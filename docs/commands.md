@@ -2253,7 +2253,7 @@ No parameters.
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `surface` | string | required | Surface kind slug: `floor`, `wall`, `ceiling`, `base` or a custom slug. |
-| `unit` | string | required | Unit argument of `finish_create` and `finish_set`. |
+| `unit` | string | required | Unit the finish is measured in: `metre` for `base`, `square_metre` or `each` for `floor`, `wall` and `ceiling`, any for a custom surface. |
 | `attributes` | JSON | optional | Optional typed attributes. |
 | `build_up` | JSON | optional | Optional build-up layers. |
 | `description` | string | optional | Optional description. |
@@ -2286,7 +2286,7 @@ No parameters.
 
 ### `finish_delete`
 
-*edit* — Delete a finish definition. Refused (`in_use`) while rooms or schemes use it unless `replace_with` names a finish of the same surface kind: every room override/assignment and scheme entry then moves to the replacement in the same undo step. Returns the deleted id and, when replaced, the replacement id.
+*edit* — Delete a finish definition. Refused (`in_use`, naming them) while rooms or schemes use it unless `replace_with` names a finish of the same surface kind: every room override/assignment and scheme entry then moves to the replacement in the same undo step. Returns the deleted id and, when replaced, the replacement id.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2319,7 +2319,7 @@ No parameters.
 
 ### `finish_scheme_set`
 
-*edit* — Change one finish scheme: omitted fields stay, `surfaces` replaces the whole mapping and must be valid (every finish exists and matches its surface; the mapping may be empty). Returns the scheme id.
+*edit* — Change one finish scheme: omitted fields stay, `surfaces` replaces the whole mapping and must be valid (at least one surface, and every finish exists and matches its surface). Returns the scheme id.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2461,7 +2461,7 @@ No parameters.
 
 ### `elements_paste`
 
-*edit* — Paste a set from `elements_export` moved by `delta`, on `level` when given (else on their own levels). Elements whose type, level, view or wall does not exist here are skipped. Returns the new ids.
+*edit* — Paste a set from `elements_export` moved by `delta`, on `level` when given (else on their own levels). Elements whose type, level, view or wall does not exist here are skipped, and rooms keep only the finishes and finish scheme this project has. Returns the new ids.
 
 | Parameter | Type | | Description |
 |---|---|---|---|

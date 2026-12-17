@@ -671,3 +671,114 @@ fn choice_allowed_values_are_capped() {
     assert_eq!(run(&mut s, "finish_list", json!({}))["finishes"].as_array().unwrap().len(), 1);
     assert_eq!(s.project().repairs_needed(), 0);
 }
+
+#[test]
+fn typed_finish_set_keeps_omitted_fields() {
+    use cc_engine::commands::finishes::FinishSet;
+    let mut s = Session::default();
+    run(&mut s, "material_create", json!({"name": "Ceramic Tile"}));
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({
+            "name": "Tile", "surface": "floor", "unit": "square_metre", "material": "Ceramic Tile",
+            "build_up": {"layers": [{"name": "Adhesive", "thickness": 0.005}]},
+        }),
+    ));
+    let set = |name: Option<&str>| FinishSet {
+        finish: tile,
+        name: name.map(Into::into),
+        description: None,
+        surface: None,
+        unit: None,
+        material: None,
+        attributes: None,
+        build_up: None,
+    };
+    // A typed command is run through JSON: omitted fields must not become `null`, which clears them.
+    s.run(set(Some("Porcelain"))).unwrap();
+    let def = s.project().finish_by_id(FinishId(tile)).unwrap();
+    assert_eq!(def.name, "Porcelain");
+    assert_eq!(def.material.as_deref(), Some("Ceramic Tile"));
+    assert!(def.build_up.is_some());
+    s.run(FinishSet { material: Some(None), build_up: Some(None), ..set(None) }).unwrap();
+    let def = s.project().finish_by_id(FinishId(tile)).unwrap();
+    assert!(def.material.is_none() && def.build_up.is_none());
+}
+
+#[test]
+fn deleting_a_finish_in_use_names_its_rooms_and_schemes() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({"name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    run(&mut s, "finish_scheme_create", json!({"name": "Standard", "surfaces": {"floor": tile}}));
+    let room = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "floor", "finish": tile}));
+    let err = fails(&mut s, "finish_delete", json!({"finish": tile}));
+    assert!(err.message.contains("in_use"), "{}", err.message);
+    assert!(err.message.contains("Living"), "{}", err.message);
+    assert!(err.message.contains("Standard"), "{}", err.message);
+    // A long list is cut.
+    let rooms: Vec<u64> = (0..30).map(|i| add_room(&mut s, &format!("Office {i}"))).collect();
+    run(&mut s, "room_finish_set", json!({"rooms": rooms, "surface": "floor", "finish": tile}));
+    let err = fails(&mut s, "finish_delete", json!({"finish": tile}));
+    assert!(err.message.contains("21 more"), "{}", err.message);
+}
+
+#[test]
+fn pasting_rooms_into_another_project_follows_finish_uids() {
+    // Two unrelated projects give the same ids to different finishes and schemes.
+    let project = |finish: &str| {
+        let mut s = Session::default();
+        let floor =
+            id(&run(&mut s, "finish_create", json!({"name": finish, "surface": "floor", "unit": "square_metre"})));
+        let scheme = id(&run(&mut s, "finish_scheme_create", json!({"name": finish, "surfaces": {"floor": floor}})));
+        (s, floor, scheme)
+    };
+    let (mut source, tile, tiled) = project("Tile");
+    let (mut target, carpet, carpeted) = project("Carpet");
+    assert_eq!((tile, tiled), (carpet, carpeted));
+    let direct = add_room(&mut source, "Direct");
+    let follows = add_room(&mut source, "Follows");
+    run(&mut source, "room_finish_set", json!({"rooms": [direct], "surface": "floor", "finish": tile}));
+    run(&mut source, "room_finish_set", json!({"rooms": [follows], "scheme": tiled}));
+    let set = run(&mut source, "elements_export", json!({"ids": [direct, follows]}))["elements"].clone();
+    let paste = |s: &mut Session| -> Vec<Value> {
+        let created = run(s, "elements_paste", json!({"elements": set}))["created"].clone();
+        let created = created.as_array().unwrap().clone();
+        created.iter().map(|id| run(s, "element_get", json!({"id": id}))["derived"]["finishes"].clone()).collect()
+    };
+    let got = paste(&mut target);
+    assert_eq!(got.len(), 2);
+    for finishes in got {
+        assert!(finishes["scheme"].is_null(), "{finishes}");
+        assert!(finishes["surfaces"]["floor"].is_null(), "{finishes}");
+    }
+
+    // The same finish and scheme (by uid) under other ids are found.
+    let mut def = source.project().finish_by_id(FinishId(tile)).unwrap().clone();
+    let mut scheme = source.project().finish_scheme_by_id(FinishSchemeId(tiled)).unwrap().clone();
+    let (new_tile, new_tiled) = target.doc.edit("import", |e| {
+        def.id = FinishId(e.alloc_id());
+        scheme.id = FinishSchemeId(e.alloc_id());
+        scheme.surfaces.insert(SurfaceKind::floor(), def.id);
+        let ids = (def.id.0, scheme.id.0);
+        e.finish_types_mut().insert(def.id, def.clone());
+        e.finish_schemes_mut().insert(scheme.id, scheme.clone());
+        ids
+    });
+    let got = paste(&mut target);
+    assert_eq!(got[0]["surfaces"]["floor"]["finish"]["id"], new_tile);
+    assert_eq!(got[1]["scheme"]["id"], new_tiled);
+    assert_eq!(target.project().repairs_needed(), 0);
+}
+
+#[test]
+fn scheme_errors_name_the_problem() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({"name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({"name": "Standard", "surfaces": {"floor": tile}})));
+    let err = fails(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {}}));
+    assert!(err.message.contains("invalid_scheme"), "{}", err.message);
+    let err = fails(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {"wall": tile}}));
+    assert!(err.message.contains("wrong_surface"), "{}", err.message);
+}

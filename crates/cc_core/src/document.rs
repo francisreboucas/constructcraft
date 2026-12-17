@@ -474,16 +474,7 @@ impl<'a> EditCtx<'a> {
             }
         }
         for def in self.finish_types_mut().values_mut() {
-            if def.material.as_deref() == Some(old) {
-                def.material = Some(new.to_string());
-            }
-            if let Some(build) = &mut def.build_up {
-                for layer in &mut build.layers {
-                    if layer.material == old {
-                        layer.material = new.to_string();
-                    }
-                }
-            }
+            def.rename_material(old, new);
         }
         for id in self.project.material_instance_users(old) {
             if let Some(crate::ElementKind::Component(c)) = self.element_mut(id).map(|e| &mut e.kind) {

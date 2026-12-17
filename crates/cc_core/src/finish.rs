@@ -565,6 +565,14 @@ impl FinishDef {
         Ok(())
     }
 
+    /// Point every reference to the project material `old` at `new`.
+    pub(crate) fn rename_material(&mut self, old: &str, new: &str) {
+        let layers = self.build_up.iter_mut().flat_map(|b| &mut b.layers).map(|l| &mut l.material);
+        for name in self.material.iter_mut().chain(layers).filter(|n| *n == old) {
+            *name = new.to_string();
+        }
+    }
+
     /// Clear material references that no longer name a project material;
     /// returns how many were cleared.
     pub(crate) fn repair_material_refs(&mut self, materials: &BTreeSet<String>) -> usize {
@@ -824,6 +832,16 @@ fn unique_name(base: &str, taken: &mut BTreeSet<String>) -> String {
     candidate
 }
 
+/// Name a record whose name is blank by its id, so it is kept with
+/// everything that refers to it; returns the repairs made.
+fn name_blank(name: &mut String, id: u64) -> usize {
+    if !name.trim().is_empty() {
+        return 0;
+    }
+    *name = id.to_string();
+    1
+}
+
 fn trim_text(text: &mut String) -> usize {
     let trimmed = text.trim();
     if trimmed.len() == text.len() {
@@ -928,6 +946,7 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     project.finish_types.retain(|id, def| {
         def.id = *id;
         repairs += def.repair();
+        repairs += name_blank(&mut def.name, id.0);
         material_fixes += def.repair_material_refs(&material_names);
         def.validate().is_ok()
     });
@@ -992,15 +1011,16 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     // unique below.
     let finishes = project.finish_types.clone();
     let schemes = &mut project.finish_schemes;
-    let mut drop_pkgs = Vec::new();
+    let mut invalid = Vec::new();
     for (id, scheme) in schemes.iter_mut() {
         scheme.id = *id;
         repairs += scheme.repair(&finishes);
+        repairs += name_blank(&mut scheme.name, id.0);
         if scheme.validate_against(&finishes).is_err() {
-            drop_pkgs.push(*id);
+            invalid.push(*id);
         }
     }
-    for id in drop_pkgs {
+    for id in invalid {
         schemes.remove(&id);
         repairs += 1;
     }
@@ -1366,6 +1386,63 @@ mod tests {
         assert_eq!(p.room_finish(room, &SurfaceKind::floor()).map(|(id, _)| id), Some(finish_id));
         assert_eq!(p.repairs_needed(), 0);
         assert_eq!(p.repair(), 0);
+    }
+
+    #[test]
+    fn project_repair_names_blank_finishes_and_schemes() {
+        let mut p = Project::empty();
+        let (finish_id, scheme_id) = (FinishId(7), FinishSchemeId(8));
+        p.finish_types.insert(finish_id, def("  ", "floor"));
+        p.finish_schemes.insert(
+            scheme_id,
+            FinishScheme {
+                id: scheme_id,
+                uid: Uid::generate(),
+                name: String::new(),
+                surfaces: BTreeMap::from([(SurfaceKind::floor(), finish_id)]),
+            },
+        );
+        assert!(p.repair() > 0);
+        assert_eq!(p.finish_types.get(&finish_id).map(|d| d.name.as_str()), Some("7"));
+        let scheme = p.finish_schemes.get(&scheme_id).expect("a scheme with valid surfaces stays");
+        assert_eq!(scheme.name, "8");
+        assert_eq!(scheme.surfaces[&SurfaceKind::floor()], finish_id);
+        assert_eq!(p.repairs_needed(), 0);
+    }
+
+    #[test]
+    fn repair_moves_the_id_counter_past_finishes_schemes_and_build_ups() {
+        let build_up = |id| FinishBuildUp {
+            id: BuildUpId(id),
+            uid: Uid::generate(),
+            layers: vec![FinishLayer {
+                name: "Adhesive".into(),
+                role: Default::default(),
+                thickness: Default::default(),
+                material: String::new(),
+                note: String::new(),
+            }],
+        };
+        let mut p = Project::empty();
+        p.finish_types.insert(FinishId(900), def("Tile", "floor"));
+        p.repair();
+        assert_eq!(p.alloc_id(), 901);
+
+        p.finish_types.insert(FinishId(900), FinishDef { build_up: Some(build_up(950)), ..def("Tile", "floor") });
+        p.repair();
+        assert_eq!(p.alloc_id(), 951);
+
+        p.finish_schemes.insert(
+            FinishSchemeId(1000),
+            FinishScheme {
+                id: FinishSchemeId(1000),
+                uid: Uid::generate(),
+                name: "Standard".into(),
+                surfaces: BTreeMap::from([(SurfaceKind::floor(), FinishId(900))]),
+            },
+        );
+        p.repair();
+        assert_eq!(p.alloc_id(), 1001);
     }
 
     #[test]

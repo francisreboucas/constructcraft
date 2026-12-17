@@ -1217,6 +1217,9 @@ impl Project {
         let fill_patterns = self.fill_patterns.keys().map(|k| k.0);
         let profiles = self.profiles.keys().map(|k| k.0);
         let pipe_series = self.pipe_series.keys().map(|k| k.0);
+        let finishes = self.finish_types.keys().map(|k| k.0);
+        let build_ups = self.finish_types.values().filter_map(|d| d.build_up.as_ref().map(|b| b.id.0));
+        let finish_schemes = self.finish_schemes.keys().map(|k| k.0);
         let option_sets = self.option_sets.iter().map(|s| s.id.0);
         let options = self.option_sets.iter().flat_map(|s| s.options.iter().map(|o| o.id.0));
         let schemes = self.browser.schemes.iter().map(|s| s.id.0);
@@ -1234,6 +1237,9 @@ impl Project {
             .chain(fill_patterns)
             .chain(profiles)
             .chain(pipe_series)
+            .chain(finishes)
+            .chain(build_ups)
+            .chain(finish_schemes)
             .chain(option_sets)
             .chain(options)
             .chain(schemes)

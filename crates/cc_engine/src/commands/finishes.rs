@@ -10,7 +10,7 @@ use crate::session::Session;
 use crate::t;
 use cc_core::finish::{
     FinishAttribute, FinishBuildUp, FinishDef, FinishScheme, FinishUnit, FinishUsers, MAX_FINISHES, MAX_SCHEMES,
-    RoomFinishes, SurfaceKind,
+    MAX_TEXT, RoomFinishes, SurfaceKind,
 };
 use cc_core::{BuildUpId, EditCtx, ElementId, ElementKind, FinishId, FinishSchemeId, Uid};
 use schemars::JsonSchema;
@@ -35,21 +35,6 @@ impl From<UnitArg> for FinishUnit {
             UnitArg::Each => FinishUnit::Each,
         }
     }
-}
-
-/// Distinguish an omitted field (`None`) from an explicit `null` (`Some(None)`).
-fn double_option<'de, D>(deserializer: D) -> std::result::Result<Option<Option<Value>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Option::<Value>::deserialize(deserializer).map(Some)
-}
-
-fn double_option_ref<'de, D>(deserializer: D) -> std::result::Result<Option<Option<Ref>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Option::<Ref>::deserialize(deserializer).map(Some)
 }
 
 fn unit_of(u: UnitArg) -> FinishUnit {
@@ -153,7 +138,13 @@ fn validate_finish(p: &cc_core::Project, def: &FinishDef) -> Result<()> {
 }
 
 fn validate_scheme(p: &cc_core::Project, scheme: &FinishScheme) -> Result<()> {
-    scheme.validate(p).map_err(|m| EngineError::invalid(format!("wrong_surface: {m}")))
+    // Before the surfaces are looked at: an empty mapping or a bad name is not a wrong surface.
+    let code = if scheme.surfaces.is_empty() || scheme.name.chars().count() > MAX_TEXT {
+        "invalid_scheme"
+    } else {
+        "wrong_surface"
+    };
+    scheme.validate(p).map_err(|m| EngineError::invalid(format!("{code}: {m}")))
 }
 
 fn register_surface(e: &mut EditCtx, surface: &SurfaceKind) {
@@ -212,6 +203,96 @@ fn used_by_json(p: &cc_core::Project, users: &FinishUsers) -> Value {
         "rooms": users.rooms.iter().map(|id| id.0).collect::<Vec<_>>(),
         "schemes": schemes,
     })
+}
+
+/// The rooms and schemes using a finish, by name, for an error message.
+fn users_text(p: &cc_core::Project, users: &FinishUsers) -> String {
+    const SHOWN: usize = 10;
+    let list = |kind: &str, names: Vec<String>| {
+        let more = names.len().saturating_sub(SHOWN);
+        let shown = names.into_iter().take(SHOWN).collect::<Vec<_>>().join(", ");
+        match (shown.is_empty(), more) {
+            (true, _) => None,
+            (false, 0) => Some(format!("{kind} {shown}")),
+            (false, more) => Some(format!("{kind} {shown} and {more} more")),
+        }
+    };
+    let room = |id: &ElementId| match &p.elements.get(id)?.kind {
+        ElementKind::Room(r) => Some(format!("'{} {}' (id {})", r.number, r.name, id.0)),
+        _ => None,
+    };
+    let scheme = |id: &FinishSchemeId| p.finish_scheme_by_id(*id).map(|s| format!("'{}' (id {})", s.name, s.id.0));
+    let parts = [
+        list("rooms", users.rooms.iter().filter_map(room).collect()),
+        list("schemes", users.schemes.iter().filter_map(scheme).collect()),
+    ];
+    parts.into_iter().flatten().collect::<Vec<_>>().join("; ")
+}
+
+/// Where a room of an exported set keeps the uids of the finishes and
+/// schemes it refers to (see [`export_uids`]).
+const UIDS: &str = "/kind/Room/finishes";
+
+/// Finish and scheme ids count up in each project, so an id alone may be
+/// another finish elsewhere: add to every room of an exported set the uids
+/// of what its ids refer to, as `uids: {finishes: {id: uid}, schemes: {id:
+/// uid}}` in its `finishes`. [`paste_uids`] reads them; a model never holds
+/// them.
+pub(crate) fn export_uids(p: &cc_core::Project, set: &[cc_core::Element], json: &mut Value) {
+    let Some(items) = json.as_array_mut() else { return };
+    for (element, item) in set.iter().zip(items) {
+        let ElementKind::Room(room) = &element.kind else { continue };
+        let Some(Value::Object(out)) = item.pointer_mut(UIDS) else { continue };
+        let finishes: BTreeMap<String, Uid> = room
+            .finishes
+            .surfaces
+            .values()
+            .filter_map(|id| Some((id.0.to_string(), p.finish_by_id(*id)?.uid)))
+            .collect();
+        let schemes: BTreeMap<String, Uid> = (room.finishes.scheme.iter())
+            .filter_map(|id| Some((id.0.to_string(), p.finish_scheme_by_id(*id)?.uid)))
+            .collect();
+        out.insert("uids".into(), json!({ "finishes": finishes, "schemes": schemes }));
+    }
+}
+
+/// Point the rooms of a set from `elements_export` at the finishes and
+/// schemes of this project with the uids they had where they were copied,
+/// and drop those this project does not have. Ids without a uid (a set
+/// written by hand) are kept, and checked when pasted.
+pub(crate) fn paste_uids(p: &cc_core::Project, json: &Value, set: &mut [cc_core::Element]) -> Result<()> {
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    struct Uids {
+        finishes: BTreeMap<String, Uid>,
+        schemes: BTreeMap<String, Uid>,
+    }
+    let Some(items) = json.as_array() else { return Ok(()) };
+    for (element, item) in set.iter_mut().zip(items) {
+        let ElementKind::Room(room) = &mut element.kind else { continue };
+        let Some(uids) = item.pointer(UIDS).and_then(|f| f.get("uids")) else { continue };
+        let uids = Uids::deserialize(uids).map_err(|e| EngineError::invalid(format!("invalid elements: {e}")))?;
+        let finishes = &mut room.finishes;
+        finishes.surfaces.retain(|_, id| {
+            let Some(uid) = uids.finishes.get(&id.0.to_string()) else { return true };
+            // The same id first: it is the usual case, a paste in the same project.
+            let found = p.finish_by_id(*id).filter(|d| d.uid == *uid);
+            match found.or_else(|| p.finish_types.values().find(|d| d.uid == *uid)) {
+                Some(def) => {
+                    *id = def.id;
+                    true
+                }
+                None => false,
+            }
+        });
+        if let Some(id) = finishes.scheme
+            && let Some(uid) = uids.schemes.get(&id.0.to_string())
+        {
+            let found = p.finish_scheme_by_id(id).filter(|s| s.uid == *uid);
+            finishes.scheme = found.or_else(|| p.finish_schemes.values().find(|s| s.uid == *uid)).map(|s| s.id);
+        }
+    }
+    Ok(())
 }
 
 fn room_finishes_json(p: &cc_core::Project, room: &cc_core::Room) -> Value {
@@ -318,6 +399,8 @@ pub struct FinishCreate {
     pub name: Option<String>,
     /// Surface kind slug: `floor`, `wall`, `ceiling`, `base` or a custom slug.
     pub surface: String,
+    /// Unit the finish is measured in: `metre` for `base`, `square_metre` or
+    /// `each` for `floor`, `wall` and `ceiling`, any for a custom surface.
     pub unit: UnitArg,
     /// Optional project material name or index for the finish product.
     #[serde(default)]
@@ -458,13 +541,13 @@ pub struct FinishSet {
     #[serde(default)]
     pub unit: Option<UnitArg>,
     /// New project material name or index for the finish product (`null` clears).
-    #[serde(default, deserialize_with = "double_option_ref")]
+    #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
     pub material: Option<Option<Ref>>,
     /// New attributes list (`[]` clears).
     #[serde(default)]
     pub attributes: Option<Value>,
     /// New build-up (`null` clears).
-    #[serde(default, deserialize_with = "double_option")]
+    #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
     pub build_up: Option<Option<Value>>,
 }
 
@@ -527,8 +610,7 @@ impl Command for FinishSet {
         let surface = def.surface.clone();
         let pending_build = build_up_given && def.build_up.as_ref().is_some_and(|b| b.id.0 == 0);
         edit(s, t!("tx-finish-set"), |e| {
-            let dbg = def.clone();
-            let mut def = dbg;
+            let mut def = def.clone();
             if pending_build && let Some(b) = &mut def.build_up {
                 b.id = BuildUpId(e.alloc_id());
                 b.uid = Uid::generate();
@@ -541,8 +623,8 @@ impl Command for FinishSet {
     }
 }
 
-/// Delete a finish definition. Refused (`in_use`) while rooms or schemes
-/// use it unless `replace_with` names a finish of the same surface kind:
+/// Delete a finish definition. Refused (`in_use`, naming them) while rooms
+/// or schemes use it unless `replace_with` names a finish of the same surface kind:
 /// every room override/assignment and scheme entry then moves to the
 /// replacement in the same undo step. Returns the deleted id and, when
 /// replaced, the replacement id.
@@ -567,15 +649,10 @@ impl Command for FinishDelete {
         let replacement = self.replace_with.map(FinishId);
         if !users.is_empty() {
             let Some(rep) = replacement else {
-                let parts = [
-                    (!users.rooms.is_empty()).then(|| format!("{} rooms", users.rooms.len())),
-                    (!users.schemes.is_empty()).then(|| format!("{} schemes", users.schemes.len())),
-                ];
-                let names: Vec<String> = parts.into_iter().flatten().collect();
                 return Err(EngineError::rejected(format!(
                     "in_use: finish {} is used by {}; give replace_with to reassign it",
                     def.name,
-                    names.join(" and ")
+                    users_text(p, &users)
                 )));
             };
             if rep == id {
@@ -668,12 +745,12 @@ impl Command for FinishSchemeCreate {
         let surfaces = parse_surfaces(&self.surfaces)?;
         let scheme = FinishScheme { id: FinishSchemeId(0), uid: Uid::generate(), name, surfaces };
         validate_scheme(p, &scheme)?;
-        let pkgs_surfaces: Vec<SurfaceKind> = scheme.surfaces.keys().cloned().collect();
+        let surfaces: Vec<SurfaceKind> = scheme.surfaces.keys().cloned().collect();
         let id = edit(s, t!("tx-finish-scheme-create"), |e| {
             let id = FinishSchemeId(e.alloc_id());
             let mut scheme = scheme.clone();
             scheme.id = id;
-            for surface in &pkgs_surfaces {
+            for surface in &surfaces {
                 register_surface(e, surface);
             }
             e.finish_schemes_mut().insert(id, scheme);
@@ -730,8 +807,8 @@ impl Command for FinishSchemeDuplicate {
 }
 
 /// Change one finish scheme: omitted fields stay, `surfaces` replaces the
-/// whole mapping and must be valid (every finish exists and matches its
-/// surface; the mapping may be empty). Returns the scheme id.
+/// whole mapping and must be valid (at least one surface, and every finish
+/// exists and matches its surface). Returns the scheme id.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishSchemeSet {
@@ -876,11 +953,11 @@ impl Command for RoomFinishSet {
                     Ok(())
                 })?;
             }
-            (None, Some(pid)) => {
+            (None, Some(sid)) => {
                 if self.surface.is_some() {
                     return Err(EngineError::invalid("invalid_patch: surface is not used with scheme"));
                 }
-                let scheme = FinishSchemeId(pid);
+                let scheme = FinishSchemeId(sid);
                 let p = s.project();
                 if p.finish_scheme_by_id(scheme).is_none() {
                     return Err(EngineError::not_found("finish scheme"));

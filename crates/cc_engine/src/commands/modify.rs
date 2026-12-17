@@ -1741,13 +1741,16 @@ impl Command for ElementsExport {
     fn run(self, s: &mut Session) -> Result<Value> {
         let ids = refs::elements(s.project(), &self.ids)?;
         let set = s.project().copy_set(&ids);
-        Ok(json!({ "elements": serde_json::to_value(set).map_err(|e| EngineError::invalid(e.to_string()))? }))
+        let mut elements = serde_json::to_value(&set).map_err(|e| EngineError::invalid(e.to_string()))?;
+        super::finishes::export_uids(s.project(), &set, &mut elements);
+        Ok(json!({ "elements": elements }))
     }
 }
 
 /// Paste a set from `elements_export` moved by `delta`, on `level` when
 /// given (else on their own levels). Elements whose type, level, view or
-/// wall does not exist here are skipped. Returns the new ids.
+/// wall does not exist here are skipped, and rooms keep only the finishes
+/// and finish scheme this project has. Returns the new ids.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ElementsPaste {
@@ -1772,8 +1775,9 @@ impl Command for ElementsPaste {
     const NAME: &'static str = "elements_paste";
     const KIND: CommandKind = CommandKind::Edit;
     fn run(self, s: &mut Session) -> Result<Value> {
-        let mut set: Vec<cc_core::Element> = serde_json::from_value(self.elements)
-            .map_err(|e| EngineError::invalid(format!("invalid elements: {e}")))?;
+        let mut set: Vec<cc_core::Element> =
+            Vec::deserialize(&self.elements).map_err(|e| EngineError::invalid(format!("invalid elements: {e}")))?;
+        super::finishes::paste_uids(s.project(), &self.elements, &mut set)?;
         let t = PlanTransform::translate(self.delta.map(point).transpose()?.unwrap_or(DVec2::ZERO));
         let level = self.level.as_ref().map(|l| refs::level(s.project(), l)).transpose()?;
         if let Some(view) = &self.view {
