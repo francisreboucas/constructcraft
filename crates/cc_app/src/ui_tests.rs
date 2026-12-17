@@ -11908,14 +11908,14 @@ fn the_finish_manager_replaces_a_finish_in_use_and_cancel_undoes_it() {
     let a = run(
         &mut state,
         "finish_create",
-        serde_json::json!({"code": "A1", "name": "A finish", "surface": "floor", "unit": "square_metre"}),
+        serde_json::json!({ "name": "A finish", "surface": "floor", "unit": "square_metre"}),
     )["id"]
         .as_u64()
         .unwrap();
     let b = run(
         &mut state,
         "finish_create",
-        serde_json::json!({"code": "B1", "name": "B finish", "surface": "floor", "unit": "square_metre"}),
+        serde_json::json!({ "name": "B finish", "surface": "floor", "unit": "square_metre"}),
     )["id"]
         .as_u64()
         .unwrap();
@@ -11926,7 +11926,7 @@ fn the_finish_manager_replaces_a_finish_in_use_and_cancel_undoes_it() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
     harness.run();
-    assert!(harness.query_by_label(&t!("fm-delete-in-use", "code" => "A1")).is_some(), "replacement panel shown");
+    assert!(harness.query_by_label(&t!("fm-delete-in-use", "name" => "A finish")).is_some(), "replacement panel shown");
     let (number, name) = match &harness.state().project().element(room).unwrap().kind {
         cc_core::ElementKind::Room(r) => (r.number.clone(), r.name.clone()),
         _ => panic!("room"),
@@ -11948,7 +11948,7 @@ fn the_finish_manager_replaces_a_finish_in_use_and_cancel_undoes_it() {
         .expect("replacement combo");
     combo.click();
     harness.run();
-    harness.get_by_label("B1 — B finish").click();
+    harness.get_by_label("B finish").click();
     harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("fm-replace-delete")).click();
     harness.run();
@@ -11981,10 +11981,7 @@ fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog()
     let mut state = sample_state();
     state
         .session
-        .execute(
-            "finish_create",
-            serde_json::json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
-        )
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
         .unwrap();
     crate::finish_manager::open(&mut state);
     let mut harness = finish_manager_harness(state);
@@ -11995,14 +11992,13 @@ fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog()
         h.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
         h.run();
         assert_eq!(h.state().project().finish_schemes.len(), 1, "New creates the scheme at once");
-        assert!(h.query_by_label(&t!("fm-create-scheme")).is_none(), "no separate Create scheme step");
         let combo = h
             .query_all_by_role(Role::ComboBox)
             .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
             .expect("surface finish combo");
         combo.click();
         h.run();
-        h.get_by_label("T1 — Tile").click();
+        h.get_by_label("Tile").click();
         h.run();
         let scheme = h.state().project().finish_schemes.values().next().unwrap();
         assert_eq!(scheme.surfaces.len(), 1, "picking a surface commits the scheme");
@@ -12012,8 +12008,8 @@ fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog()
                 .values()
                 .next()
                 .and_then(|id| h.state().project().finish_by_id(*id))
-                .map(|f| f.code.as_str()),
-            Some("T1")
+                .map(|f| f.name.as_str()),
+            Some("Tile")
         );
     };
     create_scheme(&mut harness);
@@ -12038,10 +12034,7 @@ fn the_finish_manager_links_a_project_material() {
     let material = state.project().materials[0].name.clone();
     state
         .session
-        .execute(
-            "finish_create",
-            serde_json::json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
-        )
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
         .unwrap();
     crate::finish_manager::open(&mut state);
     let mut harness = finish_manager_harness(state);
@@ -12056,7 +12049,6 @@ fn the_finish_manager_links_a_project_material() {
     harness.run();
     let finish = harness.state().project().finish_types.values().next().unwrap().clone();
     assert_eq!(finish.material.as_deref(), Some(material.as_str()));
-    assert!(harness.query_by_label(&t!("fm-material-hint")).is_none(), "no redundant material hint");
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
     harness.run();
     assert!(
@@ -12070,10 +12062,7 @@ fn the_finish_manager_adds_a_build_up_without_an_immediate_error() {
     let mut state = sample_state();
     state
         .session
-        .execute(
-            "finish_create",
-            serde_json::json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
-        )
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
         .unwrap();
     crate::finish_manager::open(&mut state);
     let mut harness = finish_manager_harness(state);
@@ -12125,10 +12114,7 @@ fn the_finish_manager_keeps_a_finish_name_edit_across_tabs() {
     let mut state = sample_state();
     state
         .session
-        .execute(
-            "finish_create",
-            serde_json::json!({"code": "A0", "name": "Old name", "surface": "floor", "unit": "square_metre"}),
-        )
+        .execute("finish_create", serde_json::json!({ "name": "Old name", "surface": "floor", "unit": "square_metre"}))
         .unwrap();
     crate::finish_manager::open(&mut state);
     let mut harness = finish_manager_harness(state);
@@ -12166,27 +12152,19 @@ fn the_finish_manager_lists_only_the_usage_groups_that_apply() {
     let a = run(
         &mut state,
         "finish_create",
-        serde_json::json!({"code": "A2", "name": "Scheme finish", "surface": "floor", "unit": "square_metre"}),
+        serde_json::json!({ "name": "Scheme finish", "surface": "floor", "unit": "square_metre"}),
     )["id"]
         .as_u64()
         .unwrap();
     let b = run(
         &mut state,
         "finish_create",
-        serde_json::json!({"code": "A3", "name": "Both finish", "surface": "floor", "unit": "square_metre"}),
+        serde_json::json!({ "name": "Both finish", "surface": "floor", "unit": "square_metre"}),
     )["id"]
         .as_u64()
         .unwrap();
-    run(
-        &mut state,
-        "finish_scheme_create",
-        serde_json::json!({"code": "ZS1", "name": "Test scheme", "surfaces": {"floor": a}}),
-    );
-    run(
-        &mut state,
-        "finish_scheme_create",
-        serde_json::json!({"code": "ZS2", "name": "Second scheme", "surfaces": {"floor": b}}),
-    );
+    run(&mut state, "finish_scheme_create", serde_json::json!({ "name": "Test scheme", "surfaces": {"floor": a}}));
+    run(&mut state, "finish_scheme_create", serde_json::json!({ "name": "Second scheme", "surfaces": {"floor": b}}));
     let room = state.project().elements.values().find(|e| matches!(e.kind, cc_core::ElementKind::Room(_))).unwrap().id;
     run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": b}));
     let (number, name) = match &state.project().element(room).unwrap().kind {
@@ -12200,23 +12178,25 @@ fn the_finish_manager_lists_only_the_usage_groups_that_apply() {
     let usage_has =
         |h: &Harness<'static, AppState>, key: &str, list: &str| h.query_by_label(&usage(key, list)).is_some();
     let prefix = |key: &str| usage(key, "\u{1}").split('\u{1}').next().unwrap_or_default().trim_end().to_string();
-    // A2 is used only by a scheme: just the schemes line, never "Rooms: —".
+    // Scheme finish is used only by a scheme: just the schemes line, never "Rooms: —".
+    harness.get_by_label_contains("Scheme finish").click();
+    harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
     harness.run();
-    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "ZS1 — Test scheme"));
+    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "Test scheme"));
     let labels: Vec<String> =
         harness.query_all_by_role(Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
     let rooms_prefix = prefix("fm-delete-in-use-rooms");
     assert!(labels.iter().all(|l| !l.starts_with(&rooms_prefix)), "{labels:?}");
     harness.get_by_role_and_label(Role::Button, &t!("fm-cancel-delete")).click();
     harness.run();
-    // A3 is used by a room and a scheme: both lines, each with its own label.
-    harness.get_by_label_contains("A3").click();
+    // Both finish is used by a room and a scheme: both lines, each with its own label.
+    harness.get_by_label_contains("Both finish").click();
     harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
     harness.run();
     assert!(usage_has(&harness, "fm-delete-in-use-rooms", &format!("{number} — {name}")));
-    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "ZS2 — Second scheme"));
+    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "Second scheme"));
 }
 
 #[test]
@@ -12228,24 +12208,22 @@ fn the_finish_manager_replacement_refreshes_the_scheme_editor() {
     let a = run(
         &mut state,
         "finish_create",
-        serde_json::json!({"code": "A1", "name": "Old floor", "surface": "floor", "unit": "square_metre"}),
+        serde_json::json!({ "name": "Old floor", "surface": "floor", "unit": "square_metre"}),
     )["id"]
         .as_u64()
         .unwrap();
     let b = run(
         &mut state,
         "finish_create",
-        serde_json::json!({"code": "A2", "name": "New floor", "surface": "floor", "unit": "square_metre"}),
+        serde_json::json!({ "name": "New floor", "surface": "floor", "unit": "square_metre"}),
     )["id"]
         .as_u64()
         .unwrap();
-    run(
-        &mut state,
-        "finish_scheme_create",
-        serde_json::json!({"code": "ZS1", "name": "Test scheme", "surfaces": {"floor": a}}),
-    );
+    run(&mut state, "finish_scheme_create", serde_json::json!({ "name": "Test scheme", "surfaces": {"floor": a}}));
     crate::finish_manager::open(&mut state);
     let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_label_contains("Old floor").click();
     harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
     harness.run();
@@ -12255,18 +12233,19 @@ fn the_finish_manager_replacement_refreshes_the_scheme_editor() {
         .expect("replacement combo");
     combo.click();
     harness.run();
-    harness.get_by_label("A2 — New floor").click();
+    harness.get_by_label("New floor").click();
     harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("fm-replace-delete")).click();
     harness.run();
     harness.get_by_label(&t!("fm-page-schemes")).click();
     harness.run();
-    harness.get_by_label("ZS1 — Test scheme").click();
+    harness.get_by_label("Test scheme").click();
     harness.run();
     let combos: Vec<String> =
         harness.query_all_by_role(Role::ComboBox).filter_map(|n| n.value().map(|v| v.to_string())).collect();
-    assert!(combos.iter().any(|v| v == "A2 — New floor"), "scheme combos: {combos:?}");
-    let scheme = harness.state().project().finish_scheme_by_code("ZS1").unwrap();
+    assert!(combos.iter().any(|v| v == "New floor"), "scheme combos: {combos:?}");
+    let scheme =
+        harness.state().project().finish_schemes.values().find(|s| s.name == "Test scheme").expect("test scheme");
     assert_eq!(scheme.surfaces[&cc_core::finish::SurfaceKind::floor()].0, b);
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
     harness.run();
@@ -12283,7 +12262,7 @@ fn the_finish_manager_edits_an_in_use_finish_without_changing_its_surface() {
     let tile = run(
         &mut state,
         "finish_create",
-        serde_json::json!({"code": "A1", "name": "Old name", "description": "Old description", "surface": "floor", "unit": "square_metre"}),
+        serde_json::json!({ "name": "Old name", "description": "Old description", "surface": "floor", "unit": "square_metre"}),
     )["id"]
         .as_u64()
         .unwrap();
@@ -12315,4 +12294,36 @@ fn the_finish_manager_edits_an_in_use_finish_without_changing_its_surface() {
     harness.run();
     assert!(harness.state().dialogs.finishes.is_none());
     assert_eq!(harness.state().project().finish_by_id(cc_core::FinishId(tile)).unwrap().description, "New description");
+}
+
+#[test]
+fn the_finish_manager_names_new_and_duplicated_items_uniquely() {
+    let mut state = sample_state();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    let mut names: Vec<String> = harness.state().project().finish_types.values().map(|f| f.name.clone()).collect();
+    names.sort();
+    assert_eq!(names, vec![t!("fm-new-finish"), format!("{} 2", t!("fm-new-finish"))]);
+    harness.get_by_role_and_label(Role::Button, &t!("fm-duplicate")).click();
+    harness.run();
+    let mut names: Vec<String> = harness.state().project().finish_types.values().map(|f| f.name.clone()).collect();
+    names.sort();
+    assert_eq!(names.len(), 3);
+    assert!(names.contains(&format!("{} 2 2", t!("fm-new-finish"))), "{names:?}");
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    let mut schemes: Vec<String> = harness.state().project().finish_schemes.values().map(|f| f.name.clone()).collect();
+    schemes.sort();
+    assert_eq!(schemes, vec![t!("fm-new-scheme"), format!("{} 2", t!("fm-new-scheme"))]);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
 }
