@@ -519,12 +519,6 @@ pub struct FinishMeasurement {
     pub deduct_openings_from_walls: bool,
     /// Deduct qualifying floor-level door openings from base/skirting runs.
     pub deduct_doors_from_base: bool,
-    /// Height of the base/skirting used when a base finish is measured in
-    /// square metres, metres.
-    pub base_height: f64,
-    /// Wet-area height stored for the convention note; no band scopes
-    /// exist yet, so it is not silently applied to a wall surface.
-    pub wet_area_height: Option<f64>,
 }
 
 impl Default for FinishMeasurement {
@@ -534,8 +528,6 @@ impl Default for FinishMeasurement {
             opening_threshold: 0.0,
             deduct_openings_from_walls: true,
             deduct_doors_from_base: true,
-            base_height: 0.1,
-            wet_area_height: None,
         }
     }
 }
@@ -550,14 +542,6 @@ impl FinishMeasurement {
     pub fn validate(&self) -> Result<(), String> {
         if !(self.opening_threshold.is_finite() && (0.0..=100.0).contains(&self.opening_threshold)) {
             return Err("the opening threshold must be between 0 and 100 m²".into());
-        }
-        if !(self.base_height.is_finite() && self.base_height > 0.0 && self.base_height <= 2.0) {
-            return Err("the base height must be greater than 0 and at most 2 m".into());
-        }
-        if let Some(h) = self.wet_area_height
-            && !(h.is_finite() && h > 0.0 && h <= 10.0)
-        {
-            return Err("the wet-area height must be greater than 0 and at most 10 m".into());
         }
         Ok(())
     }
@@ -575,10 +559,6 @@ impl FinishMeasurement {
         } else {
             parts.push("no door deductions from base".into());
         }
-        parts.push(format!("base height {:.3} m", self.base_height));
-        if let Some(h) = self.wet_area_height {
-            parts.push(format!("wet-area height {:.3} m (not applied without a band scope)", h));
-        }
         format!("Finish quantities: {}", parts.join("; "))
     }
 
@@ -591,17 +571,6 @@ impl FinishMeasurement {
             } else {
                 default.opening_threshold
             };
-            repairs += 1;
-        }
-        if !(self.base_height.is_finite() && self.base_height > 0.0 && self.base_height <= 2.0) {
-            self.base_height =
-                if self.base_height.is_finite() { self.base_height.clamp(0.001, 2.0) } else { default.base_height };
-            repairs += 1;
-        }
-        if let Some(h) = self.wet_area_height
-            && !(h.is_finite() && h > 0.0 && h <= 10.0)
-        {
-            self.wet_area_height = if h.is_finite() { Some(h.clamp(0.001, 10.0)) } else { None };
             repairs += 1;
         }
         repairs
@@ -1868,20 +1837,16 @@ mod tests {
         let mut m = FinishMeasurement::default();
         assert!(m.validate().is_ok());
         assert!(m.note().contains("area basis net"));
-        assert!(m.note().contains("base height 0.100 m"));
+        assert!(!m.note().contains("base height"));
+        assert!(!m.note().contains("wet-area"));
         m.opening_threshold = -1.0;
         assert!(m.validate().is_err());
         m.opening_threshold = 0.5;
-        m.base_height = 0.0;
-        assert!(m.validate().is_err());
-        m.wet_area_height = Some(2.4);
-        m.base_height = 0.1;
         assert!(m.validate().is_ok());
         m.opening_threshold = f64::NAN;
-        m.base_height = 5.0;
-        m.wet_area_height = Some(-2.0);
         assert!(m.repair() > 0);
         assert!(m.validate().is_ok());
+        assert_eq!(m.opening_threshold, 0.0);
     }
 
     #[test]

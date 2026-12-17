@@ -4663,5 +4663,4 @@ col-finish-floor-area = Floor finish area
 col-finish-wall-area = Wall finish area
 col-finish-ceiling-area = Ceiling finish area
 col-finish-base-length = Base finish length
-col-finish-base-area = Base finish area
 tx-finish-measurement-set = Edit finish measurement convention

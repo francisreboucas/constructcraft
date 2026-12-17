@@ -1,5 +1,5 @@
 //! Derived room-finish quantities of a room: floor and ceiling plan area,
-//! wall face area with opening deductions, and base/skirting run and area.
+//! wall face area with opening deductions, and base/skirting run length.
 //! Quantities are computed from geometry under the project's
 //! [`cc_core::finish::FinishMeasurement`]; nothing is stored on assignments.
 
@@ -21,8 +21,6 @@ pub struct RoomFinishQuantities {
     pub wall: f64,
     /// Base/skirting run length (perimeter less qualifying door openings), m.
     pub base_length: f64,
-    /// Base/skirting area (run × base height when a base finish is in m²), m².
-    pub base_area: f64,
 }
 
 /// Measure the room element `e` from its own boundary, edges, walls and
@@ -97,14 +95,7 @@ pub fn room_finish_quantities(
         }
     }
     let base_length = (perimeter - base_deduct).max(0.0);
-    let base_height = if convention.base_height.is_finite() { convention.base_height.max(0.0) } else { 0.0 };
-    Some(RoomFinishQuantities {
-        floor: plan.max(0.0),
-        ceiling: plan.max(0.0),
-        wall: wall.max(0.0),
-        base_length,
-        base_area: base_length * base_height,
-    })
+    Some(RoomFinishQuantities { floor: plan.max(0.0), ceiling: plan.max(0.0), wall: wall.max(0.0), base_length })
 }
 
 /// Plan area of the boundary expanded outward by half the wall thickness on

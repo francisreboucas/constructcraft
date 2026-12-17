@@ -4661,5 +4661,4 @@ col-finish-floor-area = Área do acabamento do piso
 col-finish-wall-area = Área do acabamento das paredes
 col-finish-ceiling-area = Área do acabamento do teto
 col-finish-base-length = Comprimento do acabamento do rodapé
-col-finish-base-area = Área do acabamento do rodapé
 tx-finish-measurement-set = Editar convenção de medição de acabamentos

@@ -408,7 +408,7 @@ fn derived_quantities_measurement_schedule_and_index() {
     let m = run(&mut s, "finish_measurement_get", json!({}));
     assert_eq!(m["area_basis"], "net");
     assert_eq!(m["opening_threshold"], 0.0);
-    assert_eq!(m["base_height"], 0.1);
+    assert!(m.get("base_height").is_none() && m.get("wet_area_height").is_none(), "{m}");
 
     let index = run(&mut s, "finish_index", json!({}));
     let total_of = |code: &str| {
@@ -463,7 +463,9 @@ fn derived_quantities_measurement_schedule_and_index() {
     let floor_total =
         index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "T1").unwrap()["total"].as_f64().unwrap();
     assert!(floor_total > net_area + 1e-6, "{floor_total} <= {net_area}");
-    // Base area finish uses the convention's base height; metre finish stays blank for area.
+    // A base finish measured in square metres has no quantity: base finishes
+    // are measured by run length only until a height comes from the model or
+    // the finish itself.
     let base_area = id(&run(
         &mut s,
         "finish_create",
@@ -471,14 +473,10 @@ fn derived_quantities_measurement_schedule_and_index() {
     ));
     run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "base", "finish": base_area}));
     let index = run(&mut s, "finish_index", json!({}));
-    let b2 =
-        index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "B2").unwrap()["total"].as_f64().unwrap();
-    close(b2, base_net * 0.1, "base area");
-    run(&mut s, "finish_measurement_set", json!({"base_height": 0.15}));
-    let index = run(&mut s, "finish_index", json!({}));
-    let b2 =
-        index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "B2").unwrap()["total"].as_f64().unwrap();
-    close(b2, base_net * 0.15, "base area 0.15");
+    let b2 = index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "B2").unwrap();
+    assert!(b2["total"].is_null(), "{b2}");
+    assert_eq!(b2["rooms"][0]["unmeasured"], true);
+    assert!(b2["rooms"][0]["quantity"].is_null());
 
     // Assignment changes do not change quantities of other surfaces; measurement edits undo atomically.
     let depth = s.doc.undo_depth();
@@ -496,18 +494,10 @@ fn measurement_validation_and_unmeasured_room() {
             .message
             .contains("invalid_measurement")
     );
+    assert!(fails(&mut s, "finish_measurement_set", json!({"base_height": 0.1})).message.contains("base_height"));
     assert!(
-        fails(&mut s, "finish_measurement_set", json!({"base_height": 0.0})).message.contains("invalid_measurement")
+        fails(&mut s, "finish_measurement_set", json!({"wet_area_height": 2.4})).message.contains("wet_area_height")
     );
-    assert!(
-        fails(&mut s, "finish_measurement_set", json!({"wet_area_height": -2.0}))
-            .message
-            .contains("invalid_measurement")
-    );
-    run(&mut s, "finish_measurement_set", json!({"wet_area_height": 2.4}));
-    assert_eq!(run(&mut s, "finish_measurement_get", json!({}))["wet_area_height"], 2.4);
-    run(&mut s, "finish_measurement_set", json!({"wet_area_height": null}));
-    assert!(run(&mut s, "finish_measurement_get", json!({}))["wet_area_height"].is_null());
 
     // A room without a boundary is unmeasured (no quantity, never zero).
     let tile = id(&run(

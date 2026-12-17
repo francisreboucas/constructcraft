@@ -145,8 +145,6 @@ pub enum ScheduleField {
     CeilingFinishArea,
     /// Measured run length of the room base finish, m.
     BaseFinishLength,
-    /// Measured area of the room base finish, m².
-    BaseFinishArea,
 }
 
 impl ScheduleField {
@@ -242,7 +240,6 @@ impl ScheduleField {
             ScheduleField::WallFinishArea => "col-finish-wall-area",
             ScheduleField::CeilingFinishArea => "col-finish-ceiling-area",
             ScheduleField::BaseFinishLength => "col-finish-base-length",
-            ScheduleField::BaseFinishArea => "col-finish-base-area",
         }
     }
 
@@ -381,7 +378,6 @@ impl ScheduleField {
                     F::WallFinishArea,
                     F::CeilingFinishArea,
                     F::BaseFinishLength,
-                    F::BaseFinishArea,
                 ];
             }
             Category::Grid

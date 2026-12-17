@@ -240,7 +240,6 @@ fn summable(field: ScheduleField) -> bool {
             | ScheduleField::WallFinishArea
             | ScheduleField::CeilingFinishArea
             | ScheduleField::BaseFinishLength
-            | ScheduleField::BaseFinishArea
     )
 }
 
@@ -726,8 +725,7 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
         | F::FloorFinishArea
         | F::WallFinishArea
         | F::CeilingFinishArea
-        | F::BaseFinishLength
-        | F::BaseFinishArea => finish_value(project, geom, e, field),
+        | F::BaseFinishLength => finish_value(project, geom, e, field),
         F::Number => match &e.kind {
             ElementKind::Room(r) => text(&r.number),
             _ => Value::Missing,
@@ -769,7 +767,6 @@ fn is_finish_field(field: ScheduleField) -> bool {
             | F::WallFinishArea
             | F::CeilingFinishArea
             | F::BaseFinishLength
-            | F::BaseFinishArea
     )
 }
 
@@ -791,7 +788,7 @@ fn finish_value(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
         F::FloorFinish | F::FloorFinishDescription | F::FloorFinishArea => (&floor, 0u8),
         F::WallFinish | F::WallFinishDescription | F::WallFinishArea => (&wall, 1),
         F::CeilingFinish | F::CeilingFinishDescription | F::CeilingFinishArea => (&ceiling, 2),
-        F::BaseFinish | F::BaseFinishDescription | F::BaseFinishLength | F::BaseFinishArea => (&base, 3),
+        F::BaseFinish | F::BaseFinishDescription | F::BaseFinishLength => (&base, 3),
         _ => return Value::Missing,
     };
     let Some(def) = resolved_finish(project, e, surface) else { return Value::Missing };
@@ -823,7 +820,6 @@ fn finish_value(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
                 (1, F::WallFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.wall)),
                 (2, F::CeilingFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.ceiling)),
                 (3, F::BaseFinishLength) => (FinishUnit::Metre, Value::Length(q.base_length)),
-                (3, F::BaseFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.base_area)),
                 _ => return Value::Missing,
             };
             if def.unit != expected_unit { Value::Missing } else { value }
@@ -1165,8 +1161,7 @@ fn format_total(field: ScheduleField, sum: f64) -> String {
         ScheduleField::Area
         | ScheduleField::FloorFinishArea
         | ScheduleField::WallFinishArea
-        | ScheduleField::CeilingFinishArea
-        | ScheduleField::BaseFinishArea => format::area(sum),
+        | ScheduleField::CeilingFinishArea => format::area(sum),
         ScheduleField::Cost => format::money(sum),
         _ => format::number(sum, 2),
     }

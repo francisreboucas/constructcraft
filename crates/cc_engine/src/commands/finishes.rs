@@ -157,7 +157,7 @@ fn finish_json(def: &FinishDef) -> Result<Value> {
     serde_json::to_value(def).map_err(|e| EngineError::invalid(format!("finish serialization: {e}")))
 }
 
-fn package_json(p: &cc_core::Project, scheme: &FinishScheme) -> Value {
+fn scheme_json(p: &cc_core::Project, scheme: &FinishScheme) -> Value {
     let surfaces: serde_json::Map<String, Value> = scheme
         .surfaces
         .iter()
@@ -736,9 +736,7 @@ impl Command for FinishSchemeCreate {
     fn run(self, s: &mut Session) -> Result<Value> {
         let p = s.project();
         if p.finish_schemes.len() >= MAX_SCHEMES {
-            return Err(EngineError::rejected(format!(
-                "limit_exceeded: a project has at most {MAX_SCHEMES} schemes"
-            )));
+            return Err(EngineError::rejected(format!("limit_exceeded: a project has at most {MAX_SCHEMES} schemes")));
         }
         let name = match &self.name {
             Some(name) => check_scheme_name(p, name, None)?,
