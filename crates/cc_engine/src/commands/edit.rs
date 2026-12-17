@@ -98,6 +98,15 @@ fn patched(
     patch: &Value,
     type_id: Option<cc_core::ElementTypeId>,
 ) -> Result<cc_core::ElementKind> {
+    // Room finishes have their own validated commands; leave `finishes` out of
+    // the generic parameter patch instead of merging it unchecked.
+    if matches!(&element.kind, cc_core::ElementKind::Room(_))
+        && patch.as_object().is_some_and(|o| o.contains_key("finishes"))
+    {
+        return Err(EngineError::invalid(
+            "invalid_patch: use room_finish_set or room_finish_clear to change a room's finishes",
+        ));
+    }
     let mut kind = match &element.kind {
         // The drawing read from the file is not a parameter.
         cc_core::ElementKind::CadImport(c) => super::cad::patch(c, patch)?,

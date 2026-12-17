@@ -469,3 +469,49 @@ fn finish_names_default_and_duplicates_copy() {
     let err = fails(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme, "name": ""}));
     assert!(err.message.contains("empty_name"), "{}", err.message);
 }
+
+#[test]
+fn generic_element_patches_cannot_change_room_finishes() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({"name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let paint = id(&run(&mut s, "finish_create", json!({"name": "Paint", "surface": "wall", "unit": "square_metre"})));
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({"name": "Standard", "surfaces": {"floor": tile}})));
+    let room = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "scheme": scheme}));
+
+    let expected = run(&mut s, "element_get", json!({"id": room}))["derived"]["finishes"].clone();
+    assert_eq!(expected["surfaces"]["floor"]["finish"]["id"], tile);
+    assert_eq!(expected["scheme"]["id"], scheme);
+
+    let depth = s.doc.undo_depth();
+    // A wrong-surface finish would have been accepted if `finishes` were merged unchecked.
+    let err = fails(&mut s, "element_set", json!({"id": room, "params": {"finishes": {"surfaces": {"floor": paint}}}}));
+    assert_eq!(err.code, ErrorCode::InvalidArguments);
+    assert!(err.message.contains("invalid_patch"), "{}", err.message);
+    assert!(err.message.contains("room_finish_set"), "{}", err.message);
+    assert_eq!(s.doc.undo_depth(), depth);
+    assert_eq!(run(&mut s, "element_get", json!({"id": room}))["derived"]["finishes"], expected);
+
+    // Missing schemes and explicit null are refused the same way.
+    let err = fails(&mut s, "element_set", json!({"id": room, "params": {"finishes": {"scheme": 999999}}}));
+    assert_eq!(err.code, ErrorCode::InvalidArguments);
+    assert_eq!(s.doc.undo_depth(), depth);
+    let err = fails(&mut s, "element_set", json!({"id": room, "params": {"finishes": null}}));
+    assert_eq!(err.code, ErrorCode::InvalidArguments);
+    assert_eq!(s.doc.undo_depth(), depth);
+    assert_eq!(run(&mut s, "element_get", json!({"id": room}))["derived"]["finishes"], expected);
+
+    // `elements_set` shares the same check.
+    let err =
+        fails(&mut s, "elements_set", json!({"ids": [room], "params": {"finishes": {"surfaces": {"floor": paint}}}}));
+    assert_eq!(err.code, ErrorCode::InvalidArguments);
+    assert!(err.message.contains("room_finish_set"), "{}", err.message);
+    assert_eq!(s.doc.undo_depth(), depth);
+    assert_eq!(run(&mut s, "element_get", json!({"id": room}))["derived"]["finishes"], expected);
+
+    // Other room parameters still patch normally and preserve the assignments.
+    run(&mut s, "element_set", json!({"id": room, "params": {"name": "Lounge"}}));
+    let got = run(&mut s, "element_get", json!({"id": room}));
+    assert_eq!(got["params"]["name"], "Lounge");
+    assert_eq!(got["derived"]["finishes"], expected);
+}
