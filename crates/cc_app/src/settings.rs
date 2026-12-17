@@ -53,9 +53,14 @@ pub fn sidebar_layout(ui: &mut Ui, title: &str, height: f32, mut pane: impl FnMu
     ui.painter().rect_filled(side, radius, PALETTE.surface);
     ui.painter().vline(side.right(), side.y_range(), Stroke::new(1.0, PALETTE.border));
     let font = FontId::new(size(16.0), theme::semibold());
-    ui.painter().text(pos2(side.left() + 20.0, side.top() + 26.0), Align2::LEFT_CENTER, title, font, PALETTE.text);
+    let heading = ui.painter().layout(title.to_string(), font, PALETTE.text, side.width() - 40.0);
+    let single_line = heading.rows.len() <= 1;
+    let title_top = if single_line { side.top() + 26.0 - heading.size().y / 2.0 } else { side.top() + 17.0 };
+    let title_height = heading.size().y;
+    ui.painter().galley(pos2(side.left() + 20.0, title_top), heading, PALETTE.text);
 
-    let items = Rect::from_min_max(side.min + vec2(10.0, 52.0), side.max - vec2(10.0, 10.0));
+    let items_top = if single_line { side.top() + 52.0 } else { title_top + title_height + 14.0 };
+    let items = Rect::from_min_max(pos2(side.left() + 10.0, items_top), side.max - vec2(10.0, 10.0));
     let mut sidebar = ui.new_child(UiBuilder::new().max_rect(items).layout(Layout::top_down(Align::Min)));
     sidebar.spacing_mut().item_spacing.y = 2.0;
     pane(&mut sidebar, Pane::Sidebar);
