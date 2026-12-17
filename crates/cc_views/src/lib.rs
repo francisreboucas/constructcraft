@@ -62,8 +62,7 @@ pub use plan::{is_structural, plan, plan_of, section_far_line, section_pieces};
 pub use projected::{Frame, Look, axonometric, elevation, section, view_frame, with_stop};
 pub use schedule::{
     Cell, Row, SPLIT_GAP, Split as ScheduleSplit, Table, TableNote, csv_line, field_value, schedule, schedule_where,
-    to_csv,
-    totaled_by_default,
+    to_csv, totaled_by_default,
 };
 pub use shadow::{Catch as ShadowCatch, Indoors, Shadows, Skip as ShadowSkip, Storey};
 /// A schedule view's table drawn for a sheet (the elements its phase and
