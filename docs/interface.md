@@ -488,6 +488,14 @@ The Column and Beam buttons start their tools on a type of the chosen material, 
 
 *Structure → Connections* (steel and timber) places connections with default sizes on the selected columns (base plates) or beams, else on the active level's, at the ends that suit the kind: end plates and bolted joints where a beam stops at a column, fin plates at a column or a beam, hangers where a beam meets a beam. Ends that already have one are skipped, and the status bar reports how many were placed. Plates and bolts follow their member, go with it when it is deleted and are not copied with it. Selecting a connection shows its kind, the member and its end, the plate thickness, width and length (*auto*: from the section), the bolt diameter, rows, columns, spacing, edge distance and (base plates) anchor length, with the plate mass and bolt count; a connection whose end no longer suits it draws nothing and says so.
 
+## Room finishes
+
+*Manage → Standards → Room Finishes* opens the Finish Manager: a dialog with *Finishes* and *Schemes* pages. Its footer's *Measurements & Quantities* button commits the edits and opens that project dialog.
+
+- **Finishes** lists the project's definitions under a search box; *New* creates one with the next free code, *Duplicate* copies the selected one with a unique code, and *Delete* removes it. Deleting a finish in use is refused and offers a *Replace with* finish of the same surface kind, applied to the rooms and schemes in one step. The editor sets the code, name, description, surface kind (floor, wall, ceiling, base or a custom slug), unit, a project material for the finish product (with its class, appearance finish and identity product fields shown read-only; *Not set* clears it), typed attributes (text, number with unit, yes/no, choice with allowed values and range, definition and source) and an ordered build-up of layers (name, role, optional thickness, project material chosen from the project's Materials, and note). Material libraries are a source of project materials: import them into the project from *Materials → Libraries…* first.
+- **Schemes** lists named combinations of finishes per surface; a new scheme is edited as a draft with *Create* once code, name and at least one surface are valid. Each row picks a finish for a surface (or *Not set*); deleting a scheme leaves the rooms following it with their individual finishes.
+- Every change is a `finish_*` command inside one session: OK keeps the edits, Cancel undoes them all. The measurement convention is set in *Manage → Project → Measurements & Quantities*.
+
 ## Structural profiles
 
 *Manage → Profiles* opens the Profile Manager: the project's structural profiles, which column and beam types are drawn and built with, grouped by material (steel, cold-formed steel, timber, concrete) under a search box.

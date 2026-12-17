@@ -361,7 +361,7 @@ fn ribbon_buttons_are_accessible() {
         state.prefs.structure_material = material;
         // File is a page over the window: it needs the window's height.
         let height = if tab == RibbonTab::File { 800.0 } else { 150.0 };
-        let mut harness = ribbon_harness_sized(state, egui::vec2(1600.0, height));
+        let mut harness = ribbon_harness_sized(state, egui::vec2(1800.0, height));
         // Families too long for the row open as menus, and File's exports are a page: open each one.
         let menus = [t!("group-temporary"), t!("group-documentation"), t!("group-export")];
         let mut open = vec![None];
@@ -5696,6 +5696,7 @@ fn every_dialog_keeps_its_body_inside() {
         ("tag types".into(), Box::new(crate::tag_type_ui::open_list)),
         ("fill patterns".into(), Box::new(crate::fill_patterns_dialog::open)),
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
+        ("finish manager".into(), Box::new(crate::finish_manager::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
@@ -11345,4 +11346,172 @@ fn the_measurements_dialog_threshold_follows_project_area_units() {
     harness.run();
     assert!(harness.state().dialogs.measurements.is_none());
     assert_eq!(harness.state().project().finish_measurement.opening_threshold, 0.0, "Cancel undoes the threshold");
+}
+
+fn finish_manager_harness(state: AppState) -> Harness<'static, AppState> {
+    themed_harness(state, egui::vec2(1180.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::finish_manager::show(ui.ctx(), state)
+    })
+}
+
+/// The Finish Manager creates a finish in its undoable session: Cancel
+/// takes it back, OK keeps it.
+#[test]
+fn the_finish_manager_creates_and_cancels() {
+    for keep in [true, false] {
+        let mut state = sample_state();
+        assert!(state.project().finish_types.is_empty());
+        crate::finish_manager::open(&mut state);
+        let mut harness = finish_manager_harness(state);
+        harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+        harness.run();
+        assert_eq!(harness.state().project().finish_types.len(), 1);
+        assert!(harness.state().dialogs.finishes.is_some());
+        let label = if keep { t!("action-ok") } else { t!("action-cancel") };
+        harness.get_by_role_and_label(Role::Button, &label).click();
+        harness.run();
+        assert!(harness.state().dialogs.finishes.is_none());
+        assert_eq!(harness.state().project().finish_types.len(), usize::from(keep));
+    }
+}
+
+#[test]
+fn the_finish_manager_replaces_a_finish_in_use_and_cancel_undoes_it() {
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let a = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "A1", "name": "A finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let b = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "B1", "name": "B finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let room = state.project().elements.values().find(|e| matches!(e.kind, cc_core::ElementKind::Room(_))).unwrap().id;
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": a}));
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    assert!(harness.query_by_label(&t!("fm-delete-in-use", "code" => "A1")).is_some(), "replacement panel shown");
+    let combo = harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(t!("fm-select-replacement").as_str()))
+        .expect("replacement combo");
+    combo.click();
+    harness.run();
+    harness.get_by_label("B1 — B finish").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-replace-delete")).click();
+    harness.run();
+    assert!(harness.state().project().finish_by_id(cc_core::FinishId(a)).is_none());
+    let room = harness.state().project().element(room).unwrap();
+    assert_eq!(
+        harness
+            .state()
+            .project()
+            .room_finish(
+                match &room.kind {
+                    cc_core::ElementKind::Room(r) => r,
+                    _ => panic!("room"),
+                },
+                &cc_core::finish::SurfaceKind::floor()
+            )
+            .map(|(id, _)| id),
+        Some(cc_core::FinishId(b))
+    );
+    // Cancel undoes the replacement and the deletion together.
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+    assert!(harness.state().project().finish_by_id(cc_core::FinishId(a)).is_some());
+    assert_eq!(harness.state().project().finish_users(cc_core::FinishId(a)).rooms.len(), 1);
+}
+
+#[test]
+fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog() {
+    let mut state = sample_state();
+    state
+        .session
+        .execute(
+            "finish_create",
+            serde_json::json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+        )
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let create_scheme = |h: &mut Harness<'static, AppState>| {
+        h.get_by_label(&t!("fm-page-schemes")).click();
+        h.run();
+        h.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+        h.run();
+        let combo = h
+            .query_all_by_role(Role::ComboBox)
+            .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
+            .expect("surface finish combo");
+        combo.click();
+        h.run();
+        h.get_by_label("T1 — Tile").click();
+        h.run();
+        h.get_by_role_and_label(Role::Button, &t!("fm-create-scheme")).click();
+        h.run();
+        assert_eq!(h.state().project().finish_schemes.len(), 1);
+    };
+    create_scheme(&mut harness);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+    assert_eq!(harness.state().project().finish_schemes.len(), 0, "Cancel undoes the scheme");
+
+    crate::finish_manager::open(harness.state_mut());
+    harness.run();
+    create_scheme(&mut harness);
+    harness.get_by_role_and_label(Role::Button, &t!("cmd-measurements")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none(), "the link leaves the Finish Manager");
+    assert_eq!(harness.state().project().finish_schemes.len(), 1, "the link keeps the scheme");
+    assert!(harness.state().dialogs.measurements.is_some(), "the link opens Measurements & Quantities");
+}
+
+#[test]
+fn the_finish_manager_links_a_project_material() {
+    let mut state = sample_state();
+    let material = state.project().materials[0].name.clone();
+    state
+        .session
+        .execute(
+            "finish_create",
+            serde_json::json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+        )
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let combo = harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
+        .expect("finish material combo");
+    combo.click();
+    harness.run();
+    harness.get_by_label(&material).click();
+    harness.run();
+    let finish = harness.state().project().finish_types.values().next().unwrap().clone();
+    assert_eq!(finish.material.as_deref(), Some(material.as_str()));
+    assert!(harness.query_by_label(&t!("fm-material-hint")).is_some());
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(
+        harness.state().project().finish_types.values().next().is_some_and(|f| f.material.is_none()),
+        "Cancel undoes the material link"
+    );
 }

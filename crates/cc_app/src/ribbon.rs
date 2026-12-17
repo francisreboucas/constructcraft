@@ -1671,7 +1671,7 @@ fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     group(ui, t!("group-project"), |ui| command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels]));
     // The project's definitions; line styles, tag types and the pipe catalog also open from launchers.
     group(ui, t!("group-standards"), |ui| {
-        command_buttons(ui, state, &[Materials, FillPatterns, LineStyles, TagTypes, Profiles, PipeCatalog])
+        command_buttons(ui, state, &[Materials, FillPatterns, LineStyles, TagTypes, Profiles, PipeCatalog, Finishes])
     });
     // View templates and filters live in View, the site's location in Massing & Site.
     group(ui, t!("group-browser"), |ui| command_button(ui, state, BrowserOrganization));
