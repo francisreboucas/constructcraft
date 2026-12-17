@@ -1,6 +1,7 @@
 //! Room finishes catalogue, schemes and room surface assignments.
 
-use cc_core::{Category, Element, ElementId, ElementKind, Room, Uid};
+use cc_core::finish::SurfaceKind;
+use cc_core::{Category, Element, ElementId, ElementKind, FinishId, FinishSchemeId, Room, Uid};
 use cc_engine::{EngineError, ErrorCode, Session};
 use serde_json::{Value, json};
 
@@ -514,4 +515,104 @@ fn generic_element_patches_cannot_change_room_finishes() {
     let got = run(&mut s, "element_get", json!({"id": room}));
     assert_eq!(got["params"]["name"], "Lounge");
     assert_eq!(got["derived"]["finishes"], expected);
+}
+
+#[test]
+fn pasting_rooms_drops_missing_and_mismatched_finishes() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({"name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let paint = id(&run(&mut s, "finish_create", json!({"name": "Paint", "surface": "wall", "unit": "square_metre"})));
+    let scheme = id(&run(
+        &mut s,
+        "finish_scheme_create",
+        json!({"name": "Standard", "surfaces": {"floor": tile, "wall": paint}}),
+    ));
+    let room = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "scheme": scheme}));
+    let exported = run(&mut s, "elements_export", json!({"ids": [room]}));
+
+    // A set from another project or an edited set can hold a missing scheme and a wrong-surface finish.
+    let mut set: Vec<Element> = serde_json::from_value(exported["elements"].clone()).unwrap();
+    let ElementKind::Room(r) = &mut set[0].kind else { panic!("room") };
+    r.finishes.scheme = Some(FinishSchemeId(999_999));
+    r.finishes.surfaces.insert(SurfaceKind::floor(), FinishId(paint));
+    r.finishes.surfaces.insert(SurfaceKind::wall(), FinishId(paint));
+    let pasted =
+        run(&mut s, "elements_paste", json!({"elements": serde_json::to_value(set).unwrap(), "delta": [5.0, 0.0]}));
+    let pasted = pasted["created"][0].as_u64().unwrap();
+    let got = run(&mut s, "element_get", json!({"id": pasted}))["derived"]["finishes"].clone();
+    assert!(got["scheme"].is_null(), "{got}");
+    assert!(got["surfaces"]["floor"].is_null(), "{got}");
+    assert_eq!(got["surfaces"]["wall"]["finish"]["id"], paint);
+    assert_eq!(got["surfaces"]["wall"]["source"], "assigned");
+    assert_eq!(s.project().repairs_needed(), 0);
+
+    // A copied set taken before finish_delete keeps the old finish id; it is dropped on paste.
+    let old =
+        id(&run(&mut s, "finish_create", json!({"name": "Old floor", "surface": "floor", "unit": "square_metre"})));
+    let old_room = add_room(&mut s, "Old room");
+    run(&mut s, "room_finish_set", json!({"rooms": [old_room], "surface": "floor", "finish": old}));
+    let old_set = run(&mut s, "elements_export", json!({"ids": [old_room]}));
+    let replacement =
+        id(&run(&mut s, "finish_create", json!({"name": "New floor", "surface": "floor", "unit": "square_metre"})));
+    run(&mut s, "finish_delete", json!({"finish": old, "replace_with": replacement}));
+    let pasted = run(&mut s, "elements_paste", json!({"elements": old_set["elements"], "delta": [0.0, 5.0]}));
+    let pasted = pasted["created"][0].as_u64().unwrap();
+    let got = run(&mut s, "element_get", json!({"id": pasted}))["derived"]["finishes"].clone();
+    assert!(got["surfaces"]["floor"].is_null(), "{got}");
+    assert_eq!(s.project().repairs_needed(), 0);
+
+    // Pasting into another project drops references that do not exist there.
+    let mut source = Session::default();
+    let src_tile =
+        id(&run(&mut source, "finish_create", json!({"name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let src_room = add_room(&mut source, "Living");
+    run(&mut source, "room_finish_set", json!({"rooms": [src_room], "surface": "floor", "finish": src_tile}));
+    let exported = run(&mut source, "elements_export", json!({"ids": [src_room]}));
+    let mut target = Session::default();
+    let pasted = run(&mut target, "elements_paste", json!({"elements": exported["elements"], "delta": [0.0, 0.0]}));
+    let pasted = pasted["created"][0].as_u64().unwrap();
+    let got = run(&mut target, "element_get", json!({"id": pasted}))["derived"]["finishes"].clone();
+    assert!(got["scheme"].is_null(), "{got}");
+    assert!(got["surfaces"]["floor"].is_null(), "{got}");
+    assert_eq!(target.project().repairs_needed(), 0);
+}
+
+#[test]
+fn pasting_rooms_keeps_valid_finishes_and_registers_custom_surfaces() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({"name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let vinyl = id(&run(&mut s, "finish_create", json!({"name": "Vinyl", "surface": "floor", "unit": "square_metre"})));
+    let paint = id(&run(&mut s, "finish_create", json!({"name": "Paint", "surface": "wall", "unit": "square_metre"})));
+    let scheme = id(&run(
+        &mut s,
+        "finish_scheme_create",
+        json!({"name": "Standard", "surfaces": {"floor": tile, "wall": paint}}),
+    ));
+    let room = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "scheme": scheme}));
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "floor", "finish": vinyl}));
+    let before = run(&mut s, "element_get", json!({"id": room}))["derived"]["finishes"].clone();
+    let exported = run(&mut s, "elements_export", json!({"ids": [room]}));
+    let pasted = run(&mut s, "elements_paste", json!({"elements": exported["elements"], "delta": [5.0, 0.0]}));
+    let pasted = pasted["created"][0].as_u64().unwrap();
+    let after = run(&mut s, "element_get", json!({"id": pasted}))["derived"]["finishes"].clone();
+    assert_eq!(after, before);
+    assert_eq!(s.project().repairs_needed(), 0);
+
+    // A valid custom surface assignment re-registers its surface kind in the target project.
+    let oak = id(&run(&mut s, "finish_create", json!({"name": "Oak", "surface": "worktop", "unit": "square_metre"})));
+    let kitchen = add_room(&mut s, "Kitchen");
+    run(&mut s, "room_finish_set", json!({"rooms": [kitchen], "surface": "worktop", "finish": oak}));
+    let exported = run(&mut s, "elements_export", json!({"ids": [kitchen]}));
+    let worktop = SurfaceKind::parse("worktop").unwrap();
+    s.doc.edit("clear custom surface", |e| {
+        e.finish_surfaces_mut().remove(&worktop);
+    });
+    assert!(!s.project().finish_surfaces.contains(&worktop));
+    let pasted = run(&mut s, "elements_paste", json!({"elements": exported["elements"], "delta": [0.0, 5.0]}));
+    let pasted = pasted["created"][0].as_u64().unwrap();
+    let got = run(&mut s, "element_get", json!({"id": pasted}))["derived"]["finishes"].clone();
+    assert_eq!(got["surfaces"]["worktop"]["finish"]["id"], oak);
+    assert!(s.project().finish_surfaces.contains(&worktop));
 }
