@@ -987,21 +987,15 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
             repairs += 1;
         }
     }
-    // Schemes: drop dangling / mismatched entries, invalid schemes and empty
-    // schemes; duplicate names are made unique below.
+    // Schemes: repair fixable fields and drop dangling entries first; only
+    // schemes that remain invalid/empty are removed. Duplicate names are made
+    // unique below.
     let finishes = project.finish_types.clone();
     let schemes = &mut project.finish_schemes;
     let mut drop_pkgs = Vec::new();
     for (id, scheme) in schemes.iter_mut() {
         scheme.id = *id;
-        let before = scheme.surfaces.len();
-        scheme.surfaces.retain(|surface, finish| {
-            surface_slug_ok(surface) && finishes.get(finish).is_some_and(|d| d.surface == *surface)
-        });
-        repairs += before - scheme.surfaces.len();
-        if scheme.validate_against(&finishes).is_ok() {
-            repairs += scheme.repair(&finishes);
-        }
+        repairs += scheme.repair(&finishes);
         if scheme.validate_against(&finishes).is_err() {
             drop_pkgs.push(*id);
         }
@@ -1015,12 +1009,6 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
         for id in excess {
             schemes.remove(&id);
             repairs += 1;
-        }
-    }
-    let pkg_ids: Vec<FinishSchemeId> = schemes.keys().copied().collect();
-    for id in pkg_ids {
-        if let Some(scheme) = schemes.get_mut(&id) {
-            repairs += scheme.repair(&finishes);
         }
     }
     let mut seen_scheme_names = BTreeSet::new();
@@ -1376,6 +1364,91 @@ mod tests {
         assert_eq!(room.finishes.scheme, Some(scheme_id));
         assert_eq!(room.finishes.surfaces[&SurfaceKind::floor()], finish_id);
         assert_eq!(p.room_finish(room, &SurfaceKind::floor()).map(|(id, _)| id), Some(finish_id));
+        assert_eq!(p.repairs_needed(), 0);
+        assert_eq!(p.repair(), 0);
+    }
+
+    #[test]
+    fn project_repair_repairs_schemes_before_dropping_them() {
+        let mut p = Project::empty();
+        let finish_id = FinishId(1);
+        p.finish_types.insert(finish_id, def("Tile", "floor"));
+        let scheme_id = FinishSchemeId(1);
+        p.finish_schemes.insert(
+            scheme_id,
+            FinishScheme {
+                id: scheme_id,
+                uid: Uid::default(),
+                name: "x".repeat(MAX_TEXT + 1),
+                surfaces: BTreeMap::from([(SurfaceKind::floor(), finish_id)]),
+            },
+        );
+        let dangling_id = FinishSchemeId(2);
+        p.finish_schemes.insert(
+            dangling_id,
+            FinishScheme {
+                id: dangling_id,
+                uid: Uid::generate(),
+                name: "Dangling".into(),
+                surfaces: BTreeMap::from([(SurfaceKind::floor(), FinishId(999))]),
+            },
+        );
+        let level_id = crate::LevelId(1);
+        p.levels.push(crate::Level { id: level_id, name: "Level 1".into(), elevation: 0.0, head_type: None });
+        let type_id = crate::ElementTypeId(1);
+        p.types.insert(
+            type_id,
+            crate::ElementType {
+                id: type_id,
+                name: "Room".into(),
+                data: crate::TypeData::Room {},
+                info: Default::default(),
+                uid: Uid::generate(),
+            },
+        );
+        let add_room = |p: &mut Project, id: ElementId, name: &str, scheme: FinishSchemeId| {
+            p.elements.insert(
+                id,
+                crate::Element {
+                    id,
+                    level: level_id,
+                    type_id,
+                    mark: String::new(),
+                    comments: String::new(),
+                    kind: ElementKind::Room(Room {
+                        position: glam::DVec2::new(1.0, 1.0),
+                        number: id.0.to_string(),
+                        name: name.into(),
+                        height: 2.8,
+                        finishes: RoomFinishes { scheme: Some(scheme), surfaces: BTreeMap::new() },
+                    }),
+                    uid: Uid::generate(),
+                    phase_created: Default::default(),
+                    phase_demolished: None,
+                    design_option: None,
+                    paints: Vec::new(),
+                    plugin_data: Default::default(),
+                },
+            );
+        };
+        let room_id = ElementId(1);
+        let dangling_room_id = ElementId(2);
+        add_room(&mut p, room_id, "Living", scheme_id);
+        add_room(&mut p, dangling_room_id, "Store", dangling_id);
+
+        let repairs = p.repair();
+        assert!(repairs > 0);
+        let scheme = p.finish_schemes.get(&scheme_id).expect("scheme with a long name stays");
+        assert_eq!(scheme.name.chars().count(), MAX_TEXT);
+        assert!(scheme.name.chars().all(|c| c == 'x'));
+        assert!(!scheme.uid.is_nil());
+        assert_eq!(scheme.surfaces[&SurfaceKind::floor()], finish_id);
+        let ElementKind::Room(room) = &p.elements[&room_id].kind else { panic!("room") };
+        assert_eq!(room.finishes.scheme, Some(scheme_id));
+        assert_eq!(p.room_finish(room, &SurfaceKind::floor()).map(|(id, _)| id), Some(finish_id));
+        assert!(!p.finish_schemes.contains_key(&dangling_id));
+        let ElementKind::Room(store) = &p.elements[&dangling_room_id].kind else { panic!("room") };
+        assert_eq!(store.finishes.scheme, None);
         assert_eq!(p.repairs_needed(), 0);
         assert_eq!(p.repair(), 0);
     }
