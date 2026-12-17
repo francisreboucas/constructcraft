@@ -537,15 +537,20 @@ fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDial
         candidates.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
         ui.group(|ui| {
             ui.label(RichText::new(t!("fm-delete-in-use", "code" => code)).size(13.0).color(PALETTE.danger));
-            ui.label(
-                RichText::new(t!(
-                    "fm-delete-in-use-detail",
-                    "rooms" => if rooms.is_empty() { "—".to_string() } else { rooms.join(", ") },
-                    "schemes" => if schemes.is_empty() { "—".to_string() } else { schemes.join(", ") }
-                ))
-                .size(12.0)
-                .color(PALETTE.text_muted),
-            );
+            if !rooms.is_empty() {
+                ui.label(
+                    RichText::new(t!("fm-delete-in-use-rooms", "list" => rooms.join(", ")))
+                        .size(12.0)
+                        .color(PALETTE.text_muted),
+                );
+            }
+            if !schemes.is_empty() {
+                ui.label(
+                    RichText::new(t!("fm-delete-in-use-schemes", "list" => schemes.join(", ")))
+                        .size(12.0)
+                        .color(PALETTE.text_muted),
+                );
+            }
             if candidates.is_empty() {
                 ui.label(t!("fm-no-replacement"));
             } else {

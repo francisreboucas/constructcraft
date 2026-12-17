@@ -11927,6 +11927,21 @@ fn the_finish_manager_replaces_a_finish_in_use_and_cancel_undoes_it() {
     harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
     harness.run();
     assert!(harness.query_by_label(&t!("fm-delete-in-use", "code" => "A1")).is_some(), "replacement panel shown");
+    let (number, name) = match &harness.state().project().element(room).unwrap().kind {
+        cc_core::ElementKind::Room(r) => (r.number.clone(), r.name.clone()),
+        _ => panic!("room"),
+    };
+    let room_line = t!("fm-delete-in-use-rooms", "list" => format!("{number} — {name}"));
+    assert!(harness.query_by_label(&room_line).is_some(), "room usage line");
+    let scheme_prefix = t!("fm-delete-in-use-schemes", "list" => "\u{1}")
+        .split('\u{1}')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_string();
+    let labels: Vec<String> =
+        harness.query_all_by_role(Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
+    assert!(labels.iter().all(|l| !l.starts_with(&scheme_prefix)), "no empty schemes line: {labels:?}");
     let combo = harness
         .query_all_by_role(Role::ComboBox)
         .find(|n| n.value().as_deref() == Some(t!("fm-select-replacement").as_str()))
@@ -12140,4 +12155,66 @@ fn the_finish_manager_keeps_a_finish_name_edit_across_tabs() {
     harness.run();
     assert!(harness.state().project().finish_types.values().any(|f| f.name == "New name"), "the name was saved");
     assert!(!harness.state().project().finish_types.values().any(|f| f.name == "Old name"), "the old name is gone");
+}
+
+#[test]
+fn the_finish_manager_lists_only_the_usage_groups_that_apply() {
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let a = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "A2", "name": "Scheme finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let b = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "A3", "name": "Both finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(
+        &mut state,
+        "finish_scheme_create",
+        serde_json::json!({"code": "ZS1", "name": "Test scheme", "surfaces": {"floor": a}}),
+    );
+    run(
+        &mut state,
+        "finish_scheme_create",
+        serde_json::json!({"code": "ZS2", "name": "Second scheme", "surfaces": {"floor": b}}),
+    );
+    let room = state.project().elements.values().find(|e| matches!(e.kind, cc_core::ElementKind::Room(_))).unwrap().id;
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": b}));
+    let (number, name) = match &state.project().element(room).unwrap().kind {
+        cc_core::ElementKind::Room(r) => (r.number.clone(), r.name.clone()),
+        _ => panic!("room"),
+    };
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let usage = |key: &str, list: &str| crate::i18n::tr_args(key, &[("list", list.to_string())]);
+    let usage_has =
+        |h: &Harness<'static, AppState>, key: &str, list: &str| h.query_by_label(&usage(key, list)).is_some();
+    let prefix = |key: &str| usage(key, "\u{1}").split('\u{1}').next().unwrap_or_default().trim_end().to_string();
+    // A2 is used only by a scheme: just the schemes line, never "Rooms: —".
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "ZS1 — Test scheme"));
+    let labels: Vec<String> =
+        harness.query_all_by_role(Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
+    let rooms_prefix = prefix("fm-delete-in-use-rooms");
+    assert!(labels.iter().all(|l| !l.starts_with(&rooms_prefix)), "{labels:?}");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-cancel-delete")).click();
+    harness.run();
+    // A3 is used by a room and a scheme: both lines, each with its own label.
+    harness.get_by_label_contains("A3").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    assert!(usage_has(&harness, "fm-delete-in-use-rooms", &format!("{number} — {name}")));
+    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "ZS2 — Second scheme"));
 }
