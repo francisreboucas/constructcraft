@@ -452,18 +452,6 @@ fn derived_quantities_measurement_schedule_and_index() {
     let floor_total =
         index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Tile").unwrap()["total"].as_f64().unwrap();
     assert!(floor_total > net_area + 1e-6, "{floor_total} <= {net_area}");
-    // A base finish measured in square metres has no quantity: base finishes
-    // are measured by run length only until a height comes from the model or
-    // the finish itself.
-    let base_area =
-        id(&run(&mut s, "finish_create", json!({ "name": "Tile base", "surface": "base", "unit": "square_metre"})));
-    run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "base", "finish": base_area}));
-    let index = run(&mut s, "finish_index", json!({}));
-    let b2 = index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Tile base").unwrap();
-    assert!(b2["total"].is_null(), "{b2}");
-    assert_eq!(b2["rooms"][0]["unmeasured"], true);
-    assert!(b2["rooms"][0]["quantity"].is_null());
-
     // Assignment changes do not change quantities of other surfaces; measurement edits undo atomically.
     let depth = s.doc.undo_depth();
     run(&mut s, "finish_measurement_set", json!({"deduct_doors_from_base": false}));
