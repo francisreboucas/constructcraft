@@ -581,8 +581,7 @@ fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDial
                     d.revision = state.session.doc.revision();
                     d.replace_pending = None;
                     d.replace_with = None;
-                    d.selected_finish = first_finish(state);
-                    d.finish_draft = d.selected_finish.and_then(|id| state.project().finish_by_id(id).cloned());
+                    d.reload(state);
                     d.status = Some(t!("fm-finish-replaced"));
                 }
                 if settings::button(ui, true, &t!("fm-cancel-delete")).clicked() {

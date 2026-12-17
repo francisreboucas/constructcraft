@@ -12218,3 +12218,56 @@ fn the_finish_manager_lists_only_the_usage_groups_that_apply() {
     assert!(usage_has(&harness, "fm-delete-in-use-rooms", &format!("{number} — {name}")));
     assert!(usage_has(&harness, "fm-delete-in-use-schemes", "ZS2 — Second scheme"));
 }
+
+#[test]
+fn the_finish_manager_replacement_refreshes_the_scheme_editor() {
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let a = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "A1", "name": "Old floor", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let b = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "A2", "name": "New floor", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(
+        &mut state,
+        "finish_scheme_create",
+        serde_json::json!({"code": "ZS1", "name": "Test scheme", "surfaces": {"floor": a}}),
+    );
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    let combo = harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(t!("fm-select-replacement").as_str()))
+        .expect("replacement combo");
+    combo.click();
+    harness.run();
+    harness.get_by_label("A2 — New floor").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-replace-delete")).click();
+    harness.run();
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    harness.get_by_label("ZS1 — Test scheme").click();
+    harness.run();
+    let combos: Vec<String> =
+        harness.query_all_by_role(Role::ComboBox).filter_map(|n| n.value().map(|v| v.to_string())).collect();
+    assert!(combos.iter().any(|v| v == "A2 — New floor"), "scheme combos: {combos:?}");
+    let scheme = harness.state().project().finish_scheme_by_code("ZS1").unwrap();
+    assert_eq!(scheme.surfaces[&cc_core::finish::SurfaceKind::floor()].0, b);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+}
