@@ -257,6 +257,7 @@ impl FinishAttribute {
         let changed = trimmed != self.name;
         self.name = trimmed;
         repairs += usize::from(changed);
+        repairs += truncate_text(&mut self.name, MAX_TEXT);
         repairs += truncate_text(&mut self.definition, MAX_DESCRIPTION);
         repairs += truncate_text(&mut self.source, MAX_DESCRIPTION);
         let before = self.allowed.len();
@@ -265,51 +266,80 @@ impl FinishAttribute {
         let before = self.allowed.len();
         self.allowed.truncate(MAX_ATTRIBUTES);
         repairs += before - self.allowed.len();
-        if let FinishValue::Text { value } = &mut self.value {
-            repairs += truncate_text(value, MAX_DESCRIPTION);
-        }
-        if let FinishValue::Number { unit, .. } = &mut self.value {
-            repairs += truncate_text(unit, 32);
-        }
-        if self.validate().is_err() {
-            match &mut self.value {
-                FinishValue::Number { value, .. } => {
-                    if !value.is_finite() {
-                        *value = 0.0;
-                        repairs += 1;
-                    }
-                    let lo = self.min.filter(|v| v.is_finite());
-                    let hi = self.max.filter(|v| v.is_finite());
-                    self.min = lo;
-                    self.max = hi;
-                    if let (Some(a), Some(b)) = (self.min, self.max)
-                        && a > b
-                    {
-                        self.max = Some(a);
-                        repairs += 1;
-                    }
-                    if let Some(lo) = self.min
-                        && *value < lo
-                    {
-                        *value = lo;
-                        repairs += 1;
-                    }
-                    if let Some(hi) = self.max
-                        && *value > hi
-                    {
-                        *value = hi;
-                        repairs += 1;
-                    }
+        let clear_allowed = |allowed: &mut Vec<String>, repairs: &mut usize| {
+            if !allowed.is_empty() {
+                allowed.clear();
+                *repairs += 1;
+            }
+        };
+        match &mut self.value {
+            FinishValue::Text { value } => {
+                repairs += truncate_text(value, MAX_DESCRIPTION);
+                clear_allowed(&mut self.allowed, &mut repairs);
+                if self.min.take().is_some() {
+                    repairs += 1;
                 }
-                FinishValue::Choice { value }
-                    if !self.allowed.is_empty()
-                        && !self.allowed.iter().any(|a| a == value)
-                        && let Some(first) = self.allowed.first() =>
+                if self.max.take().is_some() {
+                    repairs += 1;
+                }
+            }
+            FinishValue::Bool { .. } => {
+                clear_allowed(&mut self.allowed, &mut repairs);
+                if self.min.take().is_some() {
+                    repairs += 1;
+                }
+                if self.max.take().is_some() {
+                    repairs += 1;
+                }
+            }
+            FinishValue::Number { value, unit } => {
+                repairs += truncate_text(unit, 32);
+                clear_allowed(&mut self.allowed, &mut repairs);
+                if self.min.is_some_and(|v| !v.is_finite()) {
+                    self.min = None;
+                    repairs += 1;
+                }
+                if self.max.is_some_and(|v| !v.is_finite()) {
+                    self.max = None;
+                    repairs += 1;
+                }
+                if !value.is_finite() {
+                    *value = 0.0;
+                    repairs += 1;
+                }
+                if let (Some(a), Some(b)) = (self.min, self.max)
+                    && a > b
+                {
+                    self.max = Some(a);
+                    repairs += 1;
+                }
+                if let Some(lo) = self.min
+                    && *value < lo
+                {
+                    *value = lo;
+                    repairs += 1;
+                }
+                if let Some(hi) = self.max
+                    && *value > hi
+                {
+                    *value = hi;
+                    repairs += 1;
+                }
+            }
+            FinishValue::Choice { value } => {
+                if self.min.take().is_some() {
+                    repairs += 1;
+                }
+                if self.max.take().is_some() {
+                    repairs += 1;
+                }
+                if !self.allowed.is_empty()
+                    && !self.allowed.iter().any(|a| a == value)
+                    && let Some(first) = self.allowed.first()
                 {
                     *value = first.clone();
                     repairs += 1;
                 }
-                _ => {}
             }
         }
         repairs
@@ -587,7 +617,12 @@ impl FinishDef {
         }
         let mut seen = BTreeSet::new();
         let before = self.attributes.len();
-        self.attributes.retain(|a| !a.name.trim().is_empty() && seen.insert(a.name.trim().to_lowercase()));
+        self.attributes.retain(|a| {
+            if a.name.trim().is_empty() || a.validate().is_err() {
+                return false;
+            }
+            seen.insert(a.name.trim().to_lowercase())
+        });
         repairs += before - self.attributes.len();
         if let Some(b) = &mut self.build_up {
             let before = b.layers.len();
@@ -892,7 +927,7 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     let before = project.finish_types.len();
     project.finish_types.retain(|id, def| {
         def.id = *id;
-        def.repair();
+        repairs += def.repair();
         material_fixes += def.repair_material_refs(&material_names);
         def.validate().is_ok()
     });
@@ -1137,6 +1172,212 @@ mod tests {
         assert_eq!(dropped_value.value, FinishValue::Choice { value: "v0".into() });
         assert!(dropped_value.validate().is_ok());
         assert_eq!(dropped_value.repair(), 0);
+    }
+
+    #[test]
+    fn attribute_repair_clears_fields_outside_the_value_type() {
+        let mut text = FinishAttribute {
+            name: "colour".into(),
+            definition: String::new(),
+            source: String::new(),
+            value: FinishValue::Text { value: "white".into() },
+            allowed: vec!["white".into()],
+            min: Some(0.0),
+            max: Some(1.0),
+        };
+        assert!(text.validate().is_err());
+        assert_eq!(text.repair(), 3);
+        assert!(text.allowed.is_empty());
+        assert_eq!(text.min, None);
+        assert_eq!(text.max, None);
+        assert!(text.validate().is_ok());
+        assert_eq!(text.repair(), 0);
+
+        let mut flag = FinishAttribute {
+            name: "sealed".into(),
+            definition: String::new(),
+            source: String::new(),
+            value: FinishValue::Bool { value: true },
+            allowed: vec!["yes".into()],
+            min: Some(0.0),
+            max: Some(1.0),
+        };
+        assert!(flag.validate().is_err());
+        assert_eq!(flag.repair(), 3);
+        assert!(flag.allowed.is_empty());
+        assert_eq!(flag.min, None);
+        assert_eq!(flag.max, None);
+        assert!(flag.validate().is_ok());
+        assert_eq!(flag.repair(), 0);
+
+        let mut number = FinishAttribute {
+            name: "size".into(),
+            definition: String::new(),
+            source: String::new(),
+            value: FinishValue::Number { value: f64::NAN, unit: "mm".into() },
+            allowed: vec!["x".into()],
+            min: Some(f64::NEG_INFINITY),
+            max: Some(f64::INFINITY),
+        };
+        assert!(number.validate().is_err());
+        assert_eq!(number.repair(), 4);
+        assert!(number.allowed.is_empty());
+        assert_eq!(number.min, None);
+        assert_eq!(number.max, None);
+        assert_eq!(number.value, FinishValue::Number { value: 0.0, unit: "mm".into() });
+        assert!(number.validate().is_ok());
+        assert_eq!(number.repair(), 0);
+        number.value = FinishValue::Number { value: 20.0, unit: "mm".into() };
+        number.min = Some(10.0);
+        number.max = Some(5.0);
+        assert!(number.validate().is_err());
+        assert_eq!(number.repair(), 2);
+        assert_eq!(number.min, Some(10.0));
+        assert_eq!(number.max, Some(10.0));
+        assert_eq!(number.value, FinishValue::Number { value: 10.0, unit: "mm".into() });
+        assert!(number.validate().is_ok());
+        assert_eq!(number.repair(), 0);
+
+        let mut grade = FinishAttribute {
+            name: "grade".into(),
+            definition: String::new(),
+            source: String::new(),
+            value: FinishValue::Choice { value: "B".into() },
+            allowed: vec!["A".into(), "B".into()],
+            min: Some(0.0),
+            max: Some(2.0),
+        };
+        assert!(grade.validate().is_err());
+        assert_eq!(grade.repair(), 2);
+        assert_eq!(grade.min, None);
+        assert_eq!(grade.max, None);
+        assert_eq!(grade.allowed, ["A", "B"]);
+        assert_eq!(grade.value, FinishValue::Choice { value: "B".into() });
+        assert!(grade.validate().is_ok());
+        assert_eq!(grade.repair(), 0);
+
+        let mut long_name = FinishAttribute {
+            name: "n".repeat(MAX_TEXT + 1),
+            definition: String::new(),
+            source: String::new(),
+            value: FinishValue::Text { value: "white".into() },
+            allowed: Vec::new(),
+            min: None,
+            max: None,
+        };
+        assert_eq!(long_name.repair(), 1);
+        assert_eq!(long_name.name.chars().count(), MAX_TEXT);
+        assert!(long_name.validate().is_ok());
+        assert_eq!(long_name.repair(), 0);
+    }
+
+    #[test]
+    fn project_repair_keeps_finishes_with_unfixable_attributes() {
+        let mut p = Project::empty();
+        let finish_id = FinishId(1);
+        let mut tile = def("Tile", "floor");
+        tile.id = finish_id;
+        let attr =
+            |name: &str, value: FinishValue, allowed: &[&str], min: Option<f64>, max: Option<f64>| FinishAttribute {
+                name: name.into(),
+                definition: String::new(),
+                source: String::new(),
+                value,
+                allowed: allowed.iter().map(|s| (*s).to_string()).collect(),
+                min,
+                max,
+            };
+        tile.attributes = vec![
+            attr("colour", FinishValue::Text { value: "white".into() }, &["white"], Some(0.0), Some(1.0)),
+            attr("sealed", FinishValue::Bool { value: true }, &["yes"], Some(0.0), Some(1.0)),
+            attr(
+                "size",
+                FinishValue::Number { value: f64::NAN, unit: "mm".into() },
+                &["x"],
+                Some(f64::NEG_INFINITY),
+                Some(f64::INFINITY),
+            ),
+            attr("grade", FinishValue::Choice { value: "B".into() }, &["A", "B"], Some(0.0), Some(2.0)),
+            attr("empty choice", FinishValue::Choice { value: "A".into() }, &[], None, None),
+        ];
+        p.finish_types.insert(finish_id, tile);
+        let scheme_id = FinishSchemeId(1);
+        p.finish_schemes.insert(
+            scheme_id,
+            FinishScheme {
+                id: scheme_id,
+                uid: Uid::generate(),
+                name: "Standard".into(),
+                surfaces: BTreeMap::from([(SurfaceKind::floor(), finish_id)]),
+            },
+        );
+        let level_id = crate::LevelId(1);
+        p.levels.push(crate::Level { id: level_id, name: "Level 1".into(), elevation: 0.0, head_type: None });
+        let type_id = crate::ElementTypeId(1);
+        p.types.insert(
+            type_id,
+            crate::ElementType {
+                id: type_id,
+                name: "Room".into(),
+                data: crate::TypeData::Room {},
+                info: Default::default(),
+                uid: Uid::generate(),
+            },
+        );
+        let room_id = ElementId(1);
+        p.elements.insert(
+            room_id,
+            crate::Element {
+                id: room_id,
+                level: level_id,
+                type_id,
+                mark: String::new(),
+                comments: String::new(),
+                kind: ElementKind::Room(Room {
+                    position: glam::DVec2::new(1.0, 1.0),
+                    number: "1".into(),
+                    name: "Living".into(),
+                    height: 2.8,
+                    finishes: RoomFinishes {
+                        scheme: Some(scheme_id),
+                        surfaces: BTreeMap::from([(SurfaceKind::floor(), finish_id)]),
+                    },
+                }),
+                uid: Uid::generate(),
+                phase_created: Default::default(),
+                phase_demolished: None,
+                design_option: None,
+                paints: Vec::new(),
+                plugin_data: Default::default(),
+            },
+        );
+
+        let repairs = p.repair();
+        assert!(repairs > 0);
+        let tile = p.finish_types.get(&finish_id).expect("finish stays");
+        let names: Vec<&str> = tile.attributes.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["colour", "sealed", "size", "grade"]);
+        assert!(tile.attributes.iter().all(|a| a.validate().is_ok()));
+        assert!(tile.attributes[0].allowed.is_empty());
+        assert_eq!(tile.attributes[0].min, None);
+        assert_eq!(tile.attributes[0].max, None);
+        assert!(tile.attributes[1].allowed.is_empty());
+        assert_eq!(tile.attributes[1].min, None);
+        assert_eq!(tile.attributes[1].max, None);
+        assert!(tile.attributes[2].allowed.is_empty());
+        assert_eq!(tile.attributes[2].min, None);
+        assert_eq!(tile.attributes[2].max, None);
+        assert_eq!(tile.attributes[2].value, FinishValue::Number { value: 0.0, unit: "mm".into() });
+        assert_eq!(tile.attributes[3].min, None);
+        assert_eq!(tile.attributes[3].max, None);
+        assert_eq!(tile.attributes[3].value, FinishValue::Choice { value: "B".into() });
+        assert_eq!(p.finish_schemes[&scheme_id].surfaces[&SurfaceKind::floor()], finish_id);
+        let ElementKind::Room(room) = &p.elements[&room_id].kind else { panic!("room") };
+        assert_eq!(room.finishes.scheme, Some(scheme_id));
+        assert_eq!(room.finishes.surfaces[&SurfaceKind::floor()], finish_id);
+        assert_eq!(p.room_finish(room, &SurfaceKind::floor()).map(|(id, _)| id), Some(finish_id));
+        assert_eq!(p.repairs_needed(), 0);
+        assert_eq!(p.repair(), 0);
     }
 
     #[test]
