@@ -25,9 +25,7 @@ use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Width of the Finish Manager body.
-const WIDTH: f32 = 1080.0;
-/// Height of the sidebar page body.
-const HEIGHT: f32 = 580.0;
+const WIDTH: f32 = 920.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -167,26 +165,15 @@ pub fn show(ctx: &Context, state: &mut AppState) {
         d.reload(state);
     }
     let (mut ok, mut measurements) = (0, 0);
-    let response = Dialog::new("finish-manager", t!("cmd-finishes")).width(WIDTH).flush().show(
+    let response = Dialog::new("finish-manager", t!("cmd-finishes")).width(WIDTH).show(
         ctx,
         |ui| {
-            settings::sidebar_layout(ui, &t!("cmd-finishes"), HEIGHT, |ui, pane| match pane {
-                settings::Pane::Sidebar => {
-                    if settings::nav_item(ui, Icon::Finishes, &t!("fm-page-finishes"), d.page == Page::Finishes)
-                        .clicked()
-                    {
-                        d.page = Page::Finishes;
-                    }
-                    if settings::nav_item(ui, Icon::FinishScheme, &t!("fm-page-schemes"), d.page == Page::Schemes)
-                        .clicked()
-                    {
-                        d.page = Page::Schemes;
-                    }
+            crate::dialog::two_columns(ui, [270.0, 640.0], |ui, column| {
+                if column == 0 {
+                    list_pane(ui, state, &mut d);
+                } else {
+                    details_pane(ui, state, &mut d);
                 }
-                settings::Pane::Page => match d.page {
-                    Page::Finishes => finishes_page(ui, state, &mut d),
-                    Page::Schemes => schemes_page(ui, state, &mut d),
-                },
             });
         },
         |f| {
@@ -384,236 +371,237 @@ fn surface_options(state: &AppState, include: Option<&SurfaceKind>) -> Vec<Surfa
     out
 }
 
-fn finishes_page(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
-    settings::page(ui, "fm-finishes", &t!("fm-finishes-title"), &t!("fm-finishes-desc"), false, |ui| {
-        ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.set_width(235.0);
-                ui.add(TextEdit::singleline(&mut d.finish_search).hint_text(t!("fm-search")).desired_width(235.0));
-                ui.add_space(4.0);
+fn list_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
+    settings::tabs(
+        ui,
+        &mut d.page,
+        &[(Page::Finishes, t!("fm-page-finishes")), (Page::Schemes, t!("fm-page-schemes"))],
+    );
+    match d.page {
+        Page::Finishes => finishes_side(ui, state, d),
+        Page::Schemes => schemes_side(ui, state, d),
+    }
+}
+
+fn details_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
+    match d.page {
+        Page::Finishes => finishes_details(ui, state, d),
+        Page::Schemes => schemes_details(ui, state, d),
+    }
+}
+
+fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
+    ui.add(TextEdit::singleline(&mut d.finish_search).hint_text(t!("fm-search")).desired_width(f32::INFINITY));
+    ui.add_space(6.0);
+    egui::Frame::new().stroke(egui::Stroke::new(1.0, PALETTE.border)).show(ui, |ui| {
+        let search = d.finish_search.to_lowercase();
+        let mut rows: Vec<FinishDef> = state
+            .project()
+            .finish_types
+            .values()
+            .filter(|f| {
+                search.is_empty()
+                    || f.code.to_lowercase().contains(&search)
+                    || f.name.to_lowercase().contains(&search)
+                    || f.description.to_lowercase().contains(&search)
+            })
+            .cloned()
+            .collect();
+        rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        egui::ScrollArea::vertical().id_salt("fm-finish-list").max_height(395.0).auto_shrink([false, true]).show(
+            ui,
+            |ui| {
+                if rows.is_empty() {
+                    ui.label(crate::theme::muted(t!("fm-none")));
+                }
+                for row in rows {
+                    let label = format!("{}  {} — {}", row.code, surface_label(&row.surface), row.name);
+                    if ui.selectable_label(d.selected_finish == Some(row.id), label).clicked() {
+                        d.selected_finish = Some(row.id);
+                        d.finish_draft = Some(row.clone());
+                        d.replace_pending = None;
+                        d.status = None;
+                        d.error = None;
+                        d.attr_allowed.clear();
+                        d.attr_min.clear();
+                        d.attr_max.clear();
+                        d.layer_thickness.clear();
+                    }
+                }
+            },
+        );
+    });
+    ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
+        if settings::button(ui, true, &t!("fm-new")).clicked() {
+            let code = unique_code("F", state.project().finish_types.values().map(|f| f.code.clone()));
+            let surface = SurfaceKind::floor();
+            let command = cmd::FinishCreate {
+                code,
+                name: t!("fm-new-finish"),
+                surface: surface.as_str().to_string(),
+                unit: cmd::UnitArg::SquareMetre,
+                material: None,
+                description: None,
+                attributes: None,
+                build_up: None,
+            };
+            if let Some(out) = run(state, &mut d.error, command)
+                && let Some(id) = out["id"].as_u64()
+            {
+                let id = FinishId(id);
+                d.selected_finish = Some(id);
+                d.finish_draft = state.project().finish_by_id(id).cloned();
+                d.replace_pending = None;
+                d.status = None;
+                d.revision = state.session.doc.revision();
+            }
+        }
+        let can_dup = d.finish_draft.is_some();
+        if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
+            && let Some(src) = d.finish_draft.clone()
+        {
+            let code = unique_dup_code(&src.code, state.project().finish_types.values().map(|f| f.code.clone()));
+            let command = cmd::FinishCreate {
+                code,
+                name: src.name.clone(),
+                surface: src.surface.as_str().to_string(),
+                unit: unit_arg(src.unit),
+                material: src.material.as_ref().map(|m| Ref::Name(m.clone())),
+                description: Some(src.description.clone()),
+                attributes: Some(json!(src.attributes)),
+                build_up: Some(src.build_up.as_ref().map_or(serde_json::Value::Null, |b| json!({"layers": b.layers}))),
+            };
+            if let Some(out) = run(state, &mut d.error, command)
+                && let Some(id) = out["id"].as_u64()
+            {
+                let id = FinishId(id);
+                d.selected_finish = Some(id);
+                d.finish_draft = state.project().finish_by_id(id).cloned();
+                d.replace_pending = None;
+                d.status = None;
+                d.revision = state.session.doc.revision();
+            }
+        }
+        let can_del = d.finish_draft.is_some();
+        if settings::button(ui, can_del, &t!("action-delete")).clicked()
+            && let Some(def) = d.finish_draft.clone()
+        {
+            if run(state, &mut d.error, cmd::FinishDelete { finish: def.id.0, replace_with: None }).is_some() {
+                d.revision = state.session.doc.revision();
+                d.selected_finish = first_finish(state);
+                d.finish_draft = d.selected_finish.and_then(|id| state.project().finish_by_id(id).cloned());
+                d.replace_pending = None;
+            } else if !state.project().finish_users(def.id).is_empty() {
+                d.replace_pending = Some(def.id);
+                d.replace_with = None;
+                d.error = None;
+            }
+        }
+    });
+}
+
+fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
+    ui.set_width(ui.available_width());
+    if let Some(pid) = d.replace_pending {
+        let p = state.project();
+        let code = p.finish_by_id(pid).map(|f| f.code.clone()).unwrap_or_default();
+        let surface = p.finish_by_id(pid).map(|f| f.surface.clone());
+        let users = p.finish_users(pid);
+        let rooms: Vec<String> = users
+            .rooms
+            .iter()
+            .filter_map(|id| p.element(*id))
+            .map(|e| match &e.kind {
+                cc_core::ElementKind::Room(r) => format!("{} — {}", r.number, r.name),
+                _ => e.id.to_string(),
+            })
+            .collect();
+        let schemes: Vec<String> = users
+            .schemes
+            .iter()
+            .filter_map(|id| p.finish_scheme_by_id(*id))
+            .map(|x| format!("{} — {}", x.code, x.name))
+            .collect();
+        let mut candidates: Vec<(FinishId, String)> = p
+            .finish_types
+            .values()
+            .filter(|f| f.id != pid && surface.as_ref() == Some(&f.surface))
+            .map(|f| (f.id, format!("{} — {}", f.code, f.name)))
+            .collect();
+        candidates.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
+        ui.group(|ui| {
+            ui.label(RichText::new(t!("fm-delete-in-use", "code" => code)).size(13.0).color(PALETTE.danger));
+            ui.label(
+                RichText::new(t!(
+                    "fm-delete-in-use-detail",
+                    "rooms" => if rooms.is_empty() { "—".to_string() } else { rooms.join(", ") },
+                    "schemes" => if schemes.is_empty() { "—".to_string() } else { schemes.join(", ") }
+                ))
+                .size(12.0)
+                .color(PALETTE.text_muted),
+            );
+            if candidates.is_empty() {
+                ui.label(t!("fm-no-replacement"));
+            } else {
+                let current = d.replace_with;
+                let shown = candidates
+                    .iter()
+                    .find(|(id, _)| Some(*id) == current)
+                    .map(|(_, l)| l.clone())
+                    .unwrap_or_else(|| t!("fm-select-replacement"));
                 ui.horizontal(|ui| {
-                    if settings::button(ui, true, &t!("fm-new")).clicked() {
-                        let code = unique_code("F", state.project().finish_types.values().map(|f| f.code.clone()));
-                        let surface = SurfaceKind::floor();
-                        let command = cmd::FinishCreate {
-                            code,
-                            name: t!("fm-new-finish"),
-                            surface: surface.as_str().to_string(),
-                            unit: cmd::UnitArg::SquareMetre,
-                            material: None,
-                            description: None,
-                            attributes: None,
-                            build_up: None,
-                        };
-                        if let Some(out) = run(state, &mut d.error, command)
-                            && let Some(id) = out["id"].as_u64()
-                        {
-                            let id = FinishId(id);
-                            d.selected_finish = Some(id);
-                            d.finish_draft = state.project().finish_by_id(id).cloned();
-                            d.replace_pending = None;
-                            d.status = None;
-                            d.revision = state.session.doc.revision();
-                        }
-                    }
-                    let can_dup = d.finish_draft.is_some();
-                    if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
-                        && let Some(src) = d.finish_draft.clone()
-                    {
-                        let code =
-                            unique_dup_code(&src.code, state.project().finish_types.values().map(|f| f.code.clone()));
-                        let command = cmd::FinishCreate {
-                            code,
-                            name: src.name.clone(),
-                            surface: src.surface.as_str().to_string(),
-                            unit: unit_arg(src.unit),
-                            material: src.material.as_ref().map(|m| Ref::Name(m.clone())),
-                            description: Some(src.description.clone()),
-                            attributes: Some(json!(src.attributes)),
-                            build_up: Some(
-                                src.build_up.as_ref().map_or(serde_json::Value::Null, |b| json!({"layers": b.layers})),
-                            ),
-                        };
-                        if let Some(out) = run(state, &mut d.error, command)
-                            && let Some(id) = out["id"].as_u64()
-                        {
-                            let id = FinishId(id);
-                            d.selected_finish = Some(id);
-                            d.finish_draft = state.project().finish_by_id(id).cloned();
-                            d.replace_pending = None;
-                            d.status = None;
-                            d.revision = state.session.doc.revision();
-                        }
-                    }
-                    let can_del = d.finish_draft.is_some();
-                    if settings::button(ui, can_del, &t!("action-delete")).clicked()
-                        && let Some(def) = d.finish_draft.clone()
-                    {
-                        if run(state, &mut d.error, cmd::FinishDelete { finish: def.id.0, replace_with: None })
-                            .is_some()
-                        {
-                            d.revision = state.session.doc.revision();
-                            d.selected_finish = first_finish(state);
-                            d.finish_draft = d.selected_finish.and_then(|id| state.project().finish_by_id(id).cloned());
-                            d.replace_pending = None;
-                        } else if !state.project().finish_users(def.id).is_empty() {
-                            d.replace_pending = Some(def.id);
-                            d.replace_with = None;
-                            d.error = None;
-                        }
-                    }
+                    ui.label(t!("fm-replace-with"));
+                    egui::ComboBox::from_id_salt("fm-replace-with").width(240.0).selected_text(shown).show_ui(
+                        ui,
+                        |ui| {
+                            for (id, label) in &candidates {
+                                ui.selectable_value(&mut d.replace_with, Some(*id), label);
+                            }
+                        },
+                    );
                 });
-                ui.add_space(6.0);
-                let search = d.finish_search.to_lowercase();
-                let mut rows: Vec<FinishDef> = state
-                    .project()
-                    .finish_types
-                    .values()
-                    .filter(|f| {
-                        search.is_empty()
-                            || f.code.to_lowercase().contains(&search)
-                            || f.name.to_lowercase().contains(&search)
-                            || f.description.to_lowercase().contains(&search)
-                    })
-                    .cloned()
-                    .collect();
-                rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
-                egui::ScrollArea::vertical()
-                    .id_salt("fm-finish-list")
-                    .max_height(395.0)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        if rows.is_empty() {
-                            ui.label(crate::theme::muted(t!("fm-none")));
-                        }
-                        for row in rows {
-                            let label = format!("{}  {} — {}", row.code, surface_label(&row.surface), row.name);
-                            if ui.selectable_label(d.selected_finish == Some(row.id), label).clicked() {
-                                d.selected_finish = Some(row.id);
-                                d.finish_draft = Some(row.clone());
-                                d.replace_pending = None;
-                                d.status = None;
-                                d.error = None;
-                                d.attr_allowed.clear();
-                                d.attr_min.clear();
-                                d.attr_max.clear();
-                                d.layer_thickness.clear();
-                            }
-                        }
-                    });
-            });
-            ui.separator();
-            ui.vertical(|ui| {
-                ui.set_width((ui.available_width() - 4.0).max(320.0));
-                if let Some(pid) = d.replace_pending {
-                    let p = state.project();
-                    let code = p.finish_by_id(pid).map(|f| f.code.clone()).unwrap_or_default();
-                    let surface = p.finish_by_id(pid).map(|f| f.surface.clone());
-                    let users = p.finish_users(pid);
-                    let rooms: Vec<String> = users
-                        .rooms
-                        .iter()
-                        .filter_map(|id| p.element(*id))
-                        .map(|e| match &e.kind {
-                            cc_core::ElementKind::Room(r) => format!("{} — {}", r.number, r.name),
-                            _ => e.id.to_string(),
-                        })
-                        .collect();
-                    let schemes: Vec<String> = users
-                        .schemes
-                        .iter()
-                        .filter_map(|id| p.finish_scheme_by_id(*id))
-                        .map(|x| format!("{} — {}", x.code, x.name))
-                        .collect();
-                    let mut candidates: Vec<(FinishId, String)> = p
-                        .finish_types
-                        .values()
-                        .filter(|f| f.id != pid && surface.as_ref() == Some(&f.surface))
-                        .map(|f| (f.id, format!("{} — {}", f.code, f.name)))
-                        .collect();
-                    candidates.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
-                    ui.group(|ui| {
-                        ui.label(
-                            RichText::new(t!("fm-delete-in-use", "code" => code)).size(13.0).color(PALETTE.danger),
-                        );
-                        ui.label(
-                            RichText::new(t!(
-                                "fm-delete-in-use-detail",
-                                "rooms" => if rooms.is_empty() { "—".to_string() } else { rooms.join(", ") },
-                                "schemes" => if schemes.is_empty() { "—".to_string() } else { schemes.join(", ") }
-                            ))
-                            .size(12.0)
-                            .color(PALETTE.text_muted),
-                        );
-                        if candidates.is_empty() {
-                            ui.label(t!("fm-no-replacement"));
-                        } else {
-                            let current = d.replace_with;
-                            let shown = candidates
-                                .iter()
-                                .find(|(id, _)| Some(*id) == current)
-                                .map(|(_, l)| l.clone())
-                                .unwrap_or_else(|| t!("fm-select-replacement"));
-                            ui.horizontal(|ui| {
-                                ui.label(t!("fm-replace-with"));
-                                egui::ComboBox::from_id_salt("fm-replace-with")
-                                    .width(240.0)
-                                    .selected_text(shown)
-                                    .show_ui(ui, |ui| {
-                                        for (id, label) in &candidates {
-                                            ui.selectable_value(&mut d.replace_with, Some(*id), label);
-                                        }
-                                    });
-                            });
-                        }
-                        ui.horizontal(|ui| {
-                            if settings::button(ui, d.replace_with.is_some(), &t!("fm-replace-delete")).clicked()
-                                && let Some(rep) = d.replace_with
-                                && run(
-                                    state,
-                                    &mut d.error,
-                                    cmd::FinishDelete { finish: pid.0, replace_with: Some(rep.0) },
-                                )
-                                .is_some()
-                            {
-                                d.revision = state.session.doc.revision();
-                                d.replace_pending = None;
-                                d.replace_with = None;
-                                d.selected_finish = first_finish(state);
-                                d.finish_draft =
-                                    d.selected_finish.and_then(|id| state.project().finish_by_id(id).cloned());
-                                d.status = Some(t!("fm-finish-replaced"));
-                            }
-                            if settings::button(ui, true, &t!("fm-cancel-delete")).clicked() {
-                                d.replace_pending = None;
-                                d.replace_with = None;
-                                d.error = None;
-                            }
-                        });
-                    });
-                    ui.add_space(6.0);
+            }
+            ui.horizontal(|ui| {
+                if settings::button(ui, d.replace_with.is_some(), &t!("fm-replace-delete")).clicked()
+                    && let Some(rep) = d.replace_with
+                    && run(state, &mut d.error, cmd::FinishDelete { finish: pid.0, replace_with: Some(rep.0) })
+                        .is_some()
+                {
+                    d.revision = state.session.doc.revision();
+                    d.replace_pending = None;
+                    d.replace_with = None;
+                    d.selected_finish = first_finish(state);
+                    d.finish_draft = d.selected_finish.and_then(|id| state.project().finish_by_id(id).cloned());
+                    d.status = Some(t!("fm-finish-replaced"));
                 }
-                if let Some(message) = &d.error {
-                    ui.add_space(2.0);
-                    ui.label(RichText::new(message).size(12.0).color(PALETTE.danger));
-                }
-                if let Some(status) = &d.status {
-                    ui.label(RichText::new(status).size(12.0).color(PALETTE.text_muted));
-                }
-                if let Some(def) = d.finish_draft.take() {
-                    let mut def = def;
-                    let mut commit = false;
-                    finish_editor(ui, state, d, &mut def, &mut commit);
-                    let committed = commit && commit_finish_def(state, d, &def);
-                    if !committed {
-                        d.finish_draft = Some(def);
-                    }
-                } else {
-                    settings::empty_state(ui, Icon::Finishes, &t!("fm-select-finish"));
+                if settings::button(ui, true, &t!("fm-cancel-delete")).clicked() {
+                    d.replace_pending = None;
+                    d.replace_with = None;
+                    d.error = None;
                 }
             });
         });
-    });
+        ui.add_space(6.0);
+    }
+    if let Some(message) = &d.error {
+        ui.add_space(2.0);
+        ui.label(RichText::new(message).size(12.0).color(PALETTE.danger));
+    }
+    if let Some(status) = &d.status {
+        ui.label(RichText::new(status).size(12.0).color(PALETTE.text_muted));
+    }
+    if let Some(def) = d.finish_draft.take() {
+        let mut def = def;
+        let mut commit = false;
+        finish_editor(ui, state, d, &mut def, &mut commit);
+        let committed = commit && commit_finish_def(state, d, &def);
+        if !committed {
+            d.finish_draft = Some(def);
+        }
+    } else {
+        settings::empty_state(ui, Icon::Finishes, &t!("fm-select-finish"));
+    }
 }
 
 fn finish_editor(
@@ -1077,155 +1065,135 @@ fn finish_editor(
     );
 }
 
-fn schemes_page(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
-    settings::page(ui, "fm-schemes", &t!("fm-schemes-title"), &t!("fm-schemes-desc"), false, |ui| {
-        ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.set_width(235.0);
-                ui.add(TextEdit::singleline(&mut d.scheme_search).hint_text(t!("fm-search")).desired_width(235.0));
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    if settings::button(ui, true, &t!("fm-new")).clicked() {
-                        let code = unique_code("FS", state.project().finish_schemes.values().map(|p| p.code.clone()));
-                        let def = FinishScheme {
-                            id: FinishSchemeId(0),
-                            uid: Uid::default(),
-                            code,
-                            name: t!("fm-new-scheme"),
-                            surfaces: BTreeMap::new(),
-                        };
-                        d.scheme_draft = Some(SchemeDraft { id: None, def });
-                        d.selected_scheme = None;
+fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
+    ui.add(TextEdit::singleline(&mut d.scheme_search).hint_text(t!("fm-search")).desired_width(f32::INFINITY));
+    ui.add_space(6.0);
+    egui::Frame::new().stroke(egui::Stroke::new(1.0, PALETTE.border)).show(ui, |ui| {
+        let search = d.scheme_search.to_lowercase();
+        let mut rows: Vec<FinishScheme> = state
+            .project()
+            .finish_schemes
+            .values()
+            .filter(|p| {
+                search.is_empty() || p.code.to_lowercase().contains(&search) || p.name.to_lowercase().contains(&search)
+            })
+            .cloned()
+            .collect();
+        rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        egui::ScrollArea::vertical().id_salt("fm-scheme-list").max_height(395.0).auto_shrink([false, true]).show(
+            ui,
+            |ui| {
+                if rows.is_empty() {
+                    ui.label(crate::theme::muted(t!("fm-none")));
+                }
+                for row in rows {
+                    let label = format!("{} — {}", row.code, row.name);
+                    if ui.selectable_label(d.selected_scheme == Some(row.id), label).clicked() {
+                        d.selected_scheme = Some(row.id);
+                        d.scheme_draft = Some(SchemeDraft { id: Some(row.id), def: row.clone() });
                         d.error = None;
                         d.status = None;
                     }
-                    let can_dup = d.scheme_draft.as_ref().is_some_and(|p| p.id.is_some());
-                    if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
-                        && let Some(src) = d.scheme_draft.clone().filter(|p| p.id.is_some())
-                    {
-                        let code = unique_dup_code(
-                            &src.def.code,
-                            state.project().finish_schemes.values().map(|p| p.code.clone()),
-                        );
-                        let command = cmd::FinishSchemeCreate {
-                            code,
-                            name: src.def.name.clone(),
-                            surfaces: json!(src.def.surfaces),
-                        };
-                        if let Some(out) = run(state, &mut d.error, command)
-                            && let Some(id) = out["id"].as_u64()
-                        {
-                            let id = FinishSchemeId(id);
-                            d.selected_scheme = Some(id);
-                            d.scheme_draft = state
-                                .project()
-                                .finish_scheme_by_id(id)
-                                .cloned()
-                                .map(|def| SchemeDraft { id: Some(id), def });
-                            d.status = None;
-                            d.revision = state.session.doc.revision();
-                        }
-                    }
-                    let can_del = d.scheme_draft.as_ref().is_some_and(|p| p.id.is_some());
-                    if settings::button(ui, can_del, &t!("action-delete")).clicked()
-                        && let Some(id) = d.scheme_draft.as_ref().and_then(|p| p.id)
-                    {
-                        let detached = state.project().finish_scheme_rooms(id).len();
-                        if run(state, &mut d.error, cmd::FinishSchemeDelete { scheme: id.0 }).is_some() {
-                            d.revision = state.session.doc.revision();
-                            d.selected_scheme = first_scheme(state);
-                            d.scheme_draft = d
-                                .selected_scheme
-                                .and_then(|id| state.project().finish_scheme_by_id(id).cloned())
-                                .map(|def| SchemeDraft { id: Some(def.id), def });
-                            d.status = Some(t!("fm-scheme-detached", "count" => detached.to_string()));
-                        }
-                    }
-                });
-                ui.add_space(6.0);
-                let search = d.scheme_search.to_lowercase();
-                let mut rows: Vec<FinishScheme> = state
-                    .project()
-                    .finish_schemes
-                    .values()
-                    .filter(|p| {
-                        search.is_empty()
-                            || p.code.to_lowercase().contains(&search)
-                            || p.name.to_lowercase().contains(&search)
-                    })
-                    .cloned()
-                    .collect();
-                rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
-                egui::ScrollArea::vertical()
-                    .id_salt("fm-scheme-list")
-                    .max_height(395.0)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        if rows.is_empty() {
-                            ui.label(crate::theme::muted(t!("fm-none")));
-                        }
-                        for row in rows {
-                            let label = format!("{} — {}", row.code, row.name);
-                            if ui.selectable_label(d.selected_scheme == Some(row.id), label).clicked() {
-                                d.selected_scheme = Some(row.id);
-                                d.scheme_draft = Some(SchemeDraft { id: Some(row.id), def: row.clone() });
-                                d.error = None;
-                                d.status = None;
-                            }
-                        }
-                    });
-            });
-            ui.separator();
-            ui.vertical(|ui| {
-                ui.set_width((ui.available_width() - 4.0).max(320.0));
-                if let Some(message) = &d.error {
-                    ui.label(RichText::new(message).size(12.0).color(PALETTE.danger));
                 }
-                if let Some(status) = &d.status {
-                    ui.label(RichText::new(status).size(12.0).color(PALETTE.text_muted));
-                }
-                if let Some(draft) = d.scheme_draft.take() {
-                    let mut draft = draft;
-                    let mut commit = false;
-                    scheme_editor(ui, state, &mut draft, &mut commit);
-                    if draft.id.is_none() {
-                        ui.add_space(8.0);
-                        let ready = !draft.def.code.trim().is_empty()
-                            && !draft.def.name.trim().is_empty()
-                            && !draft.def.surfaces.is_empty();
-                        if settings::button(ui, ready, &t!("fm-create-scheme")).clicked() {
-                            let command = cmd::FinishSchemeCreate {
-                                code: draft.def.code.clone(),
-                                name: draft.def.name.clone(),
-                                surfaces: json!(draft.def.surfaces),
-                            };
-                            if let Some(out) = run(state, &mut d.error, command)
-                                && let Some(id) = out["id"].as_u64()
-                            {
-                                let id = FinishSchemeId(id);
-                                d.selected_scheme = Some(id);
-                                d.scheme_draft = state
-                                    .project()
-                                    .finish_scheme_by_id(id)
-                                    .cloned()
-                                    .map(|def| SchemeDraft { id: Some(id), def });
-                                d.revision = state.session.doc.revision();
-                                return;
-                            }
-                        }
-                        d.scheme_draft = Some(draft);
-                    } else {
-                        let committed = commit && commit_scheme(state, d, &draft);
-                        if !committed {
-                            d.scheme_draft = Some(draft);
-                        }
-                    }
-                } else {
-                    settings::empty_state(ui, Icon::FinishScheme, &t!("fm-select-scheme"));
-                }
-            });
-        });
+            },
+        );
     });
+    ui.add_space(6.0);
+    ui.horizontal_wrapped(|ui| {
+        if settings::button(ui, true, &t!("fm-new")).clicked() {
+            let code = unique_code("FS", state.project().finish_schemes.values().map(|p| p.code.clone()));
+            let def = FinishScheme {
+                id: FinishSchemeId(0),
+                uid: Uid::default(),
+                code,
+                name: t!("fm-new-scheme"),
+                surfaces: BTreeMap::new(),
+            };
+            d.scheme_draft = Some(SchemeDraft { id: None, def });
+            d.selected_scheme = None;
+            d.error = None;
+            d.status = None;
+        }
+        let can_dup = d.scheme_draft.as_ref().is_some_and(|p| p.id.is_some());
+        if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
+            && let Some(src) = d.scheme_draft.clone().filter(|p| p.id.is_some())
+        {
+            let code = unique_dup_code(&src.def.code, state.project().finish_schemes.values().map(|p| p.code.clone()));
+            let command =
+                cmd::FinishSchemeCreate { code, name: src.def.name.clone(), surfaces: json!(src.def.surfaces) };
+            if let Some(out) = run(state, &mut d.error, command)
+                && let Some(id) = out["id"].as_u64()
+            {
+                let id = FinishSchemeId(id);
+                d.selected_scheme = Some(id);
+                d.scheme_draft =
+                    state.project().finish_scheme_by_id(id).cloned().map(|def| SchemeDraft { id: Some(id), def });
+                d.status = None;
+                d.revision = state.session.doc.revision();
+            }
+        }
+        let can_del = d.scheme_draft.as_ref().is_some_and(|p| p.id.is_some());
+        if settings::button(ui, can_del, &t!("action-delete")).clicked()
+            && let Some(id) = d.scheme_draft.as_ref().and_then(|p| p.id)
+        {
+            let detached = state.project().finish_scheme_rooms(id).len();
+            if run(state, &mut d.error, cmd::FinishSchemeDelete { scheme: id.0 }).is_some() {
+                d.revision = state.session.doc.revision();
+                d.selected_scheme = first_scheme(state);
+                d.scheme_draft = d
+                    .selected_scheme
+                    .and_then(|id| state.project().finish_scheme_by_id(id).cloned())
+                    .map(|def| SchemeDraft { id: Some(def.id), def });
+                d.status = Some(t!("fm-scheme-detached", "count" => detached.to_string()));
+            }
+        }
+    });
+}
+
+fn schemes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
+    ui.set_width(ui.available_width());
+    if let Some(message) = &d.error {
+        ui.label(RichText::new(message).size(12.0).color(PALETTE.danger));
+    }
+    if let Some(status) = &d.status {
+        ui.label(RichText::new(status).size(12.0).color(PALETTE.text_muted));
+    }
+    if let Some(draft) = d.scheme_draft.take() {
+        let mut draft = draft;
+        let mut commit = false;
+        scheme_editor(ui, state, &mut draft, &mut commit);
+        if draft.id.is_none() {
+            ui.add_space(8.0);
+            let ready = !draft.def.code.trim().is_empty()
+                && !draft.def.name.trim().is_empty()
+                && !draft.def.surfaces.is_empty();
+            if settings::button(ui, ready, &t!("fm-create-scheme")).clicked() {
+                let command = cmd::FinishSchemeCreate {
+                    code: draft.def.code.clone(),
+                    name: draft.def.name.clone(),
+                    surfaces: json!(draft.def.surfaces),
+                };
+                if let Some(out) = run(state, &mut d.error, command)
+                    && let Some(id) = out["id"].as_u64()
+                {
+                    let id = FinishSchemeId(id);
+                    d.selected_scheme = Some(id);
+                    d.scheme_draft =
+                        state.project().finish_scheme_by_id(id).cloned().map(|def| SchemeDraft { id: Some(id), def });
+                    d.revision = state.session.doc.revision();
+                    return;
+                }
+            }
+            d.scheme_draft = Some(draft);
+        } else {
+            let committed = commit && commit_scheme(state, d, &draft);
+            if !committed {
+                d.scheme_draft = Some(draft);
+            }
+        }
+    } else {
+        settings::empty_state(ui, Icon::FinishScheme, &t!("fm-select-scheme"));
+    }
 }
 
 fn scheme_editor(ui: &mut Ui, state: &mut AppState, draft: &mut SchemeDraft, commit: &mut bool) {
