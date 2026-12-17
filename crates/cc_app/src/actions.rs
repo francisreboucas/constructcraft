@@ -114,6 +114,14 @@ pub fn new_schedule(state: &mut AppState, category: Category) -> Option<ViewId> 
     new_view(state, "schedule", None, Some(category))
 }
 
+/// Create the ready-made Room Finishing Schedule and open it.
+pub fn new_room_finishing_schedule(state: &mut AppState) -> Option<ViewId> {
+    let command = cc_engine::commands::schedule::RoomFinishingScheduleCreate { name: None };
+    let id = run(state, command).as_ref().and_then(view_id)?;
+    state.open_view(id);
+    Some(id)
+}
+
 pub fn new_sheet(state: &mut AppState) -> Option<ViewId> {
     new_view(state, "sheet", None, None)
 }

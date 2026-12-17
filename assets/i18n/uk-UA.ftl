@@ -5152,3 +5152,6 @@ fm-palette-use-scheme = Use scheme
 fm-palette-no-finishes = No finishes for this surface
 fm-palette-no-schemes = No schemes yet
 fm-palette-no-match = No matches
+default-room-finishing-schedule-name = Room Finishing Schedule
+action-room-finishing-schedule = Room Finishing Schedule
+cmd-desc-room-finishing-schedule = Create the Room Finishing Schedule with floor, wall, ceiling and base finish codes, descriptions and measured quantities.

@@ -1648,7 +1648,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
                 }
             }
         });
-        command_buttons(ui, state, &[UiCommand::Sheet, UiCommand::Revisions]);
+        command_buttons(ui, state, &[UiCommand::RoomFinishingSchedule, UiCommand::Sheet, UiCommand::Revisions]);
     });
     group(ui, t!("group-graphics"), |ui| {
         command_buttons(
