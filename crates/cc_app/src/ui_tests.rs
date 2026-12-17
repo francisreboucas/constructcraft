@@ -12513,3 +12513,206 @@ fn selected_pipes_get_a_trench_and_supports() {
     h.run();
     assert!(h.query_all_by_label(&t!("prop-trench-pipe-depth")).next().is_some(), "the width by the pipes");
 }
+
+fn room_palette_harness(state: AppState) -> Harness<'static, AppState> {
+    themed_harness(state, egui::vec2(380.0, 1600.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    })
+}
+
+fn room_ids(state: &AppState) -> Vec<cc_core::ElementId> {
+    state
+        .project()
+        .elements
+        .values()
+        .filter(|e| matches!(e.kind, cc_core::ElementKind::Room(_)))
+        .map(|e| e.id)
+        .collect()
+}
+
+#[test]
+fn the_room_palette_assigns_schemes_and_surfaces() {
+    use cc_core::ElementKind;
+    use cc_core::finish::SurfaceKind;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let floor = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z9A", "name": "Porcelain", "description": "Glossy white", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let vinyl = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z9B", "name": "Vinyl", "description": "qqvinyl warm grey", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z9C", "name": "Ceiling paint", "surface": "ceiling", "unit": "square_metre"}),
+    );
+    let scheme = run(
+        &mut state,
+        "finish_scheme_create",
+        serde_json::json!({"code": "Z9S", "name": "Standard", "surfaces": {"floor": floor}}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let room = room_ids(&state)[0];
+    run(&mut state, "room_finish_clear", serde_json::json!({"rooms": [room.0]}));
+    state.selection = [room].into_iter().collect();
+    let mut harness = room_palette_harness(state);
+    harness.run();
+    assert!(harness.query_by_label(&t!("section-finishes")).is_some(), "the Finishes section shows");
+    let value = |h: &Harness<'static, AppState>, label: &str| {
+        h.query_by_role_and_label(Role::ComboBox, label).and_then(|n| n.value().map(|v| v.to_string()))
+    };
+    assert_eq!(value(&harness, &t!("fm-scheme")).as_deref(), Some(t!("fm-not-set").as_str()));
+    assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some(t!("fm-not-set").as_str()));
+
+    // Floor picker: filtered to floor finishes, searchable; no ceiling finish listed.
+    let floor_label = t!("fm-surface-floor");
+    let floor_combo = harness.get_by_role_and_label(Role::ComboBox, &floor_label);
+    floor_combo.click();
+    harness.run();
+    assert!(harness.query_by_label("Z9A — Porcelain").is_some());
+    assert!(harness.query_by_label("Z9B — Vinyl").is_some());
+    assert!(harness.query_by_label("Z9C — Ceiling paint").is_none(), "only finishes of the surface");
+    let search_hint = t!("fm-search");
+    let search = harness
+        .query_all_by_role(Role::TextInput)
+        .find(|n| n.accesskit_node().placeholder() == Some(search_hint.as_str()))
+        .expect("picker search");
+    search.click();
+    harness.run();
+    harness.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).unwrap().type_text("qqvinyl");
+    harness.run();
+    assert!(harness.query_by_label("Z9A — Porcelain").is_none(), "filtered out");
+    harness.get_by_label("Z9B — Vinyl").click();
+    harness.run();
+    let depth = harness.state().session.doc.undo_depth();
+    let finishes = |h: &Harness<'static, AppState>| match &h.state().project().element(room).unwrap().kind {
+        ElementKind::Room(r) => r.finishes.clone(),
+        _ => panic!("room"),
+    };
+    assert_eq!(finishes(&harness).surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(vinyl)));
+
+    // Applying a scheme fills the surfaces; floor now resolves from the scheme.
+    harness.get_by_role_and_label(Role::ComboBox, &t!("fm-scheme")).click();
+    harness.run();
+    harness.get_by_label("Z9S — Standard").click();
+    harness.run();
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+    let f = finishes(&harness);
+    assert_eq!(f.scheme, Some(cc_core::FinishSchemeId(scheme)));
+    assert!(f.surfaces.is_empty());
+    assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some("Z9A — Porcelain"));
+    assert_eq!(value(&harness, &t!("fm-scheme")).as_deref(), Some("Z9S — Standard"));
+
+    // A surface pick overrides only that surface; "Use scheme" clears the override.
+    harness.get_by_role_and_label(Role::ComboBox, &t!("fm-surface-floor")).click();
+    harness.run();
+    harness.get_by_label("Z9B — Vinyl").click();
+    harness.run();
+    let f = finishes(&harness);
+    assert_eq!(f.scheme, Some(cc_core::FinishSchemeId(scheme)));
+    assert_eq!(f.surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(vinyl)));
+    harness.get_by_role_and_label(Role::ComboBox, &t!("fm-surface-floor")).click();
+    harness.run();
+    harness.get_by_label(&t!("fm-palette-use-scheme")).click();
+    harness.run();
+    let f = finishes(&harness);
+    assert!(f.surfaces.is_empty(), "the override is gone");
+    assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some("Z9A — Porcelain"));
+
+    // Clearing the Scheme row clears the scheme and its surfaces.
+    harness.get_by_role_and_label(Role::ComboBox, &t!("fm-scheme")).click();
+    harness.run();
+    harness.get_by_label(&t!("fm-not-set")).click();
+    harness.run();
+    assert!(finishes(&harness).is_empty());
+    assert_eq!(value(&harness, &t!("fm-scheme")).as_deref(), Some(t!("fm-not-set").as_str()));
+}
+
+#[test]
+fn the_room_palette_edits_several_rooms_in_one_step() {
+    use cc_core::ElementKind;
+    use cc_core::finish::{FinishSource, SurfaceKind};
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let rooms = room_ids(&state);
+    assert!(rooms.len() >= 2, "the sample has two rooms");
+    let (r1, r2) = (rooms[0], rooms[1]);
+    run(&mut state, "room_finish_clear", serde_json::json!({"rooms": [r1.0, r2.0]}));
+    let tile = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z8A", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let wood = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z8B", "name": "Wood", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let scheme = run(
+        &mut state,
+        "finish_scheme_create",
+        serde_json::json!({"code": "Z8S", "name": "Sample scheme", "surfaces": {"floor": tile}}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [r1.0], "scheme": scheme}));
+    state.selection = [r1, r2].into_iter().collect();
+    let mut harness = room_palette_harness(state);
+    harness.run();
+    let value = |h: &Harness<'static, AppState>, label: &str| {
+        h.query_by_role_and_label(Role::ComboBox, label).and_then(|n| n.value().map(|v| v.to_string()))
+    };
+    assert_eq!(value(&harness, &t!("fm-scheme")).as_deref(), Some(t!("props-varies").as_str()));
+    assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some(t!("props-varies").as_str()));
+    assert_eq!(value(&harness, &t!("fm-surface-wall")).as_deref(), Some(t!("fm-not-set").as_str()));
+
+    // One floor pick applies to both rooms in one undo step; r1 keeps its scheme and gets an override.
+    let depth = harness.state().session.doc.undo_depth();
+    harness.get_by_role_and_label(Role::ComboBox, &t!("fm-surface-floor")).click();
+    harness.run();
+    harness.get_by_label("Z8B — Wood").click();
+    harness.run();
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+    let room = |h: &Harness<'static, AppState>, id| match &h.state().project().element(id).unwrap().kind {
+        ElementKind::Room(r) => r.clone(),
+        _ => panic!("room"),
+    };
+    let (a, b) = (room(&harness, r1), room(&harness, r2));
+    assert_eq!(a.finishes.scheme, Some(cc_core::FinishSchemeId(scheme)));
+    assert_eq!(
+        a.finishes.resolved(harness.state().project(), &SurfaceKind::floor()),
+        Some((cc_core::FinishId(wood), FinishSource::Override))
+    );
+    assert_eq!(
+        b.finishes.resolved(harness.state().project(), &SurfaceKind::floor()),
+        Some((cc_core::FinishId(wood), FinishSource::Assigned))
+    );
+    // Choosing a scheme for both clears the override and applies it to r2 as well.
+    harness.get_by_role_and_label(Role::ComboBox, &t!("fm-scheme")).click();
+    harness.run();
+    harness.get_by_label("Z8S — Sample scheme").click();
+    harness.run();
+    let (a, b) = (room(&harness, r1), room(&harness, r2));
+    assert_eq!(a.finishes.scheme, Some(cc_core::FinishSchemeId(scheme)));
+    assert_eq!(b.finishes.scheme, Some(cc_core::FinishSchemeId(scheme)));
+    assert!(a.finishes.surfaces.is_empty() && b.finishes.surfaces.is_empty());
+    assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some("Z8A — Tile"));
+}

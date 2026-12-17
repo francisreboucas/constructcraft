@@ -35,6 +35,7 @@ mod drawing_fonts;
 mod engine_edit;
 mod fill_patterns_dialog;
 mod finish_manager;
+mod finish_palette;
 mod gestures;
 mod global_params_ui;
 mod gltf_export_ui;
