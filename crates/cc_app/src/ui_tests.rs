@@ -11805,3 +11805,48 @@ fn the_finish_manager_names_new_and_duplicated_items_uniquely() {
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
     harness.run();
 }
+
+#[test]
+fn the_finish_manager_follows_the_project_unit_for_base_finishes() {
+    let mut state = sample_state();
+    state.session.execute("units_set", serde_json::json!({"preset": "imperial"})).unwrap();
+    state
+        .session
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    assert!(
+        harness.query_all_by_role(Role::ComboBox).any(|n| n.value().as_deref() == Some("ft²")),
+        "area finishes show the project's area unit"
+    );
+    let floor = t!("fm-surface-floor");
+    harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(floor.as_str()))
+        .expect("surface combo")
+        .click();
+    harness.run();
+    harness.get_by_label(&t!("fm-surface-base")).click();
+    harness.run();
+    let finish = harness.state().project().finish_types.values().next().unwrap().clone();
+    assert_eq!(finish.surface, cc_core::finish::SurfaceKind::base());
+    assert_eq!(finish.unit, cc_core::finish::FinishUnit::Metre, "base switches to length");
+    assert!(
+        harness.query_all_by_role(Role::ComboBox).any(|n| n.value().as_deref() == Some("ft")),
+        "base finishes show the project's length unit"
+    );
+    let base = t!("fm-surface-base");
+    harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(base.as_str()))
+        .expect("surface combo")
+        .click();
+    harness.run();
+    harness.get_by_label(&t!("fm-surface-floor")).click();
+    harness.run();
+    let finish = harness.state().project().finish_types.values().next().unwrap().clone();
+    assert_eq!(finish.unit, cc_core::finish::FinishUnit::SquareMetre, "area switches back to area");
+    assert!(harness.query_all_by_role(Role::ComboBox).any(|n| n.value().as_deref() == Some("ft²")));
+}
