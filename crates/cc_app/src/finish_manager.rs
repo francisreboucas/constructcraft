@@ -32,6 +32,10 @@ const LIST_HEIGHT: f32 = 395.0;
 /// Fixed height of the details pane, so switching tabs or a selected finish
 /// does not resize the dialog.
 const DETAILS_HEIGHT: f32 = 430.0;
+/// Width of form text fields, matching the Materials dialog.
+const FIELD_WIDTH: f32 = 320.0;
+/// Width of form combo boxes, matching the Materials dialog.
+const COMBO_WIDTH: f32 = 200.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -359,6 +363,16 @@ fn surface_options() -> Vec<SurfaceKind> {
     [SurfaceKind::floor(), SurfaceKind::wall(), SurfaceKind::ceiling(), SurfaceKind::base()].into_iter().collect()
 }
 
+/// A two-column form grid laid out like the Materials dialog: a muted label
+/// column at least 150 wide and the control column.
+fn form_grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
+    egui::Grid::new(id).num_columns(2).spacing([12.0, 6.0]).min_col_width(150.0).show(ui, add);
+}
+
+fn form_label(ui: &mut Ui, label: &str) {
+    ui.label(crate::theme::muted(label.to_string()));
+}
+
 fn list_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
     let before = d.page;
     settings::tabs(
@@ -621,87 +635,16 @@ fn finish_editor(
     commit: &mut bool,
 ) {
     ui.set_width(ui.available_width());
-    egui::Grid::new("fm-finish-main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-        ui.label(t!("fm-code"));
-        if ui.add(TextEdit::singleline(&mut def.code).desired_width(220.0)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
-        ui.label(t!("fm-name"));
-        if ui.add(TextEdit::singleline(&mut def.name).desired_width(320.0)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
-        ui.label(t!("fm-description"));
-        if ui.add(TextEdit::multiline(&mut def.description).desired_rows(2).desired_width(360.0)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
-        ui.label(t!("fm-surface"));
-        let options = surface_options();
-        let mut chosen = def.surface.clone();
-        let before = chosen.clone();
-        egui::ComboBox::from_id_salt("fm-surface-combo").width(180.0).selected_text(surface_label(&chosen)).show_ui(
-            ui,
-            |ui| {
-                for option in &options {
-                    ui.selectable_value(&mut chosen, option.clone(), surface_label(option));
-                }
-            },
-        );
-        if chosen != before {
-            def.surface = chosen;
-            *commit = true;
-        }
-        ui.end_row();
-        ui.label(t!("fm-measured-in"));
-        let mut unit = def.unit;
-        let before = unit;
-        egui::ComboBox::from_id_salt("fm-unit-combo").width(140.0).selected_text(unit_label(unit)).show_ui(ui, |ui| {
-            for option in FinishUnit::ALL {
-                ui.selectable_value(&mut unit, option, unit_label(option));
-            }
-        });
-        if unit != before {
-            def.unit = unit;
-            *commit = true;
-        }
-        ui.end_row();
-    });
-    ui.add_space(8.0);
-
-    // Project material that represents the finish product
-    ui.label(RichText::new(t!("fm-material")).family(crate::theme::semibold()));
     let materials = material_names(state);
     let current = def.material.clone().unwrap_or_default();
     let mut chosen = current.clone();
-    egui::ComboBox::from_id_salt("fm-finish-material")
-        .width(220.0)
-        .selected_text(if chosen.is_empty() { t!("fm-not-set") } else { chosen.clone() })
-        .show_ui(ui, |ui| {
-            ui.selectable_value(&mut chosen, String::new(), t!("fm-not-set"));
-            for name in &materials {
-                ui.selectable_value(&mut chosen, name.clone(), name);
-            }
-        });
-    if chosen != current {
-        def.material = if chosen.is_empty() { None } else { Some(chosen) };
-        *commit = true;
-    }
-    if materials.is_empty() {
-        ui.label(RichText::new(t!("fm-no-materials")).size(11.5).color(PALETTE.text_muted));
-    }
-    if let Some(m) = def.material.as_deref().and_then(|name| state.project().material(name)) {
-        ui.label(
-            RichText::new(format!(
-                "{}: {}  •  {}: {}",
-                t!("fm-material-class"),
-                tr(m.identity.class.key()),
-                t!("fm-appearance"),
-                tr(m.appearance.finish.key())
-            ))
-            .size(11.5)
-            .color(PALETTE.text_muted),
+    let material_info = def.material.as_deref().and_then(|name| state.project().material(name)).map(|m| {
+        let details = format!(
+            "{}: {}  •  {}: {}",
+            t!("fm-material-class"),
+            tr(m.identity.class.key()),
+            t!("fm-appearance"),
+            tr(m.appearance.finish.key())
         );
         let mut product = Vec::new();
         if !m.identity.manufacturer.is_empty() {
@@ -713,9 +656,90 @@ fn finish_editor(
         if !m.identity.url.is_empty() {
             product.push(m.identity.url.clone());
         }
-        if !product.is_empty() {
-            ui.label(RichText::new(product.join(" · ")).size(11.0).color(PALETTE.text_muted));
+        (details, product.join(" · "))
+    });
+    form_grid(ui, "fm-finish-main", |ui| {
+        form_label(ui, &t!("fm-code"));
+        if ui.add(TextEdit::singleline(&mut def.code).desired_width(FIELD_WIDTH)).lost_focus() {
+            *commit = true;
         }
+        ui.end_row();
+        form_label(ui, &t!("fm-name"));
+        if ui.add(TextEdit::singleline(&mut def.name).desired_width(FIELD_WIDTH)).lost_focus() {
+            *commit = true;
+        }
+        ui.end_row();
+        form_label(ui, &t!("fm-description"));
+        if ui.add(TextEdit::multiline(&mut def.description).desired_rows(2).desired_width(FIELD_WIDTH)).lost_focus() {
+            *commit = true;
+        }
+        ui.end_row();
+        form_label(ui, &t!("fm-surface"));
+        let options = surface_options();
+        let mut chosen_surface = def.surface.clone();
+        let before = chosen_surface.clone();
+        egui::ComboBox::from_id_salt("fm-surface-combo")
+            .width(COMBO_WIDTH)
+            .selected_text(surface_label(&chosen_surface))
+            .show_ui(ui, |ui| {
+                for option in &options {
+                    ui.selectable_value(&mut chosen_surface, option.clone(), surface_label(option));
+                }
+            });
+        if chosen_surface != before {
+            def.surface = chosen_surface;
+            *commit = true;
+        }
+        ui.end_row();
+        form_label(ui, &t!("fm-measured-in"));
+        let mut unit = def.unit;
+        let before = unit;
+        egui::ComboBox::from_id_salt("fm-unit-combo").width(COMBO_WIDTH).selected_text(unit_label(unit)).show_ui(
+            ui,
+            |ui| {
+                for option in FinishUnit::ALL {
+                    ui.selectable_value(&mut unit, option, unit_label(option));
+                }
+            },
+        );
+        if unit != before {
+            def.unit = unit;
+            *commit = true;
+        }
+        ui.end_row();
+        form_label(ui, &t!("fm-material"));
+        egui::ComboBox::from_id_salt("fm-finish-material")
+            .width(COMBO_WIDTH)
+            .selected_text(if chosen.is_empty() { t!("fm-not-set") } else { chosen.clone() })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut chosen, String::new(), t!("fm-not-set"));
+                for name in &materials {
+                    ui.selectable_value(&mut chosen, name.clone(), name);
+                }
+            });
+        ui.end_row();
+    });
+    if chosen != current {
+        def.material = if chosen.is_empty() { None } else { Some(chosen) };
+        *commit = true;
+    }
+    if materials.is_empty() || material_info.is_some() {
+        form_grid(ui, "fm-finish-material-info", |ui| {
+            ui.label("");
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                if materials.is_empty() {
+                    ui.label(RichText::new(t!("fm-no-materials")).size(11.5).color(PALETTE.text_muted));
+                }
+                if let Some((details, product)) = &material_info {
+                    ui.label(RichText::new(details).size(11.5).color(PALETTE.text_muted));
+                    if !product.is_empty() {
+                        ui.label(RichText::new(product).size(11.0).color(PALETTE.text_muted));
+                    }
+                }
+            });
+            ui.end_row();
+        });
     }
     ui.add_space(8.0);
 
@@ -1152,14 +1176,14 @@ fn schemes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialo
 
 fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, commit: &mut bool) {
     ui.set_width(ui.available_width());
-    egui::Grid::new("fm-scheme-main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-        ui.label(t!("fm-code"));
-        if ui.add(TextEdit::singleline(&mut def.code).desired_width(220.0)).lost_focus() {
+    form_grid(ui, "fm-scheme-main", |ui| {
+        form_label(ui, &t!("fm-code"));
+        if ui.add(TextEdit::singleline(&mut def.code).desired_width(FIELD_WIDTH)).lost_focus() {
             *commit = true;
         }
         ui.end_row();
-        ui.label(t!("fm-name"));
-        if ui.add(TextEdit::singleline(&mut def.name).desired_width(320.0)).lost_focus() {
+        form_label(ui, &t!("fm-name"));
+        if ui.add(TextEdit::singleline(&mut def.name).desired_width(FIELD_WIDTH)).lost_focus() {
             *commit = true;
         }
         ui.end_row();
@@ -1176,9 +1200,9 @@ fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, comm
         list.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
         list.into_iter().map(|f| (f.id, format!("{} — {}", f.code, f.name))).collect()
     };
-    for surface in surfaces {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(surface_label(&surface)).strong());
+    form_grid(ui, "fm-scheme-surfaces", |ui| {
+        for surface in surfaces {
+            form_label(ui, &surface_label(&surface));
             let current = def.surfaces.get(&surface).copied().unwrap_or(FinishId(0));
             let mut chosen = current;
             let label = finishes
@@ -1187,7 +1211,7 @@ fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, comm
                 .map(|(_, l)| l.clone())
                 .unwrap_or_else(|| t!("fm-not-set"));
             egui::ComboBox::from_id_salt(("fm-pkg-surface", surface.as_str()))
-                .width(280.0)
+                .width(COMBO_WIDTH)
                 .selected_text(label)
                 .show_ui(ui, |ui| {
                     ui.selectable_value(&mut chosen, FinishId(0), t!("fm-not-set"));
@@ -1205,8 +1229,9 @@ fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, comm
                 }
                 *commit = true;
             }
-        });
-    }
+            ui.end_row();
+        }
+    });
     ui.add_space(8.0);
     let rooms = state.project().finish_scheme_rooms(def.id).len();
     ui.label(RichText::new(t!("fm-scheme-used-by", "count" => rooms.to_string())).size(11.5).color(PALETTE.text_muted));
