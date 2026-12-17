@@ -985,6 +985,20 @@ mod tests {
         }
     }
 
+    /// Every built-in icon draws white ink, so its layer takes the theme's
+    /// ink tone instead of an SVG color such as `currentColor` (black).
+    #[test]
+    fn every_icon_draws_white_ink() {
+        for icon in Icon::ALL {
+            let source = icon.source();
+            assert!(!source.contains("currentColor"), "{icon:?} uses currentColor");
+            let image = rasterize(icon, Layer::Ink, 20).unwrap_or_else(|| panic!("{icon:?} does not rasterize"));
+            for p in image.pixels.iter().filter(|p| p.a() > 0) {
+                assert_eq!((p.r(), p.g(), p.b()), (p.a(), p.a(), p.a()), "{icon:?} ink is not white");
+            }
+        }
+    }
+
     /// Soft fills rasterize too, also when the filled path already sets its stroke.
     #[test]
     fn every_soft_fill_rasterizes() {
