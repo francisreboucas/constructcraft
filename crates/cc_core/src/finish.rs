@@ -22,7 +22,7 @@ pub const MAX_ATTRIBUTES: usize = 100;
 pub const MAX_LAYERS: usize = 50;
 /// Longest surface slug, in characters.
 pub const MAX_SURFACE_LEN: usize = 32;
-/// Longest code, name, attribute name or short text, in characters.
+/// Longest name, attribute name or short text, in characters.
 pub const MAX_TEXT: usize = 200;
 /// Longest description, note or source, in characters.
 pub const MAX_DESCRIPTION: usize = 1000;
@@ -435,7 +435,6 @@ pub struct FinishDef {
     pub id: FinishId,
     #[serde(default)]
     pub uid: Uid,
-    pub code: String,
     pub name: String,
     #[serde(default)]
     pub description: String,
@@ -457,12 +456,6 @@ impl FinishDef {
     pub fn validate(&self) -> Result<(), String> {
         if surface_slug_invalid(&self.surface) {
             return Err(format!("the surface kind '{}' is not a valid slug", self.surface));
-        }
-        if self.code.trim().is_empty() {
-            return Err("the finish code is empty".into());
-        }
-        if self.code.chars().count() > MAX_TEXT {
-            return Err(format!("the finish code is longer than {MAX_TEXT} characters"));
         }
         if self.name.trim().is_empty() {
             return Err("the finish name is empty".into());
@@ -546,9 +539,7 @@ impl FinishDef {
             self.uid = Uid::generate();
             repairs += 1;
         }
-        repairs += trim_text(&mut self.code);
         repairs += trim_text(&mut self.name);
-        repairs += truncate_text(&mut self.code, MAX_TEXT);
         repairs += truncate_text(&mut self.name, MAX_TEXT);
         repairs += truncate_text(&mut self.description, MAX_DESCRIPTION);
         if let Some(name) = &mut self.material {
@@ -594,7 +585,6 @@ pub struct FinishScheme {
     pub id: FinishSchemeId,
     #[serde(default)]
     pub uid: Uid,
-    pub code: String,
     pub name: String,
     #[serde(default)]
     pub surfaces: BTreeMap<SurfaceKind, FinishId>,
@@ -607,12 +597,6 @@ impl FinishScheme {
     }
 
     fn validate_against(&self, finishes: &BTreeMap<FinishId, FinishDef>) -> Result<(), String> {
-        if self.code.trim().is_empty() {
-            return Err("the scheme code is empty".into());
-        }
-        if self.code.chars().count() > MAX_TEXT {
-            return Err(format!("the scheme code is longer than {MAX_TEXT} characters"));
-        }
         if self.name.trim().is_empty() {
             return Err("the scheme name is empty".into());
         }
@@ -630,7 +614,7 @@ impl FinishScheme {
                 return Err(format!("the scheme refers to the missing finish {}", finish.0));
             };
             if def.surface != *surface {
-                return Err(format!("the finish '{}' is for surface '{}', not '{}'", def.code, def.surface, surface));
+                return Err(format!("the finish '{}' is for surface '{}', not '{}'", def.name, def.surface, surface));
             }
         }
         Ok(())
@@ -642,9 +626,7 @@ impl FinishScheme {
             self.uid = Uid::generate();
             repairs += 1;
         }
-        repairs += trim_text(&mut self.code);
         repairs += trim_text(&mut self.name);
-        repairs += truncate_text(&mut self.code, MAX_TEXT);
         repairs += truncate_text(&mut self.name, MAX_TEXT);
         let before = self.surfaces.len();
         self.surfaces.retain(|surface, finish| {
@@ -755,6 +737,27 @@ fn surface_slug_invalid(kind: &SurfaceKind) -> bool {
     !surface_slug_ok(kind)
 }
 
+/// A name not yet in `taken` (case-insensitive), adding ` 2`, ` 3`… and
+/// keeping within [`MAX_TEXT`] when it repeats.
+fn unique_name(base: &str, taken: &mut BTreeSet<String>) -> String {
+    let base = base.trim();
+    if taken.insert(base.to_lowercase()) {
+        return base.to_string();
+    }
+    for n in 2..100_000 {
+        let suffix = format!(" {n}");
+        let keep = MAX_TEXT.saturating_sub(suffix.chars().count());
+        let stem: String = base.chars().take(keep).collect();
+        let candidate = format!("{stem}{suffix}");
+        if taken.insert(candidate.to_lowercase()) {
+            return candidate;
+        }
+    }
+    let fallback: String = format!("{} copy", base.chars().take(MAX_TEXT.saturating_sub(5)).collect::<String>());
+    taken.insert(fallback.to_lowercase());
+    fallback
+}
+
 fn trim_text(text: &mut String) -> usize {
     let trimmed = text.trim();
     if trimmed.len() == text.len() {
@@ -779,18 +782,8 @@ impl Project {
         self.finish_types.get(&id)
     }
 
-    pub fn finish_by_code(&self, code: &str) -> Option<&FinishDef> {
-        let code = code.trim();
-        self.finish_types.values().find(|f| f.code.eq_ignore_ascii_case(code))
-    }
-
     pub fn finish_scheme_by_id(&self, id: FinishSchemeId) -> Option<&FinishScheme> {
         self.finish_schemes.get(&id)
-    }
-
-    pub fn finish_scheme_by_code(&self, code: &str) -> Option<&FinishScheme> {
-        let code = code.trim();
-        self.finish_schemes.values().find(|p| p.code.eq_ignore_ascii_case(code))
     }
 
     /// Rooms and schemes that directly use finish `id`.
@@ -847,17 +840,17 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     project.finish_surfaces.retain(surface_slug_ok);
     repairs += before - project.finish_surfaces.len();
 
-    // Definitions: valid fields, unique ids/codes, limits; material references
-    // must name project materials.
+    // Definitions: valid fields and limits; material references must name
+    // project materials. Names are made unique below instead of dropping
+    // records, so old rooms and schemes keep their finishes.
     let material_names: BTreeSet<String> = project.materials.iter().map(|m| m.name.clone()).collect();
-    let mut seen_codes = BTreeSet::new();
     let mut material_fixes = 0usize;
     let before = project.finish_types.len();
     project.finish_types.retain(|id, def| {
         def.id = *id;
         def.repair();
         material_fixes += def.repair_material_refs(&material_names);
-        def.validate().is_ok() && seen_codes.insert(def.code.to_lowercase())
+        def.validate().is_ok()
     });
     repairs += before - project.finish_types.len() + material_fixes;
     if project.finish_types.len() > MAX_FINISHES {
@@ -871,6 +864,16 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     for id in ids {
         if let Some(def) = project.finish_types.get_mut(&id) {
             repairs += def.repair();
+        }
+    }
+    let mut seen_names = BTreeSet::new();
+    for id in project.finish_types.keys().copied().collect::<Vec<_>>() {
+        if let Some(def) = project.finish_types.get_mut(&id) {
+            let unique = unique_name(&def.name, &mut seen_names);
+            if unique != def.name {
+                def.name = unique;
+                repairs += 1;
+            }
         }
     }
     // Ensure build-up identities exist and are unique after repair.
@@ -905,10 +908,10 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
             repairs += 1;
         }
     }
-    // Schemes: drop dangling / mismatched entries, duplicate codes and empty schemes.
+    // Schemes: drop dangling / mismatched entries, invalid schemes and empty
+    // schemes; duplicate names are made unique below.
     let finishes = project.finish_types.clone();
     let schemes = &mut project.finish_schemes;
-    let mut seen_pkg = BTreeSet::new();
     let mut drop_pkgs = Vec::new();
     for (id, scheme) in schemes.iter_mut() {
         scheme.id = *id;
@@ -920,8 +923,7 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
         if scheme.validate_against(&finishes).is_ok() {
             repairs += scheme.repair(&finishes);
         }
-        let ok = scheme.validate_against(&finishes).is_ok() && seen_pkg.insert(scheme.code.to_lowercase());
-        if !ok {
+        if scheme.validate_against(&finishes).is_err() {
             drop_pkgs.push(*id);
         }
     }
@@ -940,6 +942,16 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     for id in pkg_ids {
         if let Some(scheme) = schemes.get_mut(&id) {
             repairs += scheme.repair(&finishes);
+        }
+    }
+    let mut seen_scheme_names = BTreeSet::new();
+    for id in schemes.keys().copied().collect::<Vec<_>>() {
+        if let Some(scheme) = schemes.get_mut(&id) {
+            let unique = unique_name(&scheme.name, &mut seen_scheme_names);
+            if unique != scheme.name {
+                scheme.name = unique;
+                repairs += 1;
+            }
         }
     }
     let schemes = project.finish_schemes.clone();
@@ -985,12 +997,11 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
 mod tests {
     use super::*;
 
-    fn def(code: &str, surface: &str) -> FinishDef {
+    fn def(name: &str, surface: &str) -> FinishDef {
         FinishDef {
             id: FinishId(1),
             uid: Uid::generate(),
-            code: code.into(),
-            name: "Tile".into(),
+            name: name.into(),
             description: String::new(),
             surface: SurfaceKind::parse(surface).unwrap_or_else(SurfaceKind::floor),
             unit: FinishUnit::SquareMetre,
@@ -1075,10 +1086,9 @@ mod tests {
     fn finish_validation_rejects_bad_fields() {
         let mut d = def("T1", "floor");
         assert!(d.validate().is_ok());
-        d.code = " ".into();
-        assert!(d.validate().is_err());
-        d.code = "T1".into();
         d.name = String::new();
+        assert!(d.validate().is_err());
+        d.name = " ".into();
         assert!(d.validate().is_err());
         let mut other = def("T2", "floor");
         other.attributes = vec![
@@ -1130,7 +1140,6 @@ mod tests {
             FinishScheme {
                 id: FinishSchemeId(1),
                 uid: Uid::default(),
-                code: "P1".into(),
                 name: "Good".into(),
                 surfaces: BTreeMap::from([(SurfaceKind::floor(), FinishId(10))]),
             },
@@ -1140,7 +1149,6 @@ mod tests {
             FinishScheme {
                 id: FinishSchemeId(2),
                 uid: Uid::default(),
-                code: "P2".into(),
                 name: "Dangling".into(),
                 surfaces: BTreeMap::from([(SurfaceKind::floor(), FinishId(999))]),
             },
@@ -1148,9 +1156,11 @@ mod tests {
         p.finish_surfaces.insert(SurfaceKind("Bad Slug".into()));
         let repairs = p.repair();
         assert!(repairs > 0);
-        assert_eq!(p.finish_types.len(), 1);
+        assert_eq!(p.finish_types.len(), 2, "duplicate names are made unique, not dropped");
         let kept = p.finish_types.get(&FinishId(10)).unwrap();
-        assert_eq!(kept.code, "T1");
+        assert_eq!(kept.name, "T1");
+        let renamed = p.finish_types.get(&FinishId(11)).unwrap();
+        assert_eq!(renamed.name, "t1 2");
         let build = kept.build_up.as_ref().unwrap();
         assert!(build.id.0 > 0);
         assert!(!build.uid.is_nil());
@@ -1173,7 +1183,6 @@ mod tests {
         let mut scheme = FinishScheme {
             id: FinishSchemeId(1),
             uid: Uid::generate(),
-            code: "STD".into(),
             name: "Standard".into(),
             surfaces: BTreeMap::from([(SurfaceKind::floor(), FinishId(1)), (SurfaceKind::wall(), FinishId(2))]),
         };
@@ -1256,5 +1265,12 @@ mod tests {
         let attr = serde_json::to_string(&d.attributes[0]).unwrap_or_default();
         assert!(attr.contains("\"type\":\"number\""));
         assert!(attr.contains("\"unit\":\"mm\""));
+        // Files written before the code field was dropped still read.
+        let mut old = serde_json::to_value(&d).unwrap_or_default();
+        if let Some(obj) = old.as_object_mut() {
+            obj.insert("code".into(), serde_json::json!("T1"));
+        }
+        let back: FinishDef = serde_json::from_value(old).unwrap_or_else(|_| def("X", "floor"));
+        assert_eq!(back, d);
     }
 }

@@ -87,26 +87,26 @@ fn parse_surfaces(value: &Value) -> Result<BTreeMap<SurfaceKind, FinishId>> {
     serde_json::from_value(value.clone()).map_err(|e| EngineError::invalid(format!("wrong_surface: {e}")))
 }
 
-fn check_finish_code(p: &cc_core::Project, code: &str, except: Option<FinishId>) -> Result<String> {
-    let code = code.trim();
-    if code.is_empty() {
-        return Err(EngineError::invalid("empty_code: the finish code is empty"));
+fn check_finish_name(p: &cc_core::Project, name: &str, except: Option<FinishId>) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(EngineError::invalid("empty_name: the finish name is empty"));
     }
-    if p.finish_types.values().any(|f| f.code.eq_ignore_ascii_case(code) && Some(f.id) != except) {
-        return Err(EngineError::invalid(format!("duplicate_code: the finish code '{code}' is already used")));
+    if p.finish_types.values().any(|f| f.name.eq_ignore_ascii_case(name) && Some(f.id) != except) {
+        return Err(EngineError::invalid(format!("duplicate_name: the finish name '{name}' is already used")));
     }
-    Ok(code.to_string())
+    Ok(name.to_string())
 }
 
-fn check_scheme_code(p: &cc_core::Project, code: &str, except: Option<FinishSchemeId>) -> Result<String> {
-    let code = code.trim();
-    if code.is_empty() {
-        return Err(EngineError::invalid("empty_code: the scheme code is empty"));
+fn check_scheme_name(p: &cc_core::Project, name: &str, except: Option<FinishSchemeId>) -> Result<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(EngineError::invalid("empty_name: the scheme name is empty"));
     }
-    if p.finish_schemes.values().any(|f| f.code.eq_ignore_ascii_case(code) && Some(f.id) != except) {
-        return Err(EngineError::invalid(format!("duplicate_code: the scheme code '{code}' is already used")));
+    if p.finish_schemes.values().any(|f| f.name.eq_ignore_ascii_case(name) && Some(f.id) != except) {
+        return Err(EngineError::invalid(format!("duplicate_name: the scheme name '{name}' is already used")));
     }
-    Ok(code.to_string())
+    Ok(name.to_string())
 }
 
 fn resolve_material(p: &cc_core::Project, r: &Ref) -> Result<String> {
@@ -161,14 +161,13 @@ fn scheme_json(p: &cc_core::Project, scheme: &FinishScheme) -> Value {
         .surfaces
         .iter()
         .map(|(surface, id)| {
-            let details = p.finish_by_id(*id).map(|f| json!({"id": id.0, "code": f.code, "name": f.name}));
+            let details = p.finish_by_id(*id).map(|f| json!({"id": id.0, "name": f.name}));
             (surface.as_str().to_string(), details.unwrap_or_else(|| json!({"id": id.0})))
         })
         .collect();
     json!({
         "id": scheme.id.0,
         "uid": scheme.uid.to_string(),
-        "code": scheme.code,
         "name": scheme.name,
         "surfaces": surfaces,
         "rooms": p.finish_scheme_rooms(scheme.id).len(),
@@ -180,7 +179,6 @@ fn finish_summary(p: &cc_core::Project, def: &FinishDef) -> Value {
     json!({
         "id": def.id.0,
         "uid": def.uid.to_string(),
-        "code": def.code,
         "name": def.name,
         "description": def.description,
         "surface": def.surface.as_str(),
@@ -198,7 +196,7 @@ fn used_by_json(p: &cc_core::Project, users: &FinishUsers) -> Value {
         .schemes
         .iter()
         .filter_map(|id| p.finish_scheme_by_id(*id))
-        .map(|scheme| json!({"id": scheme.id.0, "code": scheme.code, "name": scheme.name}))
+        .map(|scheme| json!({"id": scheme.id.0, "name": scheme.name}))
         .collect();
     json!({
         "rooms": users.rooms.iter().map(|id| id.0).collect::<Vec<_>>(),
@@ -211,7 +209,7 @@ fn room_finishes_json(p: &cc_core::Project, room: &cc_core::Room) -> Value {
         .finishes
         .scheme
         .and_then(|id| p.finish_scheme_by_id(id))
-        .map(|scheme| json!({"id": scheme.id.0, "code": scheme.code, "name": scheme.name}));
+        .map(|scheme| json!({"id": scheme.id.0, "name": scheme.name}));
     let mut surfaces = serde_json::Map::new();
     for surface in room.finishes.surfaces_used(p) {
         if let Some((id, source)) = room.finishes.resolved(p, &surface)
@@ -220,7 +218,7 @@ fn room_finishes_json(p: &cc_core::Project, room: &cc_core::Room) -> Value {
             surfaces.insert(
                 surface.as_str().to_string(),
                 json!({
-                    "finish": {"id": id.0, "code": def.code, "name": def.name},
+                    "finish": {"id": id.0, "name": def.name},
                     "source": source.code(),
                 }),
             );
@@ -251,8 +249,8 @@ fn validate_rooms(p: &cc_core::Project, rooms: &[u64]) -> Result<Vec<ElementId>>
     Ok(ids)
 }
 
-/// The project's finish definitions: id, code, name, description, surface,
-/// unit, counts of attributes/build-ups/rooms/schemes.
+/// The project's finish definitions: id, name, description, surface, unit,
+/// counts of attributes/build-ups/rooms/schemes.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct FinishList {}
@@ -263,15 +261,15 @@ impl Command for FinishList {
     fn run(self, s: &mut Session) -> Result<Value> {
         let p = s.project();
         let mut defs: Vec<&FinishDef> = p.finish_types.values().collect();
-        defs.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        defs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
         Ok(json!({ "finishes": defs.iter().map(|d| finish_summary(p, d)).collect::<Vec<_>>() }))
     }
 }
 
-/// One finish definition in full (code, name, description, surface, unit,
-/// optional project material name, attributes, build_up with its layers and
-/// their project material names), plus the `used_by` rooms and schemes that
-/// refer to it.
+/// One finish definition in full (name, description, surface, unit, optional
+/// project material name, attributes, build_up with its layers and their
+/// project material names), plus the `used_by` rooms and schemes that refer
+/// to it.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishGet {
@@ -294,19 +292,17 @@ impl Command for FinishGet {
     }
 }
 
-/// Create a finish definition. Required: unique non-empty `code`,
-/// non-empty `name`, valid `surface` slug, and `unit`. Optional: `material`
-/// (a project material name or index for the finish product), `description`,
-/// typed `attributes` (`[{name, value: {type, value, unit?}, definition?,
-/// source?, allowed?, min?, max?}]`), and `build_up` (`{layers: [{name,
-/// role?, thickness?, material?, note?}]}`, substrate first, where each
-/// layer's `material` names a project material). Returns the new `id`.
+/// Create a finish definition. Required: unique non-empty `name`, valid
+/// `surface` slug, and `unit`. Optional: `material` (a project material name
+/// or index for the finish product), `description`, typed `attributes`
+/// (`[{name, value: {type, value, unit?}, definition?, source?, allowed?,
+/// min?, max?}]`), and `build_up` (`{layers: [{name, role?, thickness?,
+/// material?, note?}]}`, substrate first, where each layer's `material`
+/// names a project material). Returns the new `id`.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishCreate {
-    /// Unique finish code, e.g. `T1`.
-    pub code: String,
-    /// Finish name.
+    /// Unique finish name.
     pub name: String,
     /// Surface kind slug: `floor`, `wall`, `ceiling`, `base` or a custom slug.
     pub surface: String,
@@ -335,12 +331,8 @@ impl Command for FinishCreate {
                 "limit_exceeded: a project has at most {MAX_FINISHES} finishes"
             )));
         }
-        let code = check_finish_code(p, &self.code, None)?;
+        let name = check_finish_name(p, &self.name, None)?;
         let surface = parse_surface(&self.surface)?;
-        let name = self.name.trim();
-        if name.is_empty() {
-            return Err(EngineError::invalid("empty_name: the finish name is empty"));
-        }
         let material = match &self.material {
             Some(r) => Some(resolve_material(p, r)?),
             None => None,
@@ -348,8 +340,7 @@ impl Command for FinishCreate {
         let mut def = FinishDef {
             id: FinishId(0),
             uid: Uid::generate(),
-            code,
-            name: name.to_string(),
+            name,
             description: self.description.unwrap_or_default(),
             surface: surface.clone(),
             unit: unit_of(self.unit),
@@ -390,10 +381,7 @@ impl Command for FinishCreate {
 pub struct FinishSet {
     /// Finish id.
     pub finish: u64,
-    /// New unique code.
-    #[serde(default)]
-    pub code: Option<String>,
-    /// New name.
+    /// New unique name.
     #[serde(default)]
     pub name: Option<String>,
     /// New description (`""` clears).
@@ -424,15 +412,8 @@ impl Command for FinishSet {
         let p = s.project();
         let old = p.finish_by_id(id).ok_or_else(|| EngineError::not_found("finish"))?;
         let mut def = old.clone();
-        if let Some(code) = &self.code {
-            def.code = check_finish_code(p, code, Some(id))?;
-        }
         if let Some(name) = &self.name {
-            let name = name.trim();
-            if name.is_empty() {
-                return Err(EngineError::invalid("empty_name: the finish name is empty"));
-            }
-            def.name = name.to_string();
+            def.name = check_finish_name(p, name, Some(id))?;
         }
         if let Some(description) = &self.description {
             def.description = description.clone();
@@ -478,7 +459,6 @@ impl Command for FinishSet {
         canonicalize_materials(p, &mut def)?;
         validate_finish(p, &def)?;
         let surface = def.surface.clone();
-        let code = def.code.clone();
         let pending_build = build_up_given && def.build_up.as_ref().is_some_and(|b| b.id.0 == 0);
         edit(s, t!("tx-finish-set"), |e| {
             let dbg = def.clone();
@@ -491,7 +471,7 @@ impl Command for FinishSet {
             e.finish_types_mut().insert(id, def);
             Ok(())
         })?;
-        Ok(json!({ "finish": id.0, "code": code }))
+        Ok(json!({ "finish": id.0 }))
     }
 }
 
@@ -528,7 +508,7 @@ impl Command for FinishDelete {
                 let names: Vec<String> = parts.into_iter().flatten().collect();
                 return Err(EngineError::rejected(format!(
                     "in_use: finish {} is used by {}; give replace_with to reassign it",
-                    def.code,
+                    def.name,
                     names.join(" and ")
                 )));
             };
@@ -541,7 +521,7 @@ impl Command for FinishDelete {
             if rd.surface != def.surface {
                 return Err(EngineError::invalid(format!(
                     "wrong_surface: replacement {} is for surface '{}', not '{}'",
-                    rd.code, rd.surface, def.surface
+                    rd.name, rd.surface, def.surface
                 )));
             }
         }
@@ -576,8 +556,8 @@ impl Command for FinishDelete {
     }
 }
 
-/// The project's finish schemes, sorted by code: id, code, name, each
-/// surface's finish (id, code, name) and the number of rooms following it.
+/// The project's finish schemes, sorted by name: id, name, each surface's
+/// finish (id, name) and the number of rooms following it.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct FinishSchemeList {}
@@ -588,7 +568,7 @@ impl Command for FinishSchemeList {
     fn run(self, s: &mut Session) -> Result<Value> {
         let p = s.project();
         let mut schemes: Vec<&FinishScheme> = p.finish_schemes.values().collect();
-        schemes.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        schemes.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
         Ok(json!({ "schemes": schemes.iter().map(|scheme| scheme_json(p, scheme)).collect::<Vec<_>>() }))
     }
 }
@@ -599,9 +579,7 @@ impl Command for FinishSchemeList {
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishSchemeCreate {
-    /// Unique scheme code.
-    pub code: String,
-    /// Scheme name.
+    /// Unique scheme name.
     pub name: String,
     /// Surface kind slug to finish id.
     pub surfaces: Value,
@@ -615,14 +593,9 @@ impl Command for FinishSchemeCreate {
         if p.finish_schemes.len() >= MAX_SCHEMES {
             return Err(EngineError::rejected(format!("limit_exceeded: a project has at most {MAX_SCHEMES} schemes")));
         }
-        let code = check_scheme_code(p, &self.code, None)?;
-        let name = self.name.trim();
-        if name.is_empty() {
-            return Err(EngineError::invalid("empty_name: the scheme name is empty"));
-        }
+        let name = check_scheme_name(p, &self.name, None)?;
         let surfaces = parse_surfaces(&self.surfaces)?;
-        let scheme =
-            FinishScheme { id: FinishSchemeId(0), uid: Uid::generate(), code, name: name.to_string(), surfaces };
+        let scheme = FinishScheme { id: FinishSchemeId(0), uid: Uid::generate(), name, surfaces };
         validate_scheme(p, &scheme)?;
         let pkgs_surfaces: Vec<SurfaceKind> = scheme.surfaces.keys().cloned().collect();
         let id = edit(s, t!("tx-finish-scheme-create"), |e| {
@@ -647,10 +620,7 @@ impl Command for FinishSchemeCreate {
 pub struct FinishSchemeSet {
     /// Scheme id.
     pub scheme: u64,
-    /// New unique scheme code.
-    #[serde(default)]
-    pub code: Option<String>,
-    /// New scheme name.
+    /// New unique scheme name.
     #[serde(default)]
     pub name: Option<String>,
     /// New surface kind slug to finish id mapping.
@@ -666,15 +636,8 @@ impl Command for FinishSchemeSet {
         let p = s.project();
         let old = p.finish_scheme_by_id(id).ok_or_else(|| EngineError::not_found("finish scheme"))?;
         let mut scheme = old.clone();
-        if let Some(code) = &self.code {
-            scheme.code = check_scheme_code(p, code, Some(id))?;
-        }
         if let Some(name) = &self.name {
-            let name = name.trim();
-            if name.is_empty() {
-                return Err(EngineError::invalid("empty_name: the scheme name is empty"));
-            }
-            scheme.name = name.to_string();
+            scheme.name = check_scheme_name(p, name, Some(id))?;
         }
         if let Some(v) = &self.surfaces {
             scheme.surfaces = parse_surfaces(v)?;
@@ -783,7 +746,7 @@ impl Command for RoomFinishSet {
                 if def.surface != surface {
                     return Err(EngineError::invalid(format!(
                         "wrong_surface: finish {} is for surface '{}', not '{}'",
-                        def.code, def.surface, surface
+                        def.name, def.surface, surface
                     )));
                 }
                 edit(s, t!("tx-room-finish-set"), |e| {

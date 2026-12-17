@@ -2234,13 +2234,13 @@ No parameters.
 
 ### `finish_list`
 
-*query* — The project's finish definitions: id, code, name, description, surface, unit, counts of attributes/build-ups/rooms/schemes.
+*query* — The project's finish definitions: id, name, description, surface, unit, counts of attributes/build-ups/rooms/schemes.
 
 No parameters.
 
 ### `finish_get`
 
-*query* — One finish definition in full (code, name, description, surface, unit, optional project material name, attributes, build_up with its layers and their project material names), plus the `used_by` rooms and schemes that refer to it.
+*query* — One finish definition in full (name, description, surface, unit, optional project material name, attributes, build_up with its layers and their project material names), plus the `used_by` rooms and schemes that refer to it.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2248,12 +2248,11 @@ No parameters.
 
 ### `finish_create`
 
-*edit* — Create a finish definition. Required: unique non-empty `code`, non-empty `name`, valid `surface` slug, and `unit`. Optional: `material` (a project material name or index for the finish product), `description`, typed `attributes` (`[{name, value: {type, value, unit?}, definition?, source?, allowed?, min?, max?}]`), and `build_up` (`{layers: [{name, role?, thickness?, material?, note?}]}`, substrate first, where each layer's `material` names a project material). Returns the new `id`.
+*edit* — Create a finish definition. Required: unique non-empty `name`, valid `surface` slug, and `unit`. Optional: `material` (a project material name or index for the finish product), `description`, typed `attributes` (`[{name, value: {type, value, unit?}, definition?, source?, allowed?, min?, max?}]`), and `build_up` (`{layers: [{name, role?, thickness?, material?, note?}]}`, substrate first, where each layer's `material` names a project material). Returns the new `id`.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
-| `code` | string | required | Unique finish code, e.g. `T1`. |
-| `name` | string | required | Finish name. |
+| `name` | string | required | Unique finish name. |
 | `surface` | string | required | Surface kind slug: `floor`, `wall`, `ceiling`, `base` or a custom slug. |
 | `unit` | string | required | Unit argument of `finish_create` and `finish_set`. |
 | `attributes` | JSON | optional | Optional typed attributes. |
@@ -2270,10 +2269,9 @@ No parameters.
 | `finish` | integer | required | Finish id. |
 | `attributes` | JSON | optional | New attributes list (`[]` clears). |
 | `build_up` | JSON | optional | New build-up (`null` clears). |
-| `code` | string | optional | New unique code. |
 | `description` | string | optional | New description (`""` clears). |
 | `material` | id or name | optional | New project material name or index for the finish product (`null` clears). |
-| `name` | string | optional | New name. |
+| `name` | string | optional | New unique name. |
 | `surface` | string | optional | New surface kind slug (refused while in use). |
 | `unit` | string | optional | New unit. |
 
@@ -2288,7 +2286,7 @@ No parameters.
 
 ### `finish_scheme_list`
 
-*query* — The project's finish schemes, sorted by code: id, code, name, each surface's finish (id, code, name) and the number of rooms following it.
+*query* — The project's finish schemes, sorted by name: id, name, each surface's finish (id, name) and the number of rooms following it.
 
 No parameters.
 
@@ -2298,8 +2296,7 @@ No parameters.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
-| `code` | string | required | Unique scheme code. |
-| `name` | string | required | Scheme name. |
+| `name` | string | required | Unique scheme name. |
 | `surfaces` | JSON | required | Surface kind slug to finish id. |
 
 ### `finish_scheme_set`
@@ -2309,8 +2306,7 @@ No parameters.
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `scheme` | integer | required | Scheme id. |
-| `code` | string | optional | New unique scheme code. |
-| `name` | string | optional | New scheme name. |
+| `name` | string | optional | New unique scheme name. |
 | `surfaces` | JSON | optional | New surface kind slug to finish id mapping. |
 
 ### `finish_scheme_delete`
