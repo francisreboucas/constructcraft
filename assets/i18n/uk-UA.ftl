@@ -5104,3 +5104,5 @@ fm-cancel-delete = Cancel deletion
 fm-finish-replaced = The finish was replaced and deleted.
 fm-scheme-detached = Scheme deleted; { $count } rooms keep their finishes.
 fm-measured-in = Measured in
+fm-type = Type
+fm-attribute = Attribute

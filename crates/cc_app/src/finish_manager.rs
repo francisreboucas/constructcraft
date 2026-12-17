@@ -374,6 +374,12 @@ fn details_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
     }
 }
 
+fn material_names(state: &AppState) -> Vec<String> {
+    let mut names: Vec<String> = state.project().materials.iter().map(|m| m.name.clone()).collect();
+    names.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then(a.cmp(b)));
+    names
+}
+
 fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
     ui.add(TextEdit::singleline(&mut d.finish_search).hint_text(t!("fm-search")).desired_width(f32::INFINITY));
     ui.add_space(6.0);
@@ -653,7 +659,7 @@ fn finish_editor(
 
             // Project material that represents the finish product
             ui.label(RichText::new(t!("fm-material")).family(crate::theme::semibold()));
-            let materials: Vec<String> = state.project().materials.iter().map(|m| m.name.clone()).collect();
+            let materials = material_names(state);
             let current = def.material.clone().unwrap_or_default();
             let mut chosen = current.clone();
             egui::ComboBox::from_id_salt("fm-finish-material")
@@ -718,28 +724,38 @@ fn finish_editor(
                     d.attr_allowed.clear();
                     d.attr_min.clear();
                     d.attr_max.clear();
-                    *commit = true;
                 }
             });
             let mut remove_attr = None;
             for (i, attr) in def.attributes.iter_mut().enumerate() {
                 ui.group(|ui| {
                     ui.horizontal(|ui| {
-                        if ui
-                            .add(TextEdit::singleline(&mut attr.name).hint_text(t!("fm-name")).desired_width(130.0))
-                            .lost_focus()
-                        {
+                        ui.label(
+                            RichText::new(format!("{} {}", t!("fm-attribute"), i + 1))
+                                .size(12.0)
+                                .color(PALETTE.text_muted),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if settings::button(ui, true, &t!("action-delete")).clicked() {
+                                remove_attr = Some(i);
+                            }
+                        });
+                    });
+                    crate::table::row(ui, &t!("fm-name"), |ui| {
+                        if ui.add(TextEdit::singleline(&mut attr.name).desired_width(f32::INFINITY)).lost_focus() {
                             *commit = true;
                         }
-                        let mut kind = match attr.value {
-                            FinishValue::Text { .. } => 0u8,
-                            FinishValue::Number { .. } => 1,
-                            FinishValue::Bool { .. } => 2,
-                            FinishValue::Choice { .. } => 3,
-                        };
-                        let before = kind;
+                    });
+                    let mut kind = match attr.value {
+                        FinishValue::Text { .. } => 0u8,
+                        FinishValue::Number { .. } => 1,
+                        FinishValue::Bool { .. } => 2,
+                        FinishValue::Choice { .. } => 3,
+                    };
+                    let before = kind;
+                    crate::table::row(ui, &t!("fm-type"), |ui| {
                         egui::ComboBox::from_id_salt(("fm-attr-kind", i))
-                            .width(90.0)
+                            .width(ui.available_width() - 4.0)
                             .selected_text(tr(match kind {
                                 0 => "fm-kind-text",
                                 1 => "fm-kind-number",
@@ -752,114 +768,47 @@ fn finish_editor(
                                 ui.selectable_value(&mut kind, 2, tr("fm-kind-bool"));
                                 ui.selectable_value(&mut kind, 3, tr("fm-kind-choice"));
                             });
-                        if kind != before {
-                            attr.value = match kind {
-                                0 => FinishValue::Text { value: String::new() },
-                                1 => FinishValue::Number { value: 0.0, unit: String::new() },
-                                2 => FinishValue::Bool { value: false },
-                                _ => FinishValue::Choice { value: attr.allowed.first().cloned().unwrap_or_default() },
-                            };
-                            *commit = true;
-                        }
-                        match &mut attr.value {
-                            FinishValue::Text { value } => {
-                                if ui
-                                    .add(TextEdit::singleline(value).hint_text(t!("fm-value")).desired_width(110.0))
-                                    .lost_focus()
-                                {
-                                    *commit = true;
-                                }
-                            }
-                            FinishValue::Number { value, unit } => {
-                                let r = ui.add(egui::DragValue::new(value).speed(0.1));
-                                if r.changed() {
-                                    *commit = true;
-                                }
-                                if ui
-                                    .add(TextEdit::singleline(unit).hint_text(t!("fm-unit")).desired_width(55.0))
-                                    .lost_focus()
-                                {
-                                    *commit = true;
-                                }
-                            }
-                            FinishValue::Bool { value } => {
-                                if ui.checkbox(value, t!("fm-yes")).changed() {
-                                    *commit = true;
-                                }
-                            }
-                            FinishValue::Choice { value } => {
-                                if attr.allowed.is_empty() {
-                                    if ui
-                                        .add(TextEdit::singleline(value).hint_text(t!("fm-value")).desired_width(110.0))
-                                        .lost_focus()
-                                    {
-                                        *commit = true;
-                                    }
-                                } else {
-                                    let mut current = value.clone();
-                                    egui::ComboBox::from_id_salt(("fm-attr-choice", i))
-                                        .width(110.0)
-                                        .selected_text(current.clone())
-                                        .show_ui(ui, |ui| {
-                                            for option in &attr.allowed {
-                                                ui.selectable_value(&mut current, option.clone(), option);
-                                            }
-                                        });
-                                    if current != *value {
-                                        *value = current;
-                                        *commit = true;
-                                    }
-                                }
-                            }
-                        }
-                        if settings::button(ui, true, &t!("action-delete")).clicked() {
-                            remove_attr = Some(i);
-                        }
                     });
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add(
-                                TextEdit::singleline(&mut attr.definition)
-                                    .hint_text(t!("fm-attribute-definition"))
-                                    .desired_width(170.0),
-                            )
-                            .lost_focus()
-                        {
-                            *commit = true;
-                        }
-                        if ui
-                            .add(TextEdit::singleline(&mut attr.source).hint_text(t!("fm-source")).desired_width(150.0))
-                            .lost_focus()
-                        {
-                            *commit = true;
-                        }
-                    });
-                    if matches!(attr.value, FinishValue::Number { .. } | FinishValue::Choice { .. }) {
-                        ui.horizontal(|ui| {
-                            if matches!(attr.value, FinishValue::Choice { .. }) {
-                                let mut text = d.attr_allowed.remove(&i).unwrap_or_else(|| attr.allowed.join(", "));
-                                let r = ui.add(
-                                    TextEdit::singleline(&mut text).hint_text(t!("fm-allowed")).desired_width(190.0),
-                                );
-                                if r.changed() {
-                                    d.attr_allowed.insert(i, text);
-                                } else if r.lost_focus() {
-                                    attr.allowed = text
-                                        .split(',')
-                                        .map(|s| s.trim().to_string())
-                                        .filter(|s| !s.is_empty())
-                                        .collect();
+                    if kind != before {
+                        attr.allowed.clear();
+                        attr.min = None;
+                        attr.max = None;
+                        d.attr_allowed.clear();
+                        d.attr_min.clear();
+                        d.attr_max.clear();
+                        attr.value = match kind {
+                            0 => FinishValue::Text { value: String::new() },
+                            1 => FinishValue::Number { value: 0.0, unit: String::new() },
+                            2 => FinishValue::Bool { value: false },
+                            _ => FinishValue::Choice { value: String::new() },
+                        };
+                        *commit = true;
+                    }
+                    match &mut attr.value {
+                        FinishValue::Text { value } => {
+                            crate::table::row(ui, &t!("fm-value"), |ui| {
+                                if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
                                     *commit = true;
-                                } else {
-                                    d.attr_allowed.insert(i, text);
                                 }
-                            } else {
-                                let mut min = d
-                                    .attr_min
-                                    .remove(&i)
-                                    .unwrap_or_else(|| attr.min.map(|v| v.to_string()).unwrap_or_default());
-                                let r =
-                                    ui.add(TextEdit::singleline(&mut min).hint_text(t!("fm-min")).desired_width(80.0));
+                            });
+                        }
+                        FinishValue::Number { value, unit } => {
+                            crate::table::row(ui, &t!("fm-value"), |ui| {
+                                if ui.add(egui::DragValue::new(value).speed(0.1)).changed() {
+                                    *commit = true;
+                                }
+                            });
+                            crate::table::row(ui, &t!("fm-unit"), |ui| {
+                                if ui.add(TextEdit::singleline(unit).desired_width(f32::INFINITY)).lost_focus() {
+                                    *commit = true;
+                                }
+                            });
+                            let mut min = d
+                                .attr_min
+                                .remove(&i)
+                                .unwrap_or_else(|| attr.min.map(|v| v.to_string()).unwrap_or_default());
+                            crate::table::row(ui, &t!("fm-min"), |ui| {
+                                let r = ui.add(TextEdit::singleline(&mut min).desired_width(f32::INFINITY));
                                 if r.lost_focus() {
                                     attr.min = if min.trim().is_empty() {
                                         None
@@ -876,12 +825,13 @@ fn finish_editor(
                                 } else {
                                     d.attr_min.insert(i, min);
                                 }
-                                let mut max = d
-                                    .attr_max
-                                    .remove(&i)
-                                    .unwrap_or_else(|| attr.max.map(|v| v.to_string()).unwrap_or_default());
-                                let r =
-                                    ui.add(TextEdit::singleline(&mut max).hint_text(t!("fm-max")).desired_width(80.0));
+                            });
+                            let mut max = d
+                                .attr_max
+                                .remove(&i)
+                                .unwrap_or_else(|| attr.max.map(|v| v.to_string()).unwrap_or_default());
+                            crate::table::row(ui, &t!("fm-max"), |ui| {
+                                let r = ui.add(TextEdit::singleline(&mut max).desired_width(f32::INFINITY));
                                 if r.lost_focus() {
                                     attr.max = if max.trim().is_empty() {
                                         None
@@ -898,9 +848,72 @@ fn finish_editor(
                                 } else {
                                     d.attr_max.insert(i, max);
                                 }
+                            });
+                        }
+                        FinishValue::Bool { value } => {
+                            crate::table::row(ui, &t!("fm-value"), |ui| {
+                                if ui.checkbox(value, t!("fm-yes")).changed() {
+                                    *commit = true;
+                                }
+                            });
+                        }
+                        FinishValue::Choice { value } => {
+                            let mut text = d.attr_allowed.remove(&i).unwrap_or_else(|| attr.allowed.join(", "));
+                            crate::table::row(ui, &t!("fm-allowed"), |ui| {
+                                let r = ui.add(TextEdit::singleline(&mut text).desired_width(f32::INFINITY));
+                                if r.changed() {
+                                    d.attr_allowed.insert(i, text.clone());
+                                } else if r.lost_focus() {
+                                    attr.allowed = text
+                                        .split(',')
+                                        .map(|s| s.trim().to_string())
+                                        .filter(|s| !s.is_empty())
+                                        .collect();
+                                    if !attr.allowed.contains(value) {
+                                        *value = attr.allowed.first().cloned().unwrap_or_default();
+                                    }
+                                    *commit = true;
+                                } else {
+                                    d.attr_allowed.insert(i, text.clone());
+                                }
+                            });
+                            if attr.allowed.is_empty() {
+                                crate::table::row(ui, &t!("fm-value"), |ui| {
+                                    if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
+                                        *commit = true;
+                                    }
+                                });
+                            } else {
+                                let allowed = attr.allowed.clone();
+                                crate::table::row(ui, &t!("fm-value"), |ui| {
+                                    let mut current = value.clone();
+                                    egui::ComboBox::from_id_salt(("fm-attr-choice", i))
+                                        .width(ui.available_width() - 4.0)
+                                        .selected_text(current.clone())
+                                        .show_ui(ui, |ui| {
+                                            for option in &allowed {
+                                                ui.selectable_value(&mut current, option.clone(), option);
+                                            }
+                                        });
+                                    if current != *value {
+                                        *value = current;
+                                        *commit = true;
+                                    }
+                                });
                             }
-                        });
+                        }
                     }
+                    crate::table::row(ui, &t!("fm-attribute-definition"), |ui| {
+                        if ui.add(TextEdit::singleline(&mut attr.definition).desired_width(f32::INFINITY)).lost_focus()
+                        {
+                            *commit = true;
+                        }
+                    });
+                    crate::table::row(ui, &t!("fm-source"), |ui| {
+                        if ui.add(TextEdit::singleline(&mut attr.source).desired_width(f32::INFINITY)).lost_focus() {
+                            *commit = true;
+                        }
+                    });
                 });
             }
             if let Some(i) = remove_attr {
@@ -973,8 +986,7 @@ fn finish_editor(
                             }
                         });
                         ui.horizontal(|ui| {
-                            let materials: Vec<String> =
-                                state.project().materials.iter().map(|m| m.name.clone()).collect();
+                            let materials = material_names(state);
                             let before = layer.material.clone();
                             egui::ComboBox::from_id_salt(("fm-layer-material", i))
                                 .width(160.0)
