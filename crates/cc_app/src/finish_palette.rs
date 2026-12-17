@@ -34,19 +34,19 @@ impl<T: Copy + PartialEq> OptionRow<T> {
 }
 
 fn finish_label(def: &FinishDef) -> String {
-    format!("{} — {}", def.code, def.name)
+    def.name.clone()
 }
 
 fn scheme_label(scheme: &FinishScheme) -> String {
-    format!("{} — {}", scheme.code, scheme.name)
+    scheme.name.clone()
 }
 
 fn finish_search(def: &FinishDef) -> String {
-    crate::palette::fold(&format!("{} {} {}", def.code, def.name, def.description))
+    crate::palette::fold(&format!("{} {}", def.name, def.description))
 }
 
 fn scheme_search(scheme: &FinishScheme) -> String {
-    crate::palette::fold(&format!("{} {}", scheme.code, scheme.name))
+    crate::palette::fold(&scheme.name)
 }
 
 fn room(project: &Project, id: u64) -> Option<&cc_core::Room> {
@@ -185,7 +185,7 @@ fn scheme_row(ui: &mut egui::Ui, state: &mut AppState, ids: &[u64]) {
         let clear_selected = !varies && common.is_none();
         let clear = any_usage.then_some((clear_label, clear_selected));
         let mut list: Vec<&FinishScheme> = p.finish_schemes.values().collect();
-        list.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        list.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
         let options: Vec<OptionRow<FinishSchemeId>> = list
             .into_iter()
             .map(|s| OptionRow { value: s.id, label: scheme_label(s), search: scheme_search(s), tip: String::new() })
@@ -237,7 +237,7 @@ fn surface_row(ui: &mut egui::Ui, state: &mut AppState, ids: &[u64], surface: &S
             (label, !varies && common.is_none())
         });
         let mut list: Vec<&FinishDef> = p.finish_types.values().filter(|d| d.surface == *surface).collect();
-        list.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        list.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
         let options: Vec<OptionRow<FinishId>> = list
             .into_iter()
             .map(|d| OptionRow {
