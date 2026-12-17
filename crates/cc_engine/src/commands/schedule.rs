@@ -259,11 +259,11 @@ impl Command for ScheduleSet {
 }
 
 /// Create the ready-made Room Finishing Schedule: a Room schedule with the
-/// room number, name and level, then each surface's finish code, finish
-/// description and measured quantity (floor, wall, ceiling areas and base
-/// length), with the finish measurement note. Like any schedule it is placed
-/// on sheets, exported and written to CSV; `schedule_set` changes its fields,
-/// grouping, sorting, totals and formatting later. Returns the new view.
+/// room number, name and level, then each surface's finish name and measured
+/// quantity (floor, wall, ceiling areas and base length), with the finish
+/// measurement note. Like any schedule it is placed on sheets, exported and
+/// written to CSV; `schedule_set` changes its fields, grouping, sorting,
+/// totals and formatting later. Returns the new view.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct RoomFinishingScheduleCreate {
@@ -281,17 +281,13 @@ impl Command for RoomFinishingScheduleCreate {
             F::Number,
             F::Name,
             F::Level,
-            F::FloorFinish,
-            F::FloorFinishDescription,
+            F::FloorFinishName,
             F::FloorFinishArea,
-            F::WallFinish,
-            F::WallFinishDescription,
+            F::WallFinishName,
             F::WallFinishArea,
-            F::CeilingFinish,
-            F::CeilingFinishDescription,
+            F::CeilingFinishName,
             F::CeilingFinishArea,
-            F::BaseFinish,
-            F::BaseFinishDescription,
+            F::BaseFinishName,
             F::BaseFinishLength,
         ];
         let def = ScheduleDef { fields, ..Default::default() };
