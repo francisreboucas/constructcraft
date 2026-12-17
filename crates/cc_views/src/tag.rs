@@ -576,6 +576,7 @@ mod tests {
                 number: "7".into(),
                 name: "Sala".into(),
                 height: 3.0,
+                finishes: Default::default(),
             }),
             uid: Default::default(),
             phase_created: Default::default(),

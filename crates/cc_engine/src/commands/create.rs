@@ -807,7 +807,8 @@ impl Command for RoomCreate {
             }))
         });
         let height = positive(self.height.unwrap_or_else(|| p.level_height(level, p.defaults().story)), "height")?;
-        let room = Room { position, number, name: self.name.unwrap_or_else(|| t!("room-default-name")), height };
+        let name = self.name.unwrap_or_else(|| t!("room-default-name"));
+        let room = Room { position, number, name, height, finishes: Default::default() };
         create(s, t!("tx-create-room"), level, Category::Room, None, ElementKind::Room(room))
     }
 }

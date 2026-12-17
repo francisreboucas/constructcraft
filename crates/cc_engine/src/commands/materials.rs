@@ -194,6 +194,10 @@ impl Command for MaterialDelete {
         if masses > 0 {
             return Err(EngineError::rejected(format!("{masses} masses use this material")));
         }
+        let finishes = p.finish_material_users(&name).len();
+        if finishes > 0 {
+            return Err(EngineError::rejected(format!("{finishes} finishes use this material")));
+        }
         edit(s, t!("tx-modify-material"), |e| {
             e.materials_mut().retain(|m| m.name != name);
             Ok(())

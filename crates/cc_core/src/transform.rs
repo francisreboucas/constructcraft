@@ -615,6 +615,7 @@ impl crate::EditCtx<'_> {
     ) -> Vec<ElementId> {
         let accepted: Vec<&Element> = set.iter().filter(|e| self.project().accepts(e, set)).collect();
         let mut created = Vec::new();
+        let mut custom_surfaces = std::collections::BTreeSet::new();
         for t in transforms {
             // This transform's copies (arrays pass several).
             let first = created.len();
@@ -631,6 +632,16 @@ impl crate::EditCtx<'_> {
                     c.level = level;
                 }
                 self.detach_missing_top(&mut c);
+                if let ElementKind::Room(room) = &mut c.kind {
+                    let p = self.project();
+                    // Pasted rooms refer to finishes and schemes of the
+                    // project they came from: keep only valid target entries.
+                    room.finishes.repair(&p.finish_types, &p.finish_schemes);
+                    custom_surfaces.extend(room.finishes.surfaces.keys().filter(|s| !s.is_builtin()).cloned());
+                    if let Some(scheme) = room.finishes.scheme.and_then(|id| p.finish_scheme_by_id(id)) {
+                        custom_surfaces.extend(scheme.surfaces.keys().filter(|s| !s.is_builtin()).cloned());
+                    }
+                }
                 remap.insert(el.id, c.id);
                 created.push(self.add_element(c));
             }
@@ -778,6 +789,9 @@ impl crate::EditCtx<'_> {
             if t.mirror {
                 self.mirror_dimension_refs(&remap.values().copied().collect());
             }
+        }
+        if !custom_surfaces.is_subset(&self.project().finish_surfaces) {
+            self.finish_surfaces_mut().extend(custom_surfaces);
         }
         created
     }

@@ -26,6 +26,7 @@ pub mod devices;
 pub mod doors;
 pub mod edit;
 pub mod fill_patterns;
+pub mod finishes;
 pub mod foundation;
 pub mod framing;
 pub mod graph;

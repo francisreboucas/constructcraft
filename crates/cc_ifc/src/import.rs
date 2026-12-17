@@ -3619,6 +3619,7 @@ impl<'a> Importer<'a> {
             number: e.arg(2).as_str().unwrap_or_default().to_string(),
             name: e.arg(7).as_str().unwrap_or_default().to_string(),
             height,
+            finishes: Default::default(),
         };
         self.add_element(id, e, level, type_id, String::new(), ElementKind::Room(room));
         true

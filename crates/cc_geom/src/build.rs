@@ -2018,8 +2018,13 @@ mod tests {
                 flip_hand: false,
             };
             let door = add(e, door_t, ElementKind::Door(hosted));
-            let room =
-                cc_core::Room { position: DVec2::new(0.0, 1.0), number: "1".into(), name: "D".into(), height: 3.0 };
+            let room = cc_core::Room {
+                position: DVec2::new(0.0, 1.0),
+                number: "1".into(),
+                name: "D".into(),
+                height: 3.0,
+                finishes: Default::default(),
+            };
             let room = add(e, room_t, ElementKind::Room(room));
             (arc, door, room)
         });

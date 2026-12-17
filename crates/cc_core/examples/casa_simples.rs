@@ -156,7 +156,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let grid_t = p.default_type(Category::Grid).ok_or("template lacks a grid type")?;
         let dim_t = p.default_type(Category::Dimension).ok_or("template lacks a dimension type")?;
         for (x, number, name) in [(2.5, "1", "Sala"), (7.0, "2", "Quarto")] {
-            let room = Room { position: DVec2::new(x, 3.0), number: number.into(), name: name.into(), height: 3.0 };
+            let room = Room {
+                position: DVec2::new(x, 3.0),
+                number: number.into(),
+                name: name.into(),
+                height: 3.0,
+                finishes: Default::default(),
+            };
             add(e, room_t, "", ElementKind::Room(room));
         }
         let mut grids_x = Vec::new();

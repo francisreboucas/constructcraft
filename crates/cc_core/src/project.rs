@@ -112,6 +112,16 @@ pub struct Project {
     /// Pipe series (see [`crate::pipe_series`]; tracked as settings).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pipe_series: BTreeMap<crate::PipeSeriesId, crate::PipeSeries>,
+    /// Room finish definitions (see [`crate::finish`]; tracked as settings).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub finish_types: BTreeMap<crate::FinishId, crate::finish::FinishDef>,
+    /// Room finish schemes (see [`crate::finish`]; tracked as settings).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub finish_schemes: BTreeMap<crate::FinishSchemeId, crate::finish::FinishScheme>,
+    /// Custom surface kinds used by finishes and schemes (the four built-in
+    /// kinds need no entry).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
     /// Design option sets (see [`crate::design_option`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub option_sets: Vec<crate::OptionSet>,
@@ -181,6 +191,9 @@ impl Project {
             fill_patterns: BTreeMap::new(),
             profiles: BTreeMap::new(),
             pipe_series: BTreeMap::new(),
+            finish_types: BTreeMap::new(),
+            finish_schemes: BTreeMap::new(),
+            finish_surfaces: Default::default(),
             option_sets: Vec::new(),
             browser: Default::default(),
             bar_marking: Default::default(),
@@ -1139,6 +1152,9 @@ impl Project {
             bar_marking,
             profiles,
             pipe_series,
+            finish_types,
+            finish_schemes,
+            finish_surfaces,
             sun_presets,
             plugin_data,
             active_option,
@@ -1169,6 +1185,9 @@ impl Project {
             bar_marking: bar_marking.clone(),
             profiles: profiles.clone(),
             pipe_series: pipe_series.clone(),
+            finish_types: finish_types.clone(),
+            finish_schemes: finish_schemes.clone(),
+            finish_surfaces: finish_surfaces.clone(),
             sun_presets: sun_presets.clone(),
             plugin_data: plugin_data.clone(),
             active_option: *active_option,
@@ -1198,6 +1217,9 @@ impl Project {
         let fill_patterns = self.fill_patterns.keys().map(|k| k.0);
         let profiles = self.profiles.keys().map(|k| k.0);
         let pipe_series = self.pipe_series.keys().map(|k| k.0);
+        let finishes = self.finish_types.keys().map(|k| k.0);
+        let build_ups = self.finish_types.values().filter_map(|d| d.build_up.as_ref().map(|b| b.id.0));
+        let finish_schemes = self.finish_schemes.keys().map(|k| k.0);
         let option_sets = self.option_sets.iter().map(|s| s.id.0);
         let options = self.option_sets.iter().flat_map(|s| s.options.iter().map(|o| o.id.0));
         let schemes = self.browser.schemes.iter().map(|s| s.id.0);
@@ -1215,6 +1237,9 @@ impl Project {
             .chain(fill_patterns)
             .chain(profiles)
             .chain(pipe_series)
+            .chain(finishes)
+            .chain(build_ups)
+            .chain(finish_schemes)
             .chain(option_sets)
             .chain(options)
             .chain(schemes)
