@@ -347,3 +347,41 @@ fn persistence_round_trip_and_repair() {
     let ElementKind::Room(room) = &room.kind else { panic!("room") };
     assert_eq!(room.finishes.resolved(&back, &cc_core::finish::SurfaceKind::floor()).map(|(f, _)| f.0), Some(tile));
 }
+
+#[test]
+fn finish_set_with_the_same_surface_edits_a_finish_in_use() {
+    let mut s = Session::default();
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let room = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "floor", "finish": tile}));
+    // A full definition sent by the editor keeps the surface: editing other fields succeeds.
+    run(
+        &mut s,
+        "finish_set",
+        json!({
+            "finish": tile,
+            "code": "T1",
+            "name": "Floor tile",
+            "description": "Polished porcelain",
+            "surface": "floor",
+            "unit": "square_metre",
+            "material": null,
+            "attributes": [],
+            "build_up": null,
+        }),
+    );
+    let got = run(&mut s, "finish_get", json!({"finish": tile}));
+    assert_eq!(got["name"], "Floor tile");
+    assert_eq!(got["description"], "Polished porcelain");
+    assert_eq!(got["surface"], "floor");
+    // Changing the surface kind while used is still refused.
+    let depth = s.doc.undo_depth();
+    let err = fails(&mut s, "finish_set", json!({"finish": tile, "surface": "wall"}));
+    assert_eq!(err.code, ErrorCode::Rejected);
+    assert!(err.message.contains("cannot change its surface kind"), "{}", err.message);
+    assert_eq!(s.doc.undo_depth(), depth);
+}

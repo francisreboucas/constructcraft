@@ -438,12 +438,13 @@ impl Command for FinishSet {
             def.description = description.clone();
         }
         if let Some(surface) = &self.surface {
-            def.surface = parse_surface(surface)?;
-            if !p.finish_users(id).is_empty() {
+            let next = parse_surface(surface)?;
+            if next != def.surface && !p.finish_users(id).is_empty() {
                 return Err(EngineError::rejected(
                     "in_use: a finish used by rooms or schemes cannot change its surface kind",
                 ));
             }
+            def.surface = next;
         }
         if let Some(unit) = self.unit {
             def.unit = unit_of(unit);
