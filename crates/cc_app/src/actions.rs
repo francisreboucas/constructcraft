@@ -133,7 +133,6 @@ pub fn schedule_menu(ui: &mut egui::Ui, state: &mut AppState) -> bool {
             category = Some(c);
         }
     }
-    ui.separator();
     let mut created = false;
     if ui.button(crate::t!("cmd-finishes")).clicked() {
         new_room_finishing_schedule(state);
