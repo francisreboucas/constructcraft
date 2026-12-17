@@ -64,10 +64,6 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     }
 }
 
-fn threshold_label(units: &Units) -> String {
-    format!("{} ({})", t!("meas-opening-threshold"), format::unit_symbol(units.area.unit.symbol()))
-}
-
 fn threshold_drag<'a>(value: &'a mut f64, units: &Units, comma: bool) -> egui::DragValue<'a> {
     let format_units = units.clone();
     let parse_units = units.clone();
@@ -130,8 +126,7 @@ fn room_finishes_page(ui: &mut Ui, state: &mut AppState, d: &mut MeasurementsDia
                     changed |= BASIS;
                 }
             });
-            let label = threshold_label(&units);
-            settings::setting(ui, &label, Some(&t!("meas-opening-threshold-desc")), |ui| {
+            settings::setting(ui, &t!("meas-opening-threshold"), Some(&t!("meas-opening-threshold-desc")), |ui| {
                 let r = number_field(ui, &mut m.opening_threshold, &units, comma);
                 if r.changed() {
                     changed |= THRESHOLD;
