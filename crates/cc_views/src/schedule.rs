@@ -24,6 +24,23 @@ impl Cell {
     }
 }
 
+/// A structured note printed under a schedule table, rendered in the active
+/// language and project units when drawn or exported.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TableNote {
+    /// The room-finish measurement convention.
+    FinishMeasurement(cc_core::finish::FinishMeasurement),
+}
+
+impl TableNote {
+    /// The translation key describing this note for unlabeled drawings.
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::FinishMeasurement(_) => "schedule-finish-note",
+        }
+    }
+}
+
 /// A computed schedule. Headers are translation keys.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Table {
@@ -35,7 +52,7 @@ pub struct Table {
     /// A table under this one (a bending schedule's summary per diameter).
     pub summary: Option<Box<Table>>,
     /// A note printed under the table (e.g. the finish quantity basis).
-    pub note: Option<String>,
+    pub note: Option<TableNote>,
     /// The title of a table drawn under another (a translation key).
     pub caption: Option<&'static str>,
     /// A column's own heading, where the schedule gives one instead of the
@@ -1080,7 +1097,7 @@ pub fn schedule_where(
 
     let system = project.measurement_system();
     let note = (category == Category::Room && fields.iter().any(|f| is_finish_field(*f)))
-        .then(|| project.finish_measurement.note());
+        .then(|| TableNote::FinishMeasurement(project.finish_measurement.clone()));
     Table {
         headers: shown.iter().filter_map(|&i| fields.get(i)).map(|f| f.key_in(system)).collect(),
         rows: out,
@@ -1170,7 +1187,12 @@ pub fn csv_line(cells: &[String]) -> String {
 /// The table as CSV: `;`-separated when the decimal separator is a comma, so
 /// spreadsheets in those locales open it directly. `header` and `cell`
 /// translate keys.
-pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cell) -> String) -> String {
+pub fn to_csv(
+    table: &Table,
+    header: impl Fn(&str) -> String,
+    cell: impl Fn(&Cell) -> String,
+    note: impl Fn(&TableNote) -> String,
+) -> String {
     let header = |key: &str| header(key);
     let mut out = String::new();
     let mut line = |cells: Vec<String>| out.push_str(&csv_line(&cells));
@@ -1192,8 +1214,11 @@ pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cel
             line(t.totals.clone());
         }
     }
-    if let Some(note) = table.note.as_deref().filter(|n| !n.trim().is_empty()) {
-        line(vec![note.to_string()]);
+    if let Some(n) = &table.note {
+        let text = note(n);
+        if !text.trim().is_empty() {
+            line(vec![text]);
+        }
     }
     out
 }
@@ -1287,6 +1312,7 @@ pub fn drawing_split(
     title: &str,
     scale: u32,
     label: &dyn Fn(&str) -> String,
+    note: &dyn Fn(&TableNote) -> String,
     split: Split,
 ) -> crate::Drawing2D {
     let mut d = crate::Drawing2D::default();
@@ -1309,18 +1335,21 @@ pub fn drawing_split(
             bottom = u.draw(&mut d, under_table, 0..u.rows.len(), true, glam::DVec2::new(x, bottom - TABLE_GAP), k);
         }
         if i == last
-            && let Some(note) = table.note.as_deref().filter(|n| !n.trim().is_empty())
+            && let Some(n) = &table.note
         {
-            let size = main.look.text_size;
-            let baseline = bottom - TABLE_GAP - size;
-            d.styled_text(
-                glam::DVec2::new(x, baseline) * k,
-                note.to_string(),
-                size,
-                (crate::Anchor::LeftBottom, 0.0),
-                None,
-                (None, &main.look.font),
-            );
+            let text = note(n);
+            if !text.trim().is_empty() {
+                let size = main.look.text_size;
+                let baseline = bottom - TABLE_GAP - size;
+                d.styled_text(
+                    glam::DVec2::new(x, baseline) * k,
+                    text,
+                    size,
+                    (crate::Anchor::LeftBottom, 0.0),
+                    None,
+                    (None, &main.look.font),
+                );
+            }
         }
         x += main.width() + SPLIT_GAP;
     }
@@ -1737,13 +1766,28 @@ mod tests {
             totals: vec!["1".into(), String::new()],
             ..Default::default()
         };
-        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string());
+        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string(), |_| String::new());
         assert_eq!(csv, "A;B\r\n\"x;y\";k\r\n1;\r\n");
         // A table under it follows a blank line and its caption.
         let under = Table { headers: vec!["c"], totals: vec!["2".into()], caption: Some("cap"), ..Default::default() };
         let both = Table { summary: Some(Box::new(under)), ..table };
-        let csv = to_csv(&both, |h| h.to_uppercase(), |c| c.raw().to_string());
+        let csv = to_csv(&both, |h| h.to_uppercase(), |c| c.raw().to_string(), |_| String::new());
         assert!(csv.ends_with("1;\r\n\r\nCAP\r\nC\r\n2\r\n"), "{csv:?}");
+    }
+
+    #[test]
+    fn structured_notes_draw_and_export_through_the_callback() {
+        let table = Table {
+            headers: vec!["a"],
+            rows: vec![Row::new(cc_core::ElementId(1), vec![Cell::Text("x".into())])],
+            note: Some(TableNote::FinishMeasurement(Default::default())),
+            ..Default::default()
+        };
+        assert_eq!(table.note.as_ref().map(TableNote::key), Some("schedule-finish-note"));
+        let csv = to_csv(&table, |h| h.to_string(), |c| c.raw().to_string(), |_| "NOTA".into());
+        assert!(csv.ends_with("NOTA\r\n"), "{csv:?}");
+        let d = drawing_split(&table, "T", 1000, &|k| k.to_string(), &|_| "NOTA".into(), Split::default());
+        assert!(texts(&d).iter().any(|(t, _)| t == "NOTA"));
     }
 
     #[test]
@@ -1778,7 +1822,7 @@ mod tests {
             totals: vec!["-12".into()],
             ..Default::default()
         };
-        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string());
+        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string(), |_| String::new());
         let row = csv.lines().nth(1).unwrap();
         let cells: Vec<&str> = row.split(';').collect();
         assert_eq!(cells[0], "\"'=1+1\"");
@@ -1822,7 +1866,7 @@ mod tests {
     }
 
     fn drawing(table: &Table, title: &str, scale: u32, label: &dyn Fn(&str) -> String) -> crate::Drawing2D {
-        drawing_split(table, title, scale, label, Split::default())
+        drawing_split(table, title, scale, label, &|_| String::new(), Split::default())
     }
 
     fn plain_table(rows: usize) -> Table {
@@ -1903,7 +1947,7 @@ mod tests {
         let chunks = layout.chunks(split, tail);
         assert_eq!(chunks, [0..per, per..2 * per, 2 * per..2 * per + 9]);
         let (r1, r2) = (format!("r{per}"), format!("r{}", 2 * per));
-        let d = drawing_split(&table, "Title", 1000, &label, split);
+        let d = drawing_split(&table, "Title", 1000, &label, &|_| String::new(), split);
         let all = texts(&d);
         let count = |t: &str| all.iter().filter(|(x, _)| x == t).count();
         assert_eq!(
@@ -1956,7 +2000,14 @@ mod tests {
         let chunks = layout.chunks(Split { max_height: None, columns: Some(50) }, 0.0);
         assert!(chunks.len() <= 12 && chunks.iter().all(|c| !c.is_empty()), "{chunks:?}");
         // An empty schedule draws its header once.
-        let d = drawing_split(&plain_table(0), "T", 100, &label, Split { max_height: Some(1.0), columns: Some(4) });
+        let d = drawing_split(
+            &plain_table(0),
+            "T",
+            100,
+            &label,
+            &|_| String::new(),
+            Split { max_height: Some(1.0), columns: Some(4) },
+        );
         assert_eq!(texts(&d).iter().filter(|(x, _)| x == "T").count(), 1);
     }
 }

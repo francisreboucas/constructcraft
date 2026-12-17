@@ -356,6 +356,7 @@ fn close(a: f64, b: f64, what: &str) {
 
 #[test]
 fn derived_quantities_measurement_schedule_and_index() {
+    cc_engine::i18n::set_language(cc_engine::i18n::Language::En);
     let mut s = Session::default();
     let (room, [south, ..]) = boxed_room(&mut s);
     let door = id(&run(&mut s, "door_create", json!({"wall": south, "offset": 1.0})));
@@ -943,4 +944,62 @@ fn scheme_errors_name_the_problem() {
     assert!(err.message.contains("invalid_scheme"), "{}", err.message);
     let err = fails(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {"wall": tile}}));
     assert!(err.message.contains("wrong_surface"), "{}", err.message);
+}
+
+#[test]
+fn finish_measurement_note_is_localized_in_tables_csv_and_drawings() {
+    use cc_engine::i18n::{Language, finish_measurement_note, set_language};
+    let mut s = Session::default();
+    let view = id(&run(&mut s, "view_create", json!({"kind": "schedule", "category": "room"})));
+    run(&mut s, "schedule_set", json!({"view": view, "fields": ["Number", "FloorFinishName"]}));
+    run(
+        &mut s,
+        "finish_measurement_set",
+        json!({
+            "area_basis": "gross",
+            "opening_threshold": 0.5,
+            "deduct_openings_from_walls": true,
+            "deduct_doors_from_base": false,
+        }),
+    );
+    run(&mut s, "units_set", json!({"values": {"area": {"unit": "SquareFoot", "decimals": 3}}}));
+
+    set_language(Language::En);
+    let comma = cc_views::format::current().1;
+    let expected = finish_measurement_note(&s.project().finish_measurement, &s.project().units, comma);
+    assert_eq!(
+        expected,
+        "Finish quantities: area basis gross; openings over 5.382 ft² deducted from walls; no door deductions from base"
+    );
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert_eq!(table["note"], expected);
+
+    set_language(Language::PtBr);
+    let comma = cc_views::format::current().1;
+    let expected_pt = finish_measurement_note(&s.project().finish_measurement, &s.project().units, comma);
+    assert!(expected_pt.contains("base de área bruta"), "{expected_pt}");
+    assert!(expected_pt.contains("vãos acima de 5,382 ft² descontados das paredes"), "{expected_pt}");
+    assert!(expected_pt.contains("sem desconto de portas do rodapé"), "{expected_pt}");
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert_eq!(table["note"], expected_pt);
+
+    // CSV export writes the localized note line.
+    let path = std::env::temp_dir().join(format!("ccad-finishes-note-{}.csv", std::process::id()));
+    run(&mut s, "schedule_export_csv", json!({"view": view, "path": path}));
+    let csv = std::fs::read_to_string(&path).unwrap_or_default();
+    let _ = std::fs::remove_file(&path);
+    assert!(csv.contains(&expected_pt), "{csv}");
+
+    // Drawn schedules (views, sheets and exports) draw the localized note too.
+    let drawing = s.drawing(cc_core::ViewId(view)).expect("schedule drawing");
+    let texts: Vec<&str> = drawing
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            cc_views::Prim::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(texts.contains(&expected_pt.as_str()), "{texts:?}");
+    set_language(Language::En);
 }

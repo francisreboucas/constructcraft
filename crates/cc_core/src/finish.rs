@@ -546,22 +546,6 @@ impl FinishMeasurement {
         Ok(())
     }
 
-    /// A short statement of the convention for schedule notes and exports.
-    pub fn note(&self) -> String {
-        let mut parts = vec![format!("area basis {}", self.area_basis.code())];
-        if self.deduct_openings_from_walls {
-            parts.push(format!("openings over {:.3} m² deducted from walls", self.opening_threshold));
-        } else {
-            parts.push("no opening deductions from walls".into());
-        }
-        if self.deduct_doors_from_base {
-            parts.push("floor-level doors deducted from base".into());
-        } else {
-            parts.push("no door deductions from base".into());
-        }
-        format!("Finish quantities: {}", parts.join("; "))
-    }
-
     pub(crate) fn repair(&mut self) -> usize {
         let mut repairs = 0;
         let default = Self::default();
@@ -1833,12 +1817,9 @@ mod tests {
     }
 
     #[test]
-    fn measurement_validates_repairs_and_notes() {
+    fn measurement_validates_and_repairs() {
         let mut m = FinishMeasurement::default();
         assert!(m.validate().is_ok());
-        assert!(m.note().contains("area basis net"));
-        assert!(!m.note().contains("base height"));
-        assert!(!m.note().contains("wet-area"));
         m.opening_threshold = -1.0;
         assert!(m.validate().is_err());
         m.opening_threshold = 0.5;

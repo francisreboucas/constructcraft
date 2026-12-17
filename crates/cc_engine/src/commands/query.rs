@@ -782,7 +782,12 @@ impl Command for MaterialGet {
 
 /// A schedule table as JSON: translated headers, rows (with their element;
 /// group headings marked `heading`), totals and any table under it (`summary`, with its `caption`).
-fn table_json(table: &cc_views::Table, cell: &dyn Fn(&cc_views::Cell) -> String) -> Value {
+fn table_json(
+    table: &cc_views::Table,
+    cell: &dyn Fn(&cc_views::Cell) -> String,
+    units: &cc_core::Units,
+    comma: bool,
+) -> Value {
     let rows: Vec<Value> = table
         .rows
         .iter()
@@ -805,11 +810,14 @@ fn table_json(table: &cc_views::Table, cell: &dyn Fn(&cc_views::Cell) -> String)
     if let Some(caption) = table.caption {
         out["caption"] = json!(crate::i18n::tr(caption));
     }
-    if let Some(note) = table.note.as_deref().filter(|n| !n.trim().is_empty()) {
-        out["note"] = json!(note);
+    if let Some(note) = &table.note {
+        let text = crate::i18n::table_note_text(note, units, comma);
+        if !text.trim().is_empty() {
+            out["note"] = json!(text);
+        }
     }
     if let Some(summary) = &table.summary {
-        out["summary"] = table_json(summary, cell);
+        out["summary"] = table_json(summary, cell, units, comma);
     }
     out
 }
@@ -826,13 +834,15 @@ impl Command for ScheduleTable {
     const NAME: &'static str = "schedule_table";
     const KIND: CommandKind = CommandKind::Query;
     fn run(self, s: &mut Session) -> Result<Value> {
+        let units = s.project().units.clone();
+        let comma = cc_views::format::current().1;
         let id = refs::view(s.project(), &self.view)?;
         let table = s.schedule(id).ok_or_else(|| EngineError::invalid("not a schedule view"))?;
         let cell = |c: &cc_views::Cell| match c {
             cc_views::Cell::Text(t) => t.clone(),
             cc_views::Cell::Key(k) => crate::i18n::tr(k),
         };
-        Ok(table_json(&table, &cell))
+        Ok(table_json(&table, &cell, &units, comma))
     }
 }
 
