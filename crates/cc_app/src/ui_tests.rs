@@ -5675,6 +5675,7 @@ fn every_dialog_keeps_its_body_inside() {
     let mut opens: Vec<(String, Open)> = vec![
         ("project info".into(), Box::new(|s| s.dialogs.project_info = true)),
         ("units".into(), Box::new(|s| s.dialogs.units = true)),
+        ("measurements".into(), Box::new(crate::measurements_dialog::open)),
         ("levels".into(), Box::new(|s| s.dialogs.levels = true)),
         ("materials".into(), Box::new(|s| s.dialogs.materials = true)),
         ("about".into(), Box::new(|s| s.dialogs.about = true)),
@@ -11276,4 +11277,72 @@ fn arrow_keys_nudge_section_marks_and_viewports() {
     arrow(&mut h, egui::Key::ArrowLeft, true);
     let far = center(h.state()) - before;
     assert!(near.x < 0.0 && near.y == 0.0 && (far.x - 11.0 * near.x).abs() < 1e-9, "{near} {far}");
+}
+
+/// The Measurements & Quantities dialog over `state`.
+fn measurements_harness(state: AppState) -> Harness<'static, AppState> {
+    themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
+        crate::measurements_dialog::show(ui.ctx(), state)
+    })
+}
+
+#[test]
+fn the_measurements_dialog_edits_and_cancels_the_convention() {
+    let mut state = sample_state();
+    let units = state.project().units.clone();
+    let expected = cc_views::format::area_with(&units, crate::i18n::language().decimal_comma(), 0.0);
+    crate::measurements_dialog::open(&mut state);
+    let mut harness = measurements_harness(state);
+    harness.run();
+    assert!(harness.query_all_by_label(&t!("meas-page-room-finishes")).count() >= 2, "sidebar page and title");
+    let spins: Vec<String> = harness.query_all_by_role(Role::SpinButton).filter_map(|n| n.value()).collect();
+    assert!(spins.iter().any(|v| v == &expected), "{spins:?} vs {expected}");
+
+    harness.get_by_role_and_label(Role::CheckBox, &t!("meas-deduct-walls")).click();
+    harness.run();
+    assert!(!harness.state().project().finish_measurement.deduct_openings_from_walls);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.measurements.is_none());
+    assert!(harness.state().project().finish_measurement.deduct_openings_from_walls, "Cancel undoes the switch");
+}
+
+#[test]
+fn the_measurements_dialog_threshold_follows_project_area_units() {
+    let mut state = sample_state();
+    state
+        .session
+        .execute("units_set", serde_json::json!({"values": {"area": {"unit": "SquareFoot", "decimals": 3}}}))
+        .unwrap();
+    crate::measurements_dialog::open(&mut state);
+    let mut harness = measurements_harness(state);
+    harness.run();
+    let units = harness.state().project().units.clone();
+    let comma = crate::i18n::language().decimal_comma();
+    let spins: Vec<String> = harness.query_all_by_role(Role::SpinButton).filter_map(|n| n.value()).collect();
+    assert_eq!(spins.len(), 1, "{spins:?}");
+    assert_eq!(spins[0], cc_views::format::area_with(&units, comma, 0.0));
+    assert!(spins[0].ends_with("ft²"), "{spins:?}");
+    let number = spins[0].strip_suffix(" ft²").unwrap_or_default();
+    let fraction = number.split([',', '.']).nth(1).unwrap_or_default();
+    assert_eq!(fraction.len(), units.area.decimals as usize, "{spins:?}");
+
+    harness.query_all_by_role(Role::SpinButton).next().unwrap().focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.query_all_by_role(Role::SpinButton).find(|n| n.is_focused()).unwrap().type_text("5.382");
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+    let stored = harness.state().project().finish_measurement.opening_threshold;
+    assert!((stored - 0.5).abs() < 1e-3, "{stored} m²");
+    let units = harness.state().project().units.clone();
+    let note = cc_views::format::finish_measurement_note(&harness.state().project().finish_measurement, &units, comma);
+    let shown = cc_views::format::area_with(&units, comma, stored);
+    assert!(note.contains(&format!("openings over {shown} deducted from walls")), "{note}");
+    assert!(harness.query_all_by_label(&note).count() >= 1, "note shown: {note}");
+
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.measurements.is_none());
+    assert_eq!(harness.state().project().finish_measurement.opening_threshold, 0.0, "Cancel undoes the threshold");
 }
