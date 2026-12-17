@@ -140,7 +140,12 @@ fn canonicalize_materials(p: &cc_core::Project, def: &mut FinishDef) -> Result<(
 
 fn validate_finish(p: &cc_core::Project, def: &FinishDef) -> Result<()> {
     if !def.unit.fits_surface(&def.surface) {
-        return Err(EngineError::invalid("wrong_unit: a base finish is measured in length"));
+        let message = if def.surface.as_str() == SurfaceKind::BASE {
+            "a base finish is measured in length"
+        } else {
+            "an area finish is measured in area, not length"
+        };
+        return Err(EngineError::invalid(format!("wrong_unit: {message}")));
     }
     def.validate_against(p).map_err(|m| EngineError::invalid(format!("invalid_finish: {m}")))
 }
@@ -432,6 +437,8 @@ impl Command for FinishSet {
         }
         if let Some(unit) = self.unit {
             def.unit = unit_of(unit);
+        } else if self.surface.is_some() && !def.unit.fits_surface(&def.surface) {
+            def.unit = FinishUnit::for_surface(&def.surface);
         }
         if let Some(slot) = &self.material {
             def.material = match slot {

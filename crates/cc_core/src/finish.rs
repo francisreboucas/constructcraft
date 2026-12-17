@@ -112,9 +112,14 @@ impl FinishUnit {
         if surface.as_str() == SurfaceKind::BASE { FinishUnit::Metre } else { FinishUnit::SquareMetre }
     }
 
-    /// Whether this unit measures `surface` (a base finish must use length).
+    /// Whether this unit measures `surface`: base finishes run by length,
+    /// floor/wall/ceiling finishes by area (or each), custom surfaces any way.
     pub fn fits_surface(self, surface: &SurfaceKind) -> bool {
-        surface.as_str() != SurfaceKind::BASE || self == FinishUnit::Metre
+        match surface.as_str() {
+            SurfaceKind::BASE => self == FinishUnit::Metre,
+            SurfaceKind::FLOOR | SurfaceKind::WALL | SurfaceKind::CEILING => self != FinishUnit::Metre,
+            _ => true,
+        }
     }
 
     pub fn code(self) -> &'static str {
@@ -470,7 +475,7 @@ impl FinishDef {
             return Err(format!("the surface kind '{}' is not a valid slug", self.surface));
         }
         if !self.unit.fits_surface(&self.surface) {
-            return Err("a base finish must be measured in length".into());
+            return Err("the unit does not fit the finish surface".into());
         }
         if self.name.trim().is_empty() {
             return Err("the finish name is empty".into());

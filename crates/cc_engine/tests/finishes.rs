@@ -104,7 +104,7 @@ fn catalogue_create_get_set_list_and_validation() {
         &mut s,
         "finish_create",
         json!({
-            "name": "Bad attribute", "surface": "floor", "unit": "metre",
+            "name": "Bad attribute", "surface": "floor", "unit": "square_metre",
             "attributes": [{"name": "slip", "value": {"type": "choice", "value": "R11"}, "allowed": ["R9"]}]
         }),
     );
@@ -125,9 +125,9 @@ fn catalogue_create_get_set_list_and_validation() {
     assert_eq!(got["description"], "");
     assert_eq!(got["build_up"]["id"].as_u64().unwrap(), old_build);
     assert_eq!(got["build_up"]["layers"].as_array().unwrap().len(), 1);
-    run(&mut s, "finish_set", json!({"finish": paint, "unit": "metre", "material": "Emulsion Paint"}));
+    run(&mut s, "finish_set", json!({"finish": paint, "unit": "each", "material": "Emulsion Paint"}));
     let got = run(&mut s, "finish_get", json!({"finish": paint}));
-    assert_eq!(got["unit"], "metre");
+    assert_eq!(got["unit"], "each");
     assert_eq!(got["material"], "Emulsion Paint");
     run(&mut s, "finish_set", json!({"finish": paint, "material": null, "build_up": null}));
     let got = run(&mut s, "finish_get", json!({"finish": paint}));
@@ -175,6 +175,15 @@ fn catalogue_create_get_set_list_and_validation() {
     let base = id(&run(&mut s, "finish_create", json!({"name": "Skirting", "surface": "base", "unit": "metre"})));
     let err = fails(&mut s, "finish_set", json!({"finish": base, "unit": "square_metre"}));
     assert!(err.message.contains("wrong_unit"), "{}", err.message);
+    let err = fails(&mut s, "finish_create", json!({"name": "Bad wall", "surface": "wall", "unit": "metre"}));
+    assert!(err.message.contains("wrong_unit"), "{}", err.message);
+    // Changing the surface alone adjusts the unit to the new surface.
+    let finish =
+        id(&run(&mut s, "finish_create", json!({"name": "Floor finish", "surface": "floor", "unit": "square_metre"})));
+    run(&mut s, "finish_set", json!({"finish": finish, "surface": "base"}));
+    assert_eq!(run(&mut s, "finish_get", json!({"finish": finish}))["unit"], "metre");
+    run(&mut s, "finish_set", json!({"finish": finish, "surface": "floor"}));
+    assert_eq!(run(&mut s, "finish_get", json!({"finish": finish}))["unit"], "square_metre");
 
     // Custom surface kind is registered.
     run(&mut s, "finish_create", json!({ "name": "Oak worktop", "surface": "worktop", "unit": "square_metre"}));
