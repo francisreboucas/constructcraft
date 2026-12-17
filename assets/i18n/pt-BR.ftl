@@ -4758,3 +4758,5 @@ fm-cancel-delete = Cancelar exclusão
 fm-finish-replaced = O acabamento foi substituído e excluído.
 fm-scheme-detached = Esquema excluído; { $count } ambientes mantêm seus acabamentos.
 fm-measured-in = Medido em
+fm-type = Tipo
+fm-attribute = Atributo
