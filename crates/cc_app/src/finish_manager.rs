@@ -26,6 +26,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Width of the Finish Manager body.
 const WIDTH: f32 = 920.0;
+/// Fixed height of the list pane, so the dialog keeps its size with any number
+/// of finishes or schemes.
+const LIST_HEIGHT: f32 = 395.0;
+/// Fixed height of the details pane, so switching tabs or a selected finish
+/// does not resize the dialog.
+const DETAILS_HEIGHT: f32 = 430.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -364,10 +370,13 @@ fn list_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
 }
 
 fn details_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
-    match d.page {
-        Page::Finishes => finishes_details(ui, state, d),
-        Page::Schemes => schemes_details(ui, state, d),
-    }
+    egui::ScrollArea::vertical().id_salt("fm-details").max_height(DETAILS_HEIGHT).auto_shrink([false, false]).show(
+        ui,
+        |ui| match d.page {
+            Page::Finishes => finishes_details(ui, state, d),
+            Page::Schemes => schemes_details(ui, state, d),
+        },
+    );
 }
 
 fn material_names(state: &AppState) -> Vec<String> {
@@ -394,9 +403,11 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
             .cloned()
             .collect();
         rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
-        egui::ScrollArea::vertical().id_salt("fm-finish-list").max_height(395.0).auto_shrink([false, true]).show(
-            ui,
-            |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("fm-finish-list")
+            .max_height(LIST_HEIGHT)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
                 if rows.is_empty() {
                     ui.label(crate::theme::muted(t!("fm-none")));
                 }
@@ -413,8 +424,7 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
                         d.attr_max.clear();
                     }
                 }
-            },
-        );
+            });
     });
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
@@ -596,443 +606,422 @@ fn finish_editor(
     def: &mut FinishDef,
     commit: &mut bool,
 ) {
-    egui::ScrollArea::vertical().id_salt("fm-finish-editor").max_height(430.0).auto_shrink([false, true]).show(
-        ui,
-        |ui| {
-            ui.set_width(ui.available_width());
-            egui::Grid::new("fm-finish-main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-                ui.label(t!("fm-code"));
-                if ui.add(TextEdit::singleline(&mut def.code).desired_width(220.0)).lost_focus() {
+    ui.set_width(ui.available_width());
+    egui::Grid::new("fm-finish-main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+        ui.label(t!("fm-code"));
+        if ui.add(TextEdit::singleline(&mut def.code).desired_width(220.0)).lost_focus() {
+            *commit = true;
+        }
+        ui.end_row();
+        ui.label(t!("fm-name"));
+        if ui.add(TextEdit::singleline(&mut def.name).desired_width(320.0)).lost_focus() {
+            *commit = true;
+        }
+        ui.end_row();
+        ui.label(t!("fm-description"));
+        if ui.add(TextEdit::multiline(&mut def.description).desired_rows(2).desired_width(360.0)).lost_focus() {
+            *commit = true;
+        }
+        ui.end_row();
+        ui.label(t!("fm-surface"));
+        let options = surface_options();
+        let mut chosen = def.surface.clone();
+        let before = chosen.clone();
+        egui::ComboBox::from_id_salt("fm-surface-combo").width(180.0).selected_text(surface_label(&chosen)).show_ui(
+            ui,
+            |ui| {
+                for option in &options {
+                    ui.selectable_value(&mut chosen, option.clone(), surface_label(option));
+                }
+            },
+        );
+        if chosen != before {
+            def.surface = chosen;
+            *commit = true;
+        }
+        ui.end_row();
+        ui.label(t!("fm-measured-in"));
+        let mut unit = def.unit;
+        let before = unit;
+        egui::ComboBox::from_id_salt("fm-unit-combo").width(140.0).selected_text(unit_label(unit)).show_ui(ui, |ui| {
+            for option in FinishUnit::ALL {
+                ui.selectable_value(&mut unit, option, unit_label(option));
+            }
+        });
+        if unit != before {
+            def.unit = unit;
+            *commit = true;
+        }
+        ui.end_row();
+    });
+    ui.add_space(8.0);
+
+    // Project material that represents the finish product
+    ui.label(RichText::new(t!("fm-material")).family(crate::theme::semibold()));
+    let materials = material_names(state);
+    let current = def.material.clone().unwrap_or_default();
+    let mut chosen = current.clone();
+    egui::ComboBox::from_id_salt("fm-finish-material")
+        .width(220.0)
+        .selected_text(if chosen.is_empty() { t!("fm-not-set") } else { chosen.clone() })
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut chosen, String::new(), t!("fm-not-set"));
+            for name in &materials {
+                ui.selectable_value(&mut chosen, name.clone(), name);
+            }
+        });
+    if chosen != current {
+        def.material = if chosen.is_empty() { None } else { Some(chosen) };
+        *commit = true;
+    }
+    if materials.is_empty() {
+        ui.label(RichText::new(t!("fm-no-materials")).size(11.5).color(PALETTE.text_muted));
+    }
+    if let Some(m) = def.material.as_deref().and_then(|name| state.project().material(name)) {
+        ui.label(
+            RichText::new(format!(
+                "{}: {}  •  {}: {}",
+                t!("fm-material-class"),
+                tr(m.identity.class.key()),
+                t!("fm-appearance"),
+                tr(m.appearance.finish.key())
+            ))
+            .size(11.5)
+            .color(PALETTE.text_muted),
+        );
+        let mut product = Vec::new();
+        if !m.identity.manufacturer.is_empty() {
+            product.push(m.identity.manufacturer.clone());
+        }
+        if !m.identity.model.is_empty() {
+            product.push(m.identity.model.clone());
+        }
+        if !m.identity.url.is_empty() {
+            product.push(m.identity.url.clone());
+        }
+        if !product.is_empty() {
+            ui.label(RichText::new(product.join(" · ")).size(11.0).color(PALETTE.text_muted));
+        }
+    }
+    ui.add_space(8.0);
+
+    // Attributes
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t!("fm-attributes")).family(crate::theme::semibold()));
+        if settings::button(ui, true, &t!("fm-add-attribute")).clicked() {
+            def.attributes.push(FinishAttribute {
+                name: String::new(),
+                definition: String::new(),
+                source: String::new(),
+                value: FinishValue::Text { value: String::new() },
+                allowed: Vec::new(),
+                min: None,
+                max: None,
+            });
+            d.attr_allowed.clear();
+            d.attr_min.clear();
+            d.attr_max.clear();
+        }
+    });
+    let mut remove_attr = None;
+    for (i, attr) in def.attributes.iter_mut().enumerate() {
+        ui.group(|ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if settings::button(ui, true, &t!("action-delete")).clicked() {
+                    remove_attr = Some(i);
+                }
+            });
+            crate::table::row(ui, &t!("fm-name"), |ui| {
+                if ui.add(TextEdit::singleline(&mut attr.name).desired_width(f32::INFINITY)).lost_focus() {
                     *commit = true;
                 }
-                ui.end_row();
-                ui.label(t!("fm-name"));
-                if ui.add(TextEdit::singleline(&mut def.name).desired_width(320.0)).lost_focus() {
-                    *commit = true;
-                }
-                ui.end_row();
-                ui.label(t!("fm-description"));
-                if ui.add(TextEdit::multiline(&mut def.description).desired_rows(2).desired_width(360.0)).lost_focus() {
-                    *commit = true;
-                }
-                ui.end_row();
-                ui.label(t!("fm-surface"));
-                let options = surface_options();
-                let mut chosen = def.surface.clone();
-                let before = chosen.clone();
-                egui::ComboBox::from_id_salt("fm-surface-combo")
-                    .width(180.0)
-                    .selected_text(surface_label(&chosen))
+            });
+            let mut kind = match attr.value {
+                FinishValue::Text { .. } => 0u8,
+                FinishValue::Number { .. } => 1,
+                FinishValue::Bool { .. } => 2,
+                FinishValue::Choice { .. } => 3,
+            };
+            let before = kind;
+            crate::table::row(ui, &t!("fm-type"), |ui| {
+                egui::ComboBox::from_id_salt(("fm-attr-kind", i))
+                    .width(ui.available_width() - 4.0)
+                    .selected_text(tr(match kind {
+                        0 => "fm-kind-text",
+                        1 => "fm-kind-number",
+                        2 => "fm-kind-bool",
+                        _ => "fm-kind-choice",
+                    }))
                     .show_ui(ui, |ui| {
-                        for option in &options {
-                            ui.selectable_value(&mut chosen, option.clone(), surface_label(option));
-                        }
+                        ui.selectable_value(&mut kind, 0, tr("fm-kind-text"));
+                        ui.selectable_value(&mut kind, 1, tr("fm-kind-number"));
+                        ui.selectable_value(&mut kind, 2, tr("fm-kind-bool"));
+                        ui.selectable_value(&mut kind, 3, tr("fm-kind-choice"));
                     });
-                if chosen != before {
-                    def.surface = chosen;
-                    *commit = true;
-                }
-                ui.end_row();
-                ui.label(t!("fm-measured-in"));
-                let mut unit = def.unit;
-                let before = unit;
-                egui::ComboBox::from_id_salt("fm-unit-combo").width(140.0).selected_text(unit_label(unit)).show_ui(
-                    ui,
-                    |ui| {
-                        for option in FinishUnit::ALL {
-                            ui.selectable_value(&mut unit, option, unit_label(option));
-                        }
-                    },
-                );
-                if unit != before {
-                    def.unit = unit;
-                    *commit = true;
-                }
-                ui.end_row();
             });
-            ui.add_space(8.0);
-
-            // Project material that represents the finish product
-            ui.label(RichText::new(t!("fm-material")).family(crate::theme::semibold()));
-            let materials = material_names(state);
-            let current = def.material.clone().unwrap_or_default();
-            let mut chosen = current.clone();
-            egui::ComboBox::from_id_salt("fm-finish-material")
-                .width(220.0)
-                .selected_text(if chosen.is_empty() { t!("fm-not-set") } else { chosen.clone() })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut chosen, String::new(), t!("fm-not-set"));
-                    for name in &materials {
-                        ui.selectable_value(&mut chosen, name.clone(), name);
-                    }
-                });
-            if chosen != current {
-                def.material = if chosen.is_empty() { None } else { Some(chosen) };
-                *commit = true;
-            }
-            if materials.is_empty() {
-                ui.label(RichText::new(t!("fm-no-materials")).size(11.5).color(PALETTE.text_muted));
-            }
-            if let Some(m) = def.material.as_deref().and_then(|name| state.project().material(name)) {
-                ui.label(
-                    RichText::new(format!(
-                        "{}: {}  •  {}: {}",
-                        t!("fm-material-class"),
-                        tr(m.identity.class.key()),
-                        t!("fm-appearance"),
-                        tr(m.appearance.finish.key())
-                    ))
-                    .size(11.5)
-                    .color(PALETTE.text_muted),
-                );
-                let mut product = Vec::new();
-                if !m.identity.manufacturer.is_empty() {
-                    product.push(m.identity.manufacturer.clone());
-                }
-                if !m.identity.model.is_empty() {
-                    product.push(m.identity.model.clone());
-                }
-                if !m.identity.url.is_empty() {
-                    product.push(m.identity.url.clone());
-                }
-                if !product.is_empty() {
-                    ui.label(RichText::new(product.join(" · ")).size(11.0).color(PALETTE.text_muted));
-                }
-            }
-            ui.add_space(8.0);
-
-            // Attributes
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(t!("fm-attributes")).family(crate::theme::semibold()));
-                if settings::button(ui, true, &t!("fm-add-attribute")).clicked() {
-                    def.attributes.push(FinishAttribute {
-                        name: String::new(),
-                        definition: String::new(),
-                        source: String::new(),
-                        value: FinishValue::Text { value: String::new() },
-                        allowed: Vec::new(),
-                        min: None,
-                        max: None,
-                    });
-                    d.attr_allowed.clear();
-                    d.attr_min.clear();
-                    d.attr_max.clear();
-                }
-            });
-            let mut remove_attr = None;
-            for (i, attr) in def.attributes.iter_mut().enumerate() {
-                ui.group(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if settings::button(ui, true, &t!("action-delete")).clicked() {
-                            remove_attr = Some(i);
-                        }
-                    });
-                    crate::table::row(ui, &t!("fm-name"), |ui| {
-                        if ui.add(TextEdit::singleline(&mut attr.name).desired_width(f32::INFINITY)).lost_focus() {
-                            *commit = true;
-                        }
-                    });
-                    let mut kind = match attr.value {
-                        FinishValue::Text { .. } => 0u8,
-                        FinishValue::Number { .. } => 1,
-                        FinishValue::Bool { .. } => 2,
-                        FinishValue::Choice { .. } => 3,
-                    };
-                    let before = kind;
-                    crate::table::row(ui, &t!("fm-type"), |ui| {
-                        egui::ComboBox::from_id_salt(("fm-attr-kind", i))
-                            .width(ui.available_width() - 4.0)
-                            .selected_text(tr(match kind {
-                                0 => "fm-kind-text",
-                                1 => "fm-kind-number",
-                                2 => "fm-kind-bool",
-                                _ => "fm-kind-choice",
-                            }))
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(&mut kind, 0, tr("fm-kind-text"));
-                                ui.selectable_value(&mut kind, 1, tr("fm-kind-number"));
-                                ui.selectable_value(&mut kind, 2, tr("fm-kind-bool"));
-                                ui.selectable_value(&mut kind, 3, tr("fm-kind-choice"));
-                            });
-                    });
-                    if kind != before {
-                        attr.allowed.clear();
-                        attr.min = None;
-                        attr.max = None;
-                        d.attr_allowed.clear();
-                        d.attr_min.clear();
-                        d.attr_max.clear();
-                        attr.value = match kind {
-                            0 => FinishValue::Text { value: String::new() },
-                            1 => FinishValue::Number { value: 0.0, unit: String::new() },
-                            2 => FinishValue::Bool { value: false },
-                            _ => FinishValue::Choice { value: String::new() },
-                        };
-                        *commit = true;
-                    }
-                    match &mut attr.value {
-                        FinishValue::Text { value } => {
-                            crate::table::row(ui, &t!("fm-value"), |ui| {
-                                if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
-                                    *commit = true;
-                                }
-                            });
-                        }
-                        FinishValue::Number { value, unit } => {
-                            crate::table::row(ui, &t!("fm-value"), |ui| {
-                                if ui.add(egui::DragValue::new(value).speed(0.1)).changed() {
-                                    *commit = true;
-                                }
-                            });
-                            crate::table::row(ui, &t!("fm-unit"), |ui| {
-                                if ui.add(TextEdit::singleline(unit).desired_width(f32::INFINITY)).lost_focus() {
-                                    *commit = true;
-                                }
-                            });
-                            let mut min = d
-                                .attr_min
-                                .remove(&i)
-                                .unwrap_or_else(|| attr.min.map(|v| v.to_string()).unwrap_or_default());
-                            crate::table::row(ui, &t!("fm-min"), |ui| {
-                                let r = ui.add(TextEdit::singleline(&mut min).desired_width(f32::INFINITY));
-                                if r.lost_focus() {
-                                    attr.min = if min.trim().is_empty() {
-                                        None
-                                    } else {
-                                        match min.trim().parse::<f64>() {
-                                            Ok(v) if v.is_finite() => Some(v),
-                                            _ => {
-                                                d.error = Some(t!("fm-bad-number"));
-                                                attr.min
-                                            }
-                                        }
-                                    };
-                                    *commit = true;
-                                } else {
-                                    d.attr_min.insert(i, min);
-                                }
-                            });
-                            let mut max = d
-                                .attr_max
-                                .remove(&i)
-                                .unwrap_or_else(|| attr.max.map(|v| v.to_string()).unwrap_or_default());
-                            crate::table::row(ui, &t!("fm-max"), |ui| {
-                                let r = ui.add(TextEdit::singleline(&mut max).desired_width(f32::INFINITY));
-                                if r.lost_focus() {
-                                    attr.max = if max.trim().is_empty() {
-                                        None
-                                    } else {
-                                        match max.trim().parse::<f64>() {
-                                            Ok(v) if v.is_finite() => Some(v),
-                                            _ => {
-                                                d.error = Some(t!("fm-bad-number"));
-                                                attr.max
-                                            }
-                                        }
-                                    };
-                                    *commit = true;
-                                } else {
-                                    d.attr_max.insert(i, max);
-                                }
-                            });
-                        }
-                        FinishValue::Bool { value } => {
-                            crate::table::row(ui, &t!("fm-value"), |ui| {
-                                if ui.checkbox(value, t!("fm-yes")).changed() {
-                                    *commit = true;
-                                }
-                            });
-                        }
-                        FinishValue::Choice { value } => {
-                            let mut text = d.attr_allowed.remove(&i).unwrap_or_else(|| attr.allowed.join(", "));
-                            crate::table::row(ui, &t!("fm-allowed"), |ui| {
-                                let r = ui.add(TextEdit::singleline(&mut text).desired_width(f32::INFINITY));
-                                if r.changed() {
-                                    d.attr_allowed.insert(i, text.clone());
-                                } else if r.lost_focus() {
-                                    attr.allowed = text
-                                        .split(',')
-                                        .map(|s| s.trim().to_string())
-                                        .filter(|s| !s.is_empty())
-                                        .collect();
-                                    if !attr.allowed.contains(value) {
-                                        *value = attr.allowed.first().cloned().unwrap_or_default();
-                                    }
-                                    *commit = true;
-                                } else {
-                                    d.attr_allowed.insert(i, text.clone());
-                                }
-                            });
-                            if attr.allowed.is_empty() {
-                                crate::table::row(ui, &t!("fm-value"), |ui| {
-                                    if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
-                                        *commit = true;
-                                    }
-                                });
-                            } else {
-                                let allowed = attr.allowed.clone();
-                                crate::table::row(ui, &t!("fm-value"), |ui| {
-                                    let mut current = value.clone();
-                                    egui::ComboBox::from_id_salt(("fm-attr-choice", i))
-                                        .width(ui.available_width() - 4.0)
-                                        .selected_text(current.clone())
-                                        .show_ui(ui, |ui| {
-                                            for option in &allowed {
-                                                ui.selectable_value(&mut current, option.clone(), option);
-                                            }
-                                        });
-                                    if current != *value {
-                                        *value = current;
-                                        *commit = true;
-                                    }
-                                });
-                            }
-                        }
-                    }
-                    crate::table::row(ui, &t!("fm-attribute-definition"), |ui| {
-                        if ui.add(TextEdit::singleline(&mut attr.definition).desired_width(f32::INFINITY)).lost_focus()
-                        {
-                            *commit = true;
-                        }
-                    });
-                    crate::table::row(ui, &t!("fm-source"), |ui| {
-                        if ui.add(TextEdit::singleline(&mut attr.source).desired_width(f32::INFINITY)).lost_focus() {
-                            *commit = true;
-                        }
-                    });
-                });
-            }
-            if let Some(i) = remove_attr {
-                def.attributes.remove(i);
+            if kind != before {
+                attr.allowed.clear();
+                attr.min = None;
+                attr.max = None;
                 d.attr_allowed.clear();
                 d.attr_min.clear();
                 d.attr_max.clear();
+                attr.value = match kind {
+                    0 => FinishValue::Text { value: String::new() },
+                    1 => FinishValue::Number { value: 0.0, unit: String::new() },
+                    2 => FinishValue::Bool { value: false },
+                    _ => FinishValue::Choice { value: String::new() },
+                };
                 *commit = true;
             }
-            ui.add_space(8.0);
-
-            // Build-up layers
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(t!("fm-build-up")).family(crate::theme::semibold()));
-                if def.build_up.is_none() && settings::button(ui, true, &t!("fm-add-build-up")).clicked() {
-                    def.build_up = Some(FinishBuildUp {
-                        id: BuildUpId(0),
-                        uid: Uid::default(),
-                        layers: vec![FinishLayer::default()],
-                    });
-                }
-            });
-            let mut add_layer = false;
-            let mut remove_build_up = false;
-            if let Some(build) = &mut def.build_up {
-                let mut remove_layer = None;
-                let mut move_layer: Option<(usize, usize)> = None;
-                let count = build.layers.len();
-                for (i, layer) in build.layers.iter_mut().enumerate() {
-                    ui.group(|ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                RichText::new(format!("{} {}", t!("fm-layer"), i + 1))
-                                    .size(12.0)
-                                    .color(PALETTE.text_muted),
-                            );
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if settings::button(ui, true, &t!("action-delete")).clicked() {
-                                    remove_layer = Some(i);
-                                }
-                                if i + 1 < count && ui.small_button("↓").clicked() {
-                                    move_layer = Some((i, i + 1));
-                                }
-                                if i > 0 && ui.small_button("↑").clicked() {
-                                    move_layer = Some((i, i - 1));
-                                }
-                            });
-                        });
-                        crate::table::row(ui, &t!("fm-name"), |ui| {
-                            if ui.add(TextEdit::singleline(&mut layer.name).desired_width(f32::INFINITY)).lost_focus() {
-                                *commit = true;
-                            }
-                        });
-                        let before = layer.role;
-                        crate::table::row(ui, &t!("fm-role"), |ui| {
-                            egui::ComboBox::from_id_salt(("fm-layer-role", i))
-                                .width(ui.available_width() - 4.0)
-                                .selected_text(role_label(layer.role))
-                                .show_ui(ui, |ui| {
-                                    for role in FinishLayerRole::ALL {
-                                        ui.selectable_value(&mut layer.role, role, role_label(role));
-                                    }
-                                });
-                        });
-                        if layer.role != before {
+            match &mut attr.value {
+                FinishValue::Text { value } => {
+                    crate::table::row(ui, &t!("fm-value"), |ui| {
+                        if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
                             *commit = true;
                         }
-                        crate::table::row(ui, &t!("fm-thickness"), |ui| {
-                            let mut has = layer.thickness.is_some();
-                            if ui.checkbox(&mut has, t!("fm-optional")).changed() {
-                                layer.thickness = if has { Some(0.01) } else { None };
-                                *commit = true;
-                            }
-                            if let Some(t) = &mut layer.thickness {
-                                let r = ui.add(properties::length_drag(t));
-                                if r.changed() {
-                                    *commit = true;
-                                }
-                            }
-                        });
-                        let materials = material_names(state);
-                        let before = layer.material.clone();
-                        crate::table::row(ui, &t!("fm-material"), |ui| {
-                            egui::ComboBox::from_id_salt(("fm-layer-material", i))
-                                .width(ui.available_width() - 4.0)
-                                .selected_text(if before.is_empty() { t!("fm-not-set") } else { before.clone() })
-                                .show_ui(ui, |ui| {
-                                    ui.selectable_value(&mut layer.material, String::new(), t!("fm-not-set"));
-                                    for name in &materials {
-                                        ui.selectable_value(&mut layer.material, name.clone(), name);
-                                    }
-                                });
-                        });
-                        if layer.material != before {
-                            *commit = true;
-                        }
-                        crate::table::row(ui, &t!("fm-note"), |ui| {
-                            if ui.add(TextEdit::singleline(&mut layer.note).desired_width(f32::INFINITY)).lost_focus() {
-                                *commit = true;
-                            }
-                        });
                     });
                 }
-                if let Some((a, b)) = move_layer {
-                    build.layers.swap(a, b);
+                FinishValue::Number { value, unit } => {
+                    crate::table::row(ui, &t!("fm-value"), |ui| {
+                        if ui.add(egui::DragValue::new(value).speed(0.1)).changed() {
+                            *commit = true;
+                        }
+                    });
+                    crate::table::row(ui, &t!("fm-unit"), |ui| {
+                        if ui.add(TextEdit::singleline(unit).desired_width(f32::INFINITY)).lost_focus() {
+                            *commit = true;
+                        }
+                    });
+                    let mut min =
+                        d.attr_min.remove(&i).unwrap_or_else(|| attr.min.map(|v| v.to_string()).unwrap_or_default());
+                    crate::table::row(ui, &t!("fm-min"), |ui| {
+                        let r = ui.add(TextEdit::singleline(&mut min).desired_width(f32::INFINITY));
+                        if r.lost_focus() {
+                            attr.min = if min.trim().is_empty() {
+                                None
+                            } else {
+                                match min.trim().parse::<f64>() {
+                                    Ok(v) if v.is_finite() => Some(v),
+                                    _ => {
+                                        d.error = Some(t!("fm-bad-number"));
+                                        attr.min
+                                    }
+                                }
+                            };
+                            *commit = true;
+                        } else {
+                            d.attr_min.insert(i, min);
+                        }
+                    });
+                    let mut max =
+                        d.attr_max.remove(&i).unwrap_or_else(|| attr.max.map(|v| v.to_string()).unwrap_or_default());
+                    crate::table::row(ui, &t!("fm-max"), |ui| {
+                        let r = ui.add(TextEdit::singleline(&mut max).desired_width(f32::INFINITY));
+                        if r.lost_focus() {
+                            attr.max = if max.trim().is_empty() {
+                                None
+                            } else {
+                                match max.trim().parse::<f64>() {
+                                    Ok(v) if v.is_finite() => Some(v),
+                                    _ => {
+                                        d.error = Some(t!("fm-bad-number"));
+                                        attr.max
+                                    }
+                                }
+                            };
+                            *commit = true;
+                        } else {
+                            d.attr_max.insert(i, max);
+                        }
+                    });
+                }
+                FinishValue::Bool { value } => {
+                    crate::table::row(ui, &t!("fm-value"), |ui| {
+                        if ui.checkbox(value, t!("fm-yes")).changed() {
+                            *commit = true;
+                        }
+                    });
+                }
+                FinishValue::Choice { value } => {
+                    let mut text = d.attr_allowed.remove(&i).unwrap_or_else(|| attr.allowed.join(", "));
+                    crate::table::row(ui, &t!("fm-allowed"), |ui| {
+                        let r = ui.add(TextEdit::singleline(&mut text).desired_width(f32::INFINITY));
+                        if r.changed() {
+                            d.attr_allowed.insert(i, text.clone());
+                        } else if r.lost_focus() {
+                            attr.allowed =
+                                text.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                            if !attr.allowed.contains(value) {
+                                *value = attr.allowed.first().cloned().unwrap_or_default();
+                            }
+                            *commit = true;
+                        } else {
+                            d.attr_allowed.insert(i, text.clone());
+                        }
+                    });
+                    if attr.allowed.is_empty() {
+                        crate::table::row(ui, &t!("fm-value"), |ui| {
+                            if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
+                                *commit = true;
+                            }
+                        });
+                    } else {
+                        let allowed = attr.allowed.clone();
+                        crate::table::row(ui, &t!("fm-value"), |ui| {
+                            let mut current = value.clone();
+                            egui::ComboBox::from_id_salt(("fm-attr-choice", i))
+                                .width(ui.available_width() - 4.0)
+                                .selected_text(current.clone())
+                                .show_ui(ui, |ui| {
+                                    for option in &allowed {
+                                        ui.selectable_value(&mut current, option.clone(), option);
+                                    }
+                                });
+                            if current != *value {
+                                *value = current;
+                                *commit = true;
+                            }
+                        });
+                    }
+                }
+            }
+            crate::table::row(ui, &t!("fm-attribute-definition"), |ui| {
+                if ui.add(TextEdit::singleline(&mut attr.definition).desired_width(f32::INFINITY)).lost_focus() {
                     *commit = true;
                 }
-                if let Some(i) = remove_layer {
-                    build.layers.remove(i);
-                    if build.layers.is_empty() {
-                        remove_build_up = true;
-                    } else {
+            });
+            crate::table::row(ui, &t!("fm-source"), |ui| {
+                if ui.add(TextEdit::singleline(&mut attr.source).desired_width(f32::INFINITY)).lost_focus() {
+                    *commit = true;
+                }
+            });
+        });
+    }
+    if let Some(i) = remove_attr {
+        def.attributes.remove(i);
+        d.attr_allowed.clear();
+        d.attr_min.clear();
+        d.attr_max.clear();
+        *commit = true;
+    }
+    ui.add_space(8.0);
+
+    // Build-up layers
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t!("fm-build-up")).family(crate::theme::semibold()));
+        if def.build_up.is_none() && settings::button(ui, true, &t!("fm-add-build-up")).clicked() {
+            def.build_up =
+                Some(FinishBuildUp { id: BuildUpId(0), uid: Uid::default(), layers: vec![FinishLayer::default()] });
+        }
+    });
+    let mut add_layer = false;
+    let mut remove_build_up = false;
+    if let Some(build) = &mut def.build_up {
+        let mut remove_layer = None;
+        let mut move_layer: Option<(usize, usize)> = None;
+        let count = build.layers.len();
+        for (i, layer) in build.layers.iter_mut().enumerate() {
+            ui.group(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!("{} {}", t!("fm-layer"), i + 1)).size(12.0).color(PALETTE.text_muted),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if settings::button(ui, true, &t!("action-delete")).clicked() {
+                            remove_layer = Some(i);
+                        }
+                        if i + 1 < count && ui.small_button("↓").clicked() {
+                            move_layer = Some((i, i + 1));
+                        }
+                        if i > 0 && ui.small_button("↑").clicked() {
+                            move_layer = Some((i, i - 1));
+                        }
+                    });
+                });
+                crate::table::row(ui, &t!("fm-name"), |ui| {
+                    if ui.add(TextEdit::singleline(&mut layer.name).desired_width(f32::INFINITY)).lost_focus() {
                         *commit = true;
                     }
+                });
+                let before = layer.role;
+                crate::table::row(ui, &t!("fm-role"), |ui| {
+                    egui::ComboBox::from_id_salt(("fm-layer-role", i))
+                        .width(ui.available_width() - 4.0)
+                        .selected_text(role_label(layer.role))
+                        .show_ui(ui, |ui| {
+                            for role in FinishLayerRole::ALL {
+                                ui.selectable_value(&mut layer.role, role, role_label(role));
+                            }
+                        });
+                });
+                if layer.role != before {
+                    *commit = true;
                 }
-                ui.horizontal(|ui| {
-                    if settings::button(ui, true, &t!("fm-add-layer")).clicked() {
-                        add_layer = true;
+                crate::table::row(ui, &t!("fm-thickness"), |ui| {
+                    let mut has = layer.thickness.is_some();
+                    if ui.checkbox(&mut has, t!("fm-optional")).changed() {
+                        layer.thickness = if has { Some(0.01) } else { None };
+                        *commit = true;
                     }
-                    if settings::button(ui, true, &t!("fm-remove-build-up")).clicked() {
-                        remove_build_up = true;
+                    if let Some(t) = &mut layer.thickness {
+                        let r = ui.add(properties::length_drag(t));
+                        if r.changed() {
+                            *commit = true;
+                        }
                     }
                 });
-            }
-            if add_layer && let Some(build) = &mut def.build_up {
-                build.layers.push(FinishLayer::default());
-            }
-            if remove_build_up {
-                def.build_up = None;
+                let materials = material_names(state);
+                let before = layer.material.clone();
+                crate::table::row(ui, &t!("fm-material"), |ui| {
+                    egui::ComboBox::from_id_salt(("fm-layer-material", i))
+                        .width(ui.available_width() - 4.0)
+                        .selected_text(if before.is_empty() { t!("fm-not-set") } else { before.clone() })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut layer.material, String::new(), t!("fm-not-set"));
+                            for name in &materials {
+                                ui.selectable_value(&mut layer.material, name.clone(), name);
+                            }
+                        });
+                });
+                if layer.material != before {
+                    *commit = true;
+                }
+                crate::table::row(ui, &t!("fm-note"), |ui| {
+                    if ui.add(TextEdit::singleline(&mut layer.note).desired_width(f32::INFINITY)).lost_focus() {
+                        *commit = true;
+                    }
+                });
+            });
+        }
+        if let Some((a, b)) = move_layer {
+            build.layers.swap(a, b);
+            *commit = true;
+        }
+        if let Some(i) = remove_layer {
+            build.layers.remove(i);
+            if build.layers.is_empty() {
+                remove_build_up = true;
+            } else {
                 *commit = true;
             }
-        },
-    );
+        }
+        ui.horizontal(|ui| {
+            if settings::button(ui, true, &t!("fm-add-layer")).clicked() {
+                add_layer = true;
+            }
+            if settings::button(ui, true, &t!("fm-remove-build-up")).clicked() {
+                remove_build_up = true;
+            }
+        });
+    }
+    if add_layer && let Some(build) = &mut def.build_up {
+        build.layers.push(FinishLayer::default());
+    }
+    if remove_build_up {
+        def.build_up = None;
+        *commit = true;
+    }
 }
 
 fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
@@ -1050,9 +1039,11 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
             .cloned()
             .collect();
         rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
-        egui::ScrollArea::vertical().id_salt("fm-scheme-list").max_height(395.0).auto_shrink([false, true]).show(
-            ui,
-            |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("fm-scheme-list")
+            .max_height(LIST_HEIGHT)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
                 if rows.is_empty() {
                     ui.label(crate::theme::muted(t!("fm-none")));
                 }
@@ -1065,8 +1056,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
                         d.status = None;
                     }
                 }
-            },
-        );
+            });
     });
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
@@ -1167,74 +1157,67 @@ fn schemes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialo
 }
 
 fn scheme_editor(ui: &mut Ui, state: &mut AppState, draft: &mut SchemeDraft, commit: &mut bool) {
-    egui::ScrollArea::vertical().id_salt("fm-scheme-editor").max_height(430.0).auto_shrink([false, true]).show(
-        ui,
-        |ui| {
-            ui.set_width(ui.available_width());
-            egui::Grid::new("fm-scheme-main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
-                ui.label(t!("fm-code"));
-                if ui.add(TextEdit::singleline(&mut draft.def.code).desired_width(220.0)).lost_focus() {
-                    *commit = true;
-                }
-                ui.end_row();
-                ui.label(t!("fm-name"));
-                if ui.add(TextEdit::singleline(&mut draft.def.name).desired_width(320.0)).lost_focus() {
-                    *commit = true;
-                }
-                ui.end_row();
-            });
-            ui.add_space(10.0);
-            let mut surfaces = surface_options();
-            for key in draft.def.surfaces.keys() {
-                if !surfaces.contains(key) {
-                    surfaces.push(key.clone());
-                }
-            }
-            let finishes: Vec<(FinishId, String)> = {
-                let mut list: Vec<&FinishDef> = state.project().finish_types.values().collect();
-                list.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
-                list.into_iter().map(|f| (f.id, format!("{} — {}", f.code, f.name))).collect()
-            };
-            for surface in surfaces {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(surface_label(&surface)).strong());
-                    let current = draft.def.surfaces.get(&surface).copied().unwrap_or(FinishId(0));
-                    let mut chosen = current;
-                    let label = finishes
-                        .iter()
-                        .find(|(id, _)| *id == current)
-                        .map(|(_, l)| l.clone())
-                        .unwrap_or_else(|| t!("fm-not-set"));
-                    egui::ComboBox::from_id_salt(("fm-pkg-surface", surface.as_str()))
-                        .width(280.0)
-                        .selected_text(label)
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut chosen, FinishId(0), t!("fm-not-set"));
-                            for (id, label) in &finishes {
-                                if state.project().finish_by_id(*id).is_some_and(|f| f.surface == surface) {
-                                    ui.selectable_value(&mut chosen, *id, label);
-                                }
-                            }
-                        });
-                    if chosen != current {
-                        if chosen.0 == 0 {
-                            draft.def.surfaces.remove(&surface);
-                        } else {
-                            draft.def.surfaces.insert(surface.clone(), chosen);
+    ui.set_width(ui.available_width());
+    egui::Grid::new("fm-scheme-main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+        ui.label(t!("fm-code"));
+        if ui.add(TextEdit::singleline(&mut draft.def.code).desired_width(220.0)).lost_focus() {
+            *commit = true;
+        }
+        ui.end_row();
+        ui.label(t!("fm-name"));
+        if ui.add(TextEdit::singleline(&mut draft.def.name).desired_width(320.0)).lost_focus() {
+            *commit = true;
+        }
+        ui.end_row();
+    });
+    ui.add_space(10.0);
+    let mut surfaces = surface_options();
+    for key in draft.def.surfaces.keys() {
+        if !surfaces.contains(key) {
+            surfaces.push(key.clone());
+        }
+    }
+    let finishes: Vec<(FinishId, String)> = {
+        let mut list: Vec<&FinishDef> = state.project().finish_types.values().collect();
+        list.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        list.into_iter().map(|f| (f.id, format!("{} — {}", f.code, f.name))).collect()
+    };
+    for surface in surfaces {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(surface_label(&surface)).strong());
+            let current = draft.def.surfaces.get(&surface).copied().unwrap_or(FinishId(0));
+            let mut chosen = current;
+            let label = finishes
+                .iter()
+                .find(|(id, _)| *id == current)
+                .map(|(_, l)| l.clone())
+                .unwrap_or_else(|| t!("fm-not-set"));
+            egui::ComboBox::from_id_salt(("fm-pkg-surface", surface.as_str()))
+                .width(280.0)
+                .selected_text(label)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut chosen, FinishId(0), t!("fm-not-set"));
+                    for (id, label) in &finishes {
+                        if state.project().finish_by_id(*id).is_some_and(|f| f.surface == surface) {
+                            ui.selectable_value(&mut chosen, *id, label);
                         }
-                        *commit = true;
                     }
                 });
+            if chosen != current {
+                if chosen.0 == 0 {
+                    draft.def.surfaces.remove(&surface);
+                } else {
+                    draft.def.surfaces.insert(surface.clone(), chosen);
+                }
+                *commit = true;
             }
-            if draft.id.is_some() {
-                ui.add_space(8.0);
-                let rooms = draft.id.map_or(0, |id| state.project().finish_scheme_rooms(id).len());
-                ui.label(
-                    RichText::new(t!("fm-scheme-used-by", "count" => rooms.to_string()))
-                        .size(11.5)
-                        .color(PALETTE.text_muted),
-                );
-            }
-        },
-    );
+        });
+    }
+    if draft.id.is_some() {
+        ui.add_space(8.0);
+        let rooms = draft.id.map_or(0, |id| state.project().finish_scheme_rooms(id).len());
+        ui.label(
+            RichText::new(t!("fm-scheme-used-by", "count" => rooms.to_string())).size(11.5).color(PALETTE.text_muted),
+        );
+    }
 }
