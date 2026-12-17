@@ -92,7 +92,8 @@ fn check_finish_name(p: &cc_core::Project, name: &str, except: Option<FinishId>)
     if name.is_empty() {
         return Err(EngineError::invalid("empty_name: the finish name is empty"));
     }
-    if p.finish_types.values().any(|f| f.name.eq_ignore_ascii_case(name) && Some(f.id) != except) {
+    let lower = name.to_lowercase();
+    if p.finish_types.values().any(|f| f.name.trim().to_lowercase() == lower && Some(f.id) != except) {
         return Err(EngineError::invalid(format!("duplicate_name: the finish name '{name}' is already used")));
     }
     Ok(name.to_string())
@@ -103,7 +104,8 @@ fn check_scheme_name(p: &cc_core::Project, name: &str, except: Option<FinishSche
     if name.is_empty() {
         return Err(EngineError::invalid("empty_name: the scheme name is empty"));
     }
-    if p.finish_schemes.values().any(|f| f.name.eq_ignore_ascii_case(name) && Some(f.id) != except) {
+    let lower = name.to_lowercase();
+    if p.finish_schemes.values().any(|f| f.name.trim().to_lowercase() == lower && Some(f.id) != except) {
         return Err(EngineError::invalid(format!("duplicate_name: the scheme name '{name}' is already used")));
     }
     Ok(name.to_string())

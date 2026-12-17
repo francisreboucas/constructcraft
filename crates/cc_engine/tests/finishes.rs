@@ -616,3 +616,36 @@ fn pasting_rooms_keeps_valid_finishes_and_registers_custom_surfaces() {
     assert_eq!(got["surfaces"]["worktop"]["finish"]["id"], oak);
     assert!(s.project().finish_surfaces.contains(&worktop));
 }
+
+#[test]
+fn unicode_case_duplicate_names_match_repair() {
+    let mut s = Session::default();
+    let tile =
+        id(&run(&mut s, "finish_create", json!({"name": "Área seca", "surface": "floor", "unit": "square_metre"})));
+    let err = fails(&mut s, "finish_create", json!({"name": "ÁREA SECA", "surface": "floor", "unit": "square_metre"}));
+    assert_eq!(err.code, ErrorCode::InvalidArguments);
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let err = fails(&mut s, "finish_create", json!({"name": " ÁREA SECA ", "surface": "wall", "unit": "square_metre"}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let other = id(&run(&mut s, "finish_create", json!({"name": "Parede", "surface": "wall", "unit": "square_metre"})));
+    let err = fails(&mut s, "finish_set", json!({"finish": other, "name": "área seca"}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let err = fails(&mut s, "finish_duplicate", json!({"finish": tile, "name": "ÁREA SECA"}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let auto = id(&run(&mut s, "finish_duplicate", json!({"finish": tile})));
+    assert_eq!(run(&mut s, "finish_get", json!({"finish": auto}))["name"], "Área seca 2");
+
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({"name": "Área seca", "surfaces": {"floor": tile}})));
+    let err = fails(&mut s, "finish_scheme_create", json!({"name": "ÁREA SECA", "surfaces": {"floor": tile}}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let other_scheme = id(&run(&mut s, "finish_scheme_create", json!({"name": "Outro", "surfaces": {"floor": tile}})));
+    let err = fails(&mut s, "finish_scheme_set", json!({"scheme": other_scheme, "name": "área seca"}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let err = fails(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme, "name": "ÁREA SECA"}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let auto_scheme = id(&run(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme})));
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    let copied = list["schemes"].as_array().unwrap().iter().find(|x| x["id"] == json!(auto_scheme)).unwrap();
+    assert_eq!(copied["name"], "Área seca 2");
+    assert_eq!(s.project().repairs_needed(), 0);
+}
