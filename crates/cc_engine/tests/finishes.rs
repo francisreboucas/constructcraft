@@ -1031,3 +1031,32 @@ fn a_scheme_may_be_created_empty_and_lose_its_last_surface() {
     run(&mut s, "room_finish_set", json!({"rooms": [r], "scheme": scheme}));
     assert_eq!(run(&mut s, "element_get", json!({"id": r}))["derived"]["finishes"]["scheme"]["id"], scheme);
 }
+
+#[test]
+fn finish_replacement_updates_schemes_and_following_rooms() {
+    let mut s = Session::default();
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let vinyl = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "V1", "name": "Vinyl", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let scheme = id(&run(
+        &mut s,
+        "finish_scheme_create",
+        json!({"code": "STD", "name": "Standard", "surfaces": {"floor": tile}}),
+    ));
+    let r = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [r], "scheme": scheme}));
+    let replaced = run(&mut s, "finish_delete", json!({"finish": tile, "replace_with": vinyl}));
+    assert_eq!(replaced["replaced_with"], vinyl);
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(list["schemes"][0]["surfaces"]["floor"]["id"], vinyl);
+    let get = run(&mut s, "element_get", json!({"id": r}));
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"], vinyl);
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["source"], "scheme");
+}
