@@ -755,9 +755,6 @@ impl FinishScheme {
         if self.name.chars().count() > MAX_TEXT {
             return Err(format!("the scheme name is longer than {MAX_TEXT} characters"));
         }
-        if self.surfaces.is_empty() {
-            return Err("a scheme needs at least one surface".into());
-        }
         for (surface, finish) in &self.surfaces {
             if surface_slug_invalid(surface) {
                 return Err(format!("the surface kind '{surface}' is not a valid slug"));
@@ -1722,7 +1719,8 @@ mod tests {
         assert!(kept.material.is_none(), "the missing main material is cleared");
         assert!(build.layers[0].material.is_empty(), "the missing layer material is cleared");
         assert!(p.finish_schemes.contains_key(&FinishSchemeId(1)));
-        assert!(!p.finish_schemes.contains_key(&FinishSchemeId(2)));
+        assert!(p.finish_schemes.contains_key(&FinishSchemeId(2)));
+        assert!(p.finish_schemes[&FinishSchemeId(2)].surfaces.is_empty(), "dangling entries dropped, scheme kept");
         assert!(p.finish_surfaces.is_empty());
         assert!(!p.finish_schemes[&FinishSchemeId(1)].uid.is_nil());
         assert_eq!(p.repairs_needed(), 0);
@@ -1753,7 +1751,7 @@ mod tests {
         let _ = r.repair(&p.finish_types, &p.finish_schemes);
         assert!(r.scheme.is_none());
         scheme.surfaces.clear();
-        assert!(scheme.validate(&p).is_err());
+        assert!(scheme.validate(&p).is_ok(), "a scheme may have no surfaces yet");
     }
 
     #[test]

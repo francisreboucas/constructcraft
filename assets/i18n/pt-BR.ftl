@@ -4721,7 +4721,6 @@ fm-thickness = Espessura
 fm-material = Material
 fm-note = Nota
 fm-bad-number = O número não é válido.
-fm-create-scheme = Criar esquema
 fm-scheme-used-by = Usado por { $count } ambientes
 fm-not-set = Não definido
 fm-surface-floor = Piso

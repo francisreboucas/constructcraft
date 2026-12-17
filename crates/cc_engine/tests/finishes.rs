@@ -1011,3 +1011,23 @@ fn finish_measurement_note_is_localized_in_tables_csv_and_drawings() {
     assert!(texts.contains(&expected_pt.as_str()), "{texts:?}");
     set_language(Language::En);
 }
+
+#[test]
+fn a_scheme_may_be_created_empty_and_lose_its_last_surface() {
+    let mut s = Session::default();
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({"code": "FS1", "name": "New scheme", "surfaces": {}})));
+    assert_eq!(run(&mut s, "finish_scheme_list", json!({}))["schemes"][0]["surfaces"], json!({}));
+    run(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {"floor": tile}}));
+    let listed = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(listed["schemes"][0]["surfaces"]["floor"]["code"], "T1");
+    run(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {}}));
+    assert_eq!(run(&mut s, "finish_scheme_list", json!({}))["schemes"][0]["surfaces"], json!({}));
+    let r = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [r], "scheme": scheme}));
+    assert_eq!(run(&mut s, "element_get", json!({"id": r}))["derived"]["finishes"]["scheme"]["id"], scheme);
+}

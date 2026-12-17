@@ -4722,7 +4722,6 @@ fm-thickness = Thickness
 fm-material = Material
 fm-note = Note
 fm-bad-number = The number is not valid.
-fm-create-scheme = Create scheme
 fm-scheme-used-by = Followed by { $count } rooms
 fm-not-set = Not set
 fm-surface-floor = Floor
