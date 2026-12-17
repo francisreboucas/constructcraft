@@ -13,7 +13,7 @@ use crate::t;
 use crate::theme::{self, PALETTE};
 use crate::tools::Tool;
 use cc_core::browser::{GroupKey, Node};
-use cc_core::{Category, Project, ViewCategory, ViewId, ViewKind};
+use cc_core::{Project, ViewCategory, ViewId, ViewKind};
 use egui::{Rect, Response, Sense, Ui, vec2};
 
 /// A view dragged from the browser (dropped on a sheet, it is placed there).
@@ -502,12 +502,7 @@ fn add_button(ui: &mut Ui, state: &mut AppState, category: ViewCategory, row: &R
         }
         ViewCategory::Schedule => {
             egui::Popup::menu(&r).show(|ui| {
-                for c in Category::SCHEDULABLE {
-                    if ui.button(actions::t_category(c)).clicked() {
-                        actions::new_schedule(state, c);
-                        used = true;
-                    }
-                }
+                used = actions::schedule_menu(ui, state);
             });
         }
         _ if r.clicked() => {
