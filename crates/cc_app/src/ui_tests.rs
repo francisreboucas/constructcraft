@@ -12271,3 +12271,48 @@ fn the_finish_manager_replacement_refreshes_the_scheme_editor() {
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
     harness.run();
 }
+
+#[test]
+fn the_finish_manager_edits_an_in_use_finish_without_changing_its_surface() {
+    use cc_core::ElementKind;
+    use cc_core::finish::SurfaceKind;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let tile = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "A1", "name": "Old name", "description": "Old description", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let room = state.project().elements.values().find(|e| matches!(e.kind, ElementKind::Room(_))).unwrap().id;
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": tile}));
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let desc = harness
+        .query_all_by_role(Role::MultilineTextInput)
+        .find(|n| n.value().as_deref() == Some("Old description"))
+        .expect("description field");
+    desc.focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.query_all_by_role(Role::MultilineTextInput).find(|n| n.is_focused()).unwrap().type_text("New description");
+    harness.run();
+    // Clicking another field commits the description; the surface stays floor.
+    let name = harness
+        .query_all_by_role(Role::TextInput)
+        .find(|n| n.value().as_deref() == Some("Old name"))
+        .expect("name field");
+    name.click();
+    harness.run();
+    let got = harness.state().project().finish_by_id(cc_core::FinishId(tile)).unwrap().clone();
+    assert_eq!(got.description, "New description");
+    assert_eq!(got.surface, SurfaceKind::floor());
+    harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+    assert_eq!(harness.state().project().finish_by_id(cc_core::FinishId(tile)).unwrap().description, "New description");
+}
