@@ -183,6 +183,14 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
                 }
             });
         });
+        if let Some(note) = &table.note {
+            let text =
+                crate::i18n::table_note_text(note, &state.project().units, crate::i18n::language().decimal_comma());
+            if !text.trim().is_empty() {
+                ui.add_space(6.0);
+                ui.label(RichText::new(text).size(11.5).color(PALETTE.text_muted));
+            }
+        }
     });
 }
 
