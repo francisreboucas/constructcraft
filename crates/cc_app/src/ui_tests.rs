@@ -11541,3 +11541,34 @@ fn the_finish_manager_adds_a_build_up_without_an_immediate_error() {
     harness.run();
     assert!(harness.state().dialogs.finishes.is_none());
 }
+
+#[test]
+fn the_finish_manager_keeps_its_size_across_tabs_and_empty_states() {
+    let mut state = sample_state();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let bounds = |h: &Harness<'static, AppState>| {
+        let title = h.get_by_label(&t!("cmd-finishes")).rect();
+        let cancel = h.get_by_role_and_label(Role::Button, &t!("action-cancel")).rect();
+        (title, cancel)
+    };
+    let (title0, cancel0) = bounds(&harness);
+    let same = |h: &Harness<'static, AppState>, what: &str| {
+        let (title, cancel) = bounds(h);
+        assert!((title.min - title0.min).length() < 0.5, "{what}: title moved {title:?} vs {title0:?}");
+        assert!((cancel.min - cancel0.min).length() < 0.5, "{what}: footer moved {cancel:?} vs {cancel0:?}");
+    };
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    same(&harness, "empty schemes tab");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    same(&harness, "new scheme draft");
+    harness.get_by_label(&t!("fm-page-finishes")).click();
+    harness.run();
+    same(&harness, "finishes tab");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    same(&harness, "new finish");
+}
