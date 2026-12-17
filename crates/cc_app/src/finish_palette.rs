@@ -13,6 +13,11 @@ use cc_core::finish::{FinishDef, FinishScheme, FinishSchemeId, SurfaceKind};
 use cc_core::{ElementId, ElementKind, FinishId, Project};
 use cc_engine::commands::finishes as cmd;
 
+/// Fixed height of a picker popup: a ComboBox shrinks its popup to the content
+/// once, and an inner filter that later finds more rows would stay clipped
+/// without this. Matches the property table's combo height.
+const PICKER_HEIGHT: f32 = 220.0;
+
 /// One choice in a picker: its value, displayed label, folded search text and
 /// a tooltip shown on hover.
 struct OptionRow<T> {
@@ -91,28 +96,28 @@ fn picker<T: Copy + PartialEq>(
     let combo = egui::ComboBox::from_id_salt(combo_id)
         .selected_text(shown)
         .width(ui.available_width())
-        .height(320.0)
+        .height(PICKER_HEIGHT)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show_ui(ui, |ui| {
+            ui.set_min_height(PICKER_HEIGHT);
             ui.add(
                 egui::TextEdit::singleline(&mut search)
                     .hint_text(t!("fm-search"))
                     .desired_width((ui.available_width() - 4.0).max(180.0)),
             );
             let needle = crate::palette::fold(search.trim());
-            let mut any = false;
             if let Some((label, selected)) = clear {
-                any = true;
                 if ui.selectable_label(selected, label).clicked() {
                     picked = Some(None);
                     ui.close();
                 }
             }
+            let mut any_option = false;
             for option in options {
                 if !needle.is_empty() && !option.search.contains(&needle) {
                     continue;
                 }
-                any = true;
+                any_option = true;
                 let response = ui.selectable_label(option.selected(current), &option.label);
                 let clicked = response.clicked();
                 if !option.tip.trim().is_empty() {
@@ -123,8 +128,8 @@ fn picker<T: Copy + PartialEq>(
                     ui.close();
                 }
             }
-            if !any {
-                no_matches(ui, clear.is_none() && options.is_empty(), empty_key);
+            if !any_option {
+                no_matches(ui, options.is_empty(), empty_key);
             }
         });
     let response = combo.response;
