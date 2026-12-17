@@ -1623,13 +1623,9 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
         command_buttons(ui, state, &[UiCommand::Legend, UiCommand::DraftingView]);
         let r = command_menu(ui, state, UiCommand::Schedule);
         egui::Popup::menu(&r).show(|ui| {
-            for c in Category::SCHEDULABLE {
-                if ui.button(actions::t_category(c)).clicked() {
-                    actions::new_schedule(state, c);
-                }
-            }
+            actions::schedule_menu(ui, state);
         });
-        command_buttons(ui, state, &[UiCommand::RoomFinishingSchedule, UiCommand::Sheet]);
+        command_button(ui, state, UiCommand::Sheet);
     });
     group(ui, t!("group-graphics"), |ui| {
         command_buttons(

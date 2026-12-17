@@ -12249,3 +12249,70 @@ fn the_room_finishing_schedule_template_opens_a_room_schedule() {
     assert!(table.fields.contains(&cc_core::ScheduleField::FloorFinish));
     assert!(table.note.is_some(), "the finish measurement note prints");
 }
+
+#[test]
+fn the_schedule_menu_and_browser_add_room_finishes() {
+    use cc_core::ViewKind;
+    let mut state = sample_state();
+    state.ribbon_tab = RibbonTab::View;
+    let mut harness = ribbon_harness_sized(state, egui::vec2(2400.0, 1200.0));
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("view-new-schedule")).click();
+    harness.run();
+    let room_finishes = t!("cmd-finishes");
+    assert!(harness.query_by_label(&room_finishes).is_some(), "the Schedule menu lists Room Finishes");
+    harness.get_by_role_and_label(Role::Button, &room_finishes).click();
+    harness.run();
+    let created = |h: &Harness<'static, AppState>| {
+        let p = h.state().project();
+        p.views
+            .values()
+            .filter_map(|v| match &v.kind {
+                ViewKind::Schedule { category, def } if *category == cc_core::Category::Room => {
+                    Some((v.id, def.clone()))
+                }
+                _ => None,
+            })
+            .max_by_key(|(id, _)| id.0)
+            .expect("a room schedule")
+    };
+    let (id, def) = created(&harness);
+    let dump: Vec<_> = harness
+        .state()
+        .project()
+        .views
+        .values()
+        .filter_map(|v| match &v.kind {
+            ViewKind::Schedule { category, def } if *category == cc_core::Category::Room => {
+                Some((v.id.0, def.fields.len()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(def.fields.len(), 15, "the template has all finish fields: {dump:?} msg={:?}", harness.state().message);
+    assert!(harness.state().open_requests.contains(&id), "the template opens");
+    drop(harness);
+
+    let state = sample_state();
+    let mut harness = themed_harness(state, egui::vec2(380.0, 1000.0), egui::Theme::Light, |ui, state| {
+        egui::ScrollArea::vertical().show(ui, |ui| crate::browser::show(ui, state));
+    });
+    harness.run();
+    let row = harness.get_by_label(&format!("{}  ", crate::i18n::tr(cc_core::ViewCategory::Schedule.key()))).rect();
+    let new_label = t!("browser-new");
+    let plus = harness
+        .query_all_by_role(Role::Button)
+        .find(|n| {
+            n.accesskit_node().label().as_deref() == Some(new_label.as_str())
+                && (n.rect().center().y - row.center().y).abs() < 14.0
+                && n.rect().center().x > row.right() - 60.0
+        })
+        .expect("the Schedules row's plus button");
+    plus.click();
+    harness.run();
+    assert!(harness.query_by_label(&room_finishes).is_some(), "the browser list lists Room Finishes");
+    harness.get_by_role_and_label(Role::Button, &room_finishes).click();
+    harness.run();
+    let (_, def) = created(&harness);
+    assert_eq!(def.fields.len(), 15);
+}
