@@ -1209,23 +1209,19 @@ fn room_finishing_schedule_template_lists_finish_fields() {
             cc_core::ScheduleField::Number,
             cc_core::ScheduleField::Name,
             cc_core::ScheduleField::Level,
-            cc_core::ScheduleField::FloorFinish,
-            cc_core::ScheduleField::FloorFinishDescription,
+            cc_core::ScheduleField::FloorFinishName,
             cc_core::ScheduleField::FloorFinishArea,
-            cc_core::ScheduleField::WallFinish,
-            cc_core::ScheduleField::WallFinishDescription,
+            cc_core::ScheduleField::WallFinishName,
             cc_core::ScheduleField::WallFinishArea,
-            cc_core::ScheduleField::CeilingFinish,
-            cc_core::ScheduleField::CeilingFinishDescription,
+            cc_core::ScheduleField::CeilingFinishName,
             cc_core::ScheduleField::CeilingFinishArea,
-            cc_core::ScheduleField::BaseFinish,
-            cc_core::ScheduleField::BaseFinishDescription,
+            cc_core::ScheduleField::BaseFinishName,
             cc_core::ScheduleField::BaseFinishLength,
         ]
     );
     let get = run(&mut s, "schedule_get", json!({"view": view.0}));
-    assert_eq!(get["fields"][3], "FloorFinish");
-    assert_eq!(get["fields"][14], "BaseFinishLength");
+    assert_eq!(get["fields"][3], "FloorFinishName");
+    assert_eq!(get["fields"][10], "BaseFinishLength");
     let named = run(&mut s, "room_finishing_schedule_create", json!({"name": "Finishes"}));
     let Some(cc_core::ViewKind::Schedule { category, def }) =
         s.project().view(cc_core::ViewId(id(&named))).map(|v| &v.kind)
@@ -1233,5 +1229,5 @@ fn room_finishing_schedule_template_lists_finish_fields() {
         panic!("a schedule");
     };
     assert_eq!(*category, Category::Room);
-    assert_eq!(def.fields.len(), 15);
+    assert_eq!(def.fields.len(), 11);
 }

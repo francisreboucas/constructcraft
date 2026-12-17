@@ -35,17 +35,17 @@ pub(crate) struct PickerOutcome<T> {
 }
 
 pub(crate) fn finish_label(def: &FinishDef) -> String {
-    format!("{} — {}", def.code, def.name)
+    def.name.clone()
 }
 
 pub(crate) fn finish_search(def: &FinishDef) -> String {
-    crate::palette::fold(&format!("{} {} {}", def.code, def.name, def.description))
+    crate::palette::fold(&format!("{} {}", def.name, def.description))
 }
 
-/// All finishes of `surface`, sorted by code, as picker choices.
+/// All finishes of `surface`, sorted by name, as picker choices.
 pub(crate) fn finish_options(project: &Project, surface: &SurfaceKind) -> Vec<OptionRow<FinishId>> {
     let mut list: Vec<&FinishDef> = project.finish_types.values().filter(|d| d.surface == *surface).collect();
-    list.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+    list.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
     list.into_iter()
         .map(|d| OptionRow {
             value: d.id,

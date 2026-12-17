@@ -186,21 +186,21 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
     });
 }
 
-/// The surface whose finish code or description column `field` shows.
+/// The surface whose finish name column `field` shows.
 fn finish_field_surface(field: ScheduleField) -> Option<SurfaceKind> {
     match field {
-        ScheduleField::FloorFinish | ScheduleField::FloorFinishDescription => Some(SurfaceKind::floor()),
-        ScheduleField::WallFinish | ScheduleField::WallFinishDescription => Some(SurfaceKind::wall()),
-        ScheduleField::CeilingFinish | ScheduleField::CeilingFinishDescription => Some(SurfaceKind::ceiling()),
-        ScheduleField::BaseFinish | ScheduleField::BaseFinishDescription => Some(SurfaceKind::base()),
+        ScheduleField::FloorFinishName => Some(SurfaceKind::floor()),
+        ScheduleField::WallFinishName => Some(SurfaceKind::wall()),
+        ScheduleField::CeilingFinishName => Some(SurfaceKind::ceiling()),
+        ScheduleField::BaseFinishName => Some(SurfaceKind::base()),
         _ => None,
     }
 }
 
-/// A room schedule's finish code or description cell: the searchable picker
-/// filtered to `surface`. Picking a finish runs `room_finish_set` (an override
-/// under a scheme); clearing runs `room_finish_clear`. Returns false when the
-/// row is not a room, so the caller draws the plain cell.
+/// A room schedule's finish name cell: the searchable picker filtered to
+/// `surface`. Picking a finish runs `room_finish_set` (an override under a
+/// scheme); clearing runs `room_finish_clear`. Returns false when the row is
+/// not a room, so the caller draws the plain cell.
 #[allow(clippy::too_many_arguments)]
 fn finish_cell(
     ui: &mut Ui,
