@@ -157,7 +157,7 @@ fn room_finishes_page(ui: &mut Ui, state: &mut AppState, d: &mut MeasurementsDia
                 changed |= DOORS;
             }
             settings::group(ui, &t!("meas-note-group"));
-            settings::note(ui, &format::finish_measurement_note(&old, &units, comma));
+            settings::note(ui, &crate::i18n::finish_measurement_note(&old, &units, comma));
         },
     );
     if changed != 0 {
