@@ -369,27 +369,16 @@ fn derived_quantities_measurement_schedule_and_index() {
     let tile = id(&run(
         &mut s,
         "finish_create",
-        json!({"code": "T1", "name": "Tile", "description": "Ceramic tile", "surface": "floor", "unit": "square_metre"}),
+        json!({ "name": "Tile", "description": "Ceramic tile", "surface": "floor", "unit": "square_metre"}),
     ));
-    let ceiling = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "C1", "name": "Gypsum", "surface": "ceiling", "unit": "square_metre"}),
-    ));
-    let paint = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "P1", "name": "Paint", "surface": "wall", "unit": "square_metre"}),
-    ));
-    let skirting = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "B1", "name": "Skirting", "surface": "base", "unit": "metre"}),
-    ));
+    let ceiling =
+        id(&run(&mut s, "finish_create", json!({ "name": "Gypsum", "surface": "ceiling", "unit": "square_metre"})));
+    let paint = id(&run(&mut s, "finish_create", json!({ "name": "Paint", "surface": "wall", "unit": "square_metre"})));
+    let skirting = id(&run(&mut s, "finish_create", json!({ "name": "Skirting", "surface": "base", "unit": "metre"})));
     let scheme = id(&run(
         &mut s,
         "finish_scheme_create",
-        json!({"code": "STD", "name": "Standard", "surfaces": {"floor": tile, "ceiling": ceiling, "wall": paint, "base": skirting}}),
+        json!({ "name": "Standard", "surfaces": {"floor": tile, "ceiling": ceiling, "wall": paint, "base": skirting}}),
     ));
     run(&mut s, "room_finish_set", json!({"rooms": [room], "scheme": scheme}));
 
@@ -411,24 +400,24 @@ fn derived_quantities_measurement_schedule_and_index() {
     assert!(m.get("base_height").is_none() && m.get("wet_area_height").is_none(), "{m}");
 
     let index = run(&mut s, "finish_index", json!({}));
-    let total_of = |code: &str| {
-        index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == code).unwrap()["total"].as_f64().unwrap()
+    let total_of = |name: &str| {
+        index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == name).unwrap()["total"].as_f64().unwrap()
     };
-    close(total_of("T1"), net_area, "floor");
-    close(total_of("C1"), net_area, "ceiling");
-    close(total_of("P1"), wall_net, "wall");
-    close(total_of("B1"), base_net, "base");
-    let t1 = index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "T1").unwrap();
+    close(total_of("Tile"), net_area, "floor");
+    close(total_of("Gypsum"), net_area, "ceiling");
+    close(total_of("Paint"), wall_net, "wall");
+    close(total_of("Skirting"), base_net, "base");
+    let t1 = index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Tile").unwrap();
     assert_eq!(t1["rooms"][0]["room"], room);
     assert_eq!(t1["rooms"][0]["surface"], "floor");
 
-    // The room schedule shows finish codes, quantified cells and the basis note.
+    // The room schedule shows finish names, quantified cells and the basis note.
     let view = id(&run(&mut s, "view_create", json!({"kind": "schedule", "category": "room"})));
     run(
         &mut s,
         "schedule_set",
         json!({"view": view, "fields": [
-            "Number", "FloorFinish", "FloorFinishDescription", "WallFinish", "CeilingFinish", "BaseFinish",
+            "Number", "FloorFinishName", "WallFinishName", "CeilingFinishName", "BaseFinishName",
             "FloorFinishArea", "WallFinishArea", "CeilingFinishArea", "BaseFinishLength"
         ]}),
     );
@@ -436,44 +425,41 @@ fn derived_quantities_measurement_schedule_and_index() {
     assert!(table["note"].as_str().unwrap().contains("area basis net"), "{table}");
     let cells: Vec<String> =
         table["rows"][0]["cells"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
-    assert_eq!(&cells[1..6], &["T1", "Ceramic tile", "P1", "C1", "B1"]);
-    assert_eq!(cells[6], cc_views::format::area(net_area));
-    assert_eq!(cells[7], cc_views::format::area(wall_net));
-    assert_eq!(cells[8], cc_views::format::area(net_area));
-    assert_eq!(cells[9], cc_views::format::meters(base_net));
+    assert_eq!(&cells[1..5], &["Tile", "Paint", "Gypsum", "Skirting"]);
+    assert_eq!(cells[5], cc_views::format::area(net_area));
+    assert_eq!(cells[6], cc_views::format::area(wall_net));
+    assert_eq!(cells[7], cc_views::format::area(net_area));
+    assert_eq!(cells[8], cc_views::format::meters(base_net));
     // Grouping by the wall finish gives a footer subtotal equal to the measured wall area.
     run(
         &mut s,
         "schedule_set",
-        json!({"view": view, "sorting": [{"field": "WallFinish", "header": true, "footer": true}], "totals": true}),
+        json!({"view": view, "sorting": [{"field": "WallFinishName", "header": true, "footer": true}], "totals": true}),
     );
     let grouped = run(&mut s, "schedule_table", json!({"view": view}));
     let footer = grouped["rows"].as_array().unwrap().iter().find(|r| r["footer"] == json!(true)).unwrap();
-    assert_eq!(footer["cells"][7], cc_views::format::area(wall_net));
+    assert_eq!(footer["cells"][6], cc_views::format::area(wall_net));
 
     // Raising the opening threshold above the door stops its deduction.
     run(&mut s, "finish_measurement_set", json!({"opening_threshold": 100.0}));
     let index = run(&mut s, "finish_index", json!({}));
     let wall_total =
-        index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "P1").unwrap()["total"].as_f64().unwrap();
+        index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Paint").unwrap()["total"].as_f64().unwrap();
     close(wall_total, perimeter * height, "wall without deductions");
     // Gross area basis enlarges floor and ceiling.
     run(&mut s, "finish_measurement_set", json!({"area_basis": "gross", "opening_threshold": 0.0}));
     let index = run(&mut s, "finish_index", json!({}));
     let floor_total =
-        index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "T1").unwrap()["total"].as_f64().unwrap();
+        index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Tile").unwrap()["total"].as_f64().unwrap();
     assert!(floor_total > net_area + 1e-6, "{floor_total} <= {net_area}");
     // A base finish measured in square metres has no quantity: base finishes
     // are measured by run length only until a height comes from the model or
     // the finish itself.
-    let base_area = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "B2", "name": "Tile base", "surface": "base", "unit": "square_metre"}),
-    ));
+    let base_area =
+        id(&run(&mut s, "finish_create", json!({ "name": "Tile base", "surface": "base", "unit": "square_metre"})));
     run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "base", "finish": base_area}));
     let index = run(&mut s, "finish_index", json!({}));
-    let b2 = index["finishes"].as_array().unwrap().iter().find(|f| f["code"] == "B2").unwrap();
+    let b2 = index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Tile base").unwrap();
     assert!(b2["total"].is_null(), "{b2}");
     assert_eq!(b2["rooms"][0]["unmeasured"], true);
     assert!(b2["rooms"][0]["quantity"].is_null());
@@ -500,11 +486,7 @@ fn measurement_validation_and_unmeasured_room() {
     );
 
     // A room without a boundary is unmeasured (no quantity, never zero).
-    let tile = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
-    ));
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
     let room = add_room(&mut s, "Open");
     run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "floor", "finish": tile}));
     let index = run(&mut s, "finish_index", json!({}));
@@ -513,9 +495,9 @@ fn measurement_validation_and_unmeasured_room() {
     assert_eq!(t1["rooms"][0]["unmeasured"], true);
     assert!(t1["rooms"][0]["quantity"].is_null());
     let view = id(&run(&mut s, "view_create", json!({"kind": "schedule", "category": "room"})));
-    run(&mut s, "schedule_set", json!({"view": view, "fields": ["Number", "FloorFinish", "FloorFinishArea"]}));
+    run(&mut s, "schedule_set", json!({"view": view, "fields": ["Number", "FloorFinishName", "FloorFinishArea"]}));
     let table = run(&mut s, "schedule_table", json!({"view": view}));
-    let row = table["rows"].as_array().unwrap().iter().find(|r| r["cells"][1] == "T1").unwrap();
+    let row = table["rows"].as_array().unwrap().iter().find(|r| r["cells"][1] == "Tile").unwrap();
     assert_eq!(row["cells"][2], "");
 }
 

@@ -121,22 +121,19 @@ pub enum ScheduleField {
     Size,
     /// How many elements the row stands for (1, or the group's when rows are not itemized).
     Count,
-    /// Finish code assigned to a room floor.
-    FloorFinish,
-    /// Description of the finish assigned to a room floor.
-    FloorFinishDescription,
-    /// Finish code assigned to room walls.
-    WallFinish,
-    /// Description of the finish assigned to room walls.
-    WallFinishDescription,
-    /// Finish code assigned to a room ceiling.
-    CeilingFinish,
-    /// Description of the finish assigned to a room ceiling.
-    CeilingFinishDescription,
-    /// Finish code assigned to a room base/skirting.
-    BaseFinish,
-    /// Description of the finish assigned to a room base/skirting.
-    BaseFinishDescription,
+    /// Finish name assigned to a room floor. Older files named the finish
+    /// code and description fields; they read as this name field.
+    #[serde(alias = "FloorFinish", alias = "FloorFinishDescription")]
+    FloorFinishName,
+    /// Finish name assigned to room walls.
+    #[serde(alias = "WallFinish", alias = "WallFinishDescription")]
+    WallFinishName,
+    /// Finish name assigned to a room ceiling.
+    #[serde(alias = "CeilingFinish", alias = "CeilingFinishDescription")]
+    CeilingFinishName,
+    /// Finish name assigned to a room base/skirting.
+    #[serde(alias = "BaseFinish", alias = "BaseFinishDescription")]
+    BaseFinishName,
     /// Measured area of the room floor finish, m².
     FloorFinishArea,
     /// Measured area of the room wall finish, m².
@@ -228,14 +225,10 @@ impl ScheduleField {
             ScheduleField::BoltCount => "col-bolt-count",
             ScheduleField::BoltDiameter => "col-bolt-diameter",
             ScheduleField::Misclosure => "col-misclosure",
-            ScheduleField::FloorFinish => "col-finish-floor",
-            ScheduleField::FloorFinishDescription => "col-finish-floor-desc",
-            ScheduleField::WallFinish => "col-finish-wall",
-            ScheduleField::WallFinishDescription => "col-finish-wall-desc",
-            ScheduleField::CeilingFinish => "col-finish-ceiling",
-            ScheduleField::CeilingFinishDescription => "col-finish-ceiling-desc",
-            ScheduleField::BaseFinish => "col-finish-base",
-            ScheduleField::BaseFinishDescription => "col-finish-base-desc",
+            ScheduleField::FloorFinishName => "col-finish-floor-name",
+            ScheduleField::WallFinishName => "col-finish-wall-name",
+            ScheduleField::CeilingFinishName => "col-finish-ceiling-name",
+            ScheduleField::BaseFinishName => "col-finish-base-name",
             ScheduleField::FloorFinishArea => "col-finish-floor-area",
             ScheduleField::WallFinishArea => "col-finish-wall-area",
             ScheduleField::CeilingFinishArea => "col-finish-ceiling-area",
@@ -366,14 +359,10 @@ impl ScheduleField {
                     F::Comments,
                     F::PhaseCreated,
                     F::PhaseDemolished,
-                    F::FloorFinish,
-                    F::FloorFinishDescription,
-                    F::WallFinish,
-                    F::WallFinishDescription,
-                    F::CeilingFinish,
-                    F::CeilingFinishDescription,
-                    F::BaseFinish,
-                    F::BaseFinishDescription,
+                    F::FloorFinishName,
+                    F::WallFinishName,
+                    F::CeilingFinishName,
+                    F::BaseFinishName,
                     F::FloorFinishArea,
                     F::WallFinishArea,
                     F::CeilingFinishArea,
@@ -860,6 +849,10 @@ impl ScheduleDef {
         }
         n += self.filters.iter_mut().map(|f| cut(&mut f.value)).sum::<usize>();
         n += self.columns.iter_mut().filter_map(|c| c.heading.as_mut()).map(cut).sum::<usize>();
+        let mut seen_fields = std::collections::BTreeSet::new();
+        let before = self.fields.len();
+        self.fields.retain(|f| seen_fields.insert(*f));
+        n += before - self.fields.len();
         let mut seen = std::collections::BTreeSet::new();
         let before = self.columns.len();
         self.columns.retain(|c| seen.insert(c.field));

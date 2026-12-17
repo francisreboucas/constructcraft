@@ -1120,7 +1120,7 @@ impl Command for FinishIndex {
     fn run(self, s: &mut Session) -> Result<Value> {
         let (p, g) = s.project_and_geometry();
         let mut defs: Vec<&FinishDef> = p.finish_types.values().collect();
-        defs.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        defs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
         let mut out = Vec::new();
         for def in defs {
             let mut total = 0.0_f64;
@@ -1163,7 +1163,6 @@ impl Command for FinishIndex {
             out.push(json!({
                 "id": def.id.0,
                 "uid": def.uid.to_string(),
-                "code": def.code,
                 "name": def.name,
                 "description": def.description,
                 "surface": def.surface.as_str(),

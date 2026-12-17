@@ -714,14 +714,10 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             ElementKind::PropertyLine(l) => Value::Length(l.closure(0.0).distance),
             _ => Value::Missing,
         },
-        F::FloorFinish
-        | F::FloorFinishDescription
-        | F::WallFinish
-        | F::WallFinishDescription
-        | F::CeilingFinish
-        | F::CeilingFinishDescription
-        | F::BaseFinish
-        | F::BaseFinishDescription
+        F::FloorFinishName
+        | F::WallFinishName
+        | F::CeilingFinishName
+        | F::BaseFinishName
         | F::FloorFinishArea
         | F::WallFinishArea
         | F::CeilingFinishArea
@@ -755,14 +751,10 @@ fn is_finish_field(field: ScheduleField) -> bool {
     use ScheduleField as F;
     matches!(
         field,
-        F::FloorFinish
-            | F::FloorFinishDescription
-            | F::WallFinish
-            | F::WallFinishDescription
-            | F::CeilingFinish
-            | F::CeilingFinishDescription
-            | F::BaseFinish
-            | F::BaseFinishDescription
+        F::FloorFinishName
+            | F::WallFinishName
+            | F::CeilingFinishName
+            | F::BaseFinishName
             | F::FloorFinishArea
             | F::WallFinishArea
             | F::CeilingFinishArea
@@ -777,7 +769,7 @@ fn resolved_finish<'a>(project: &'a Project, e: &Element, surface: &SurfaceKind)
     project.finish_by_id(id)
 }
 
-/// Finish designation/description and measured quantity cells of a room.
+/// Finish name and measured quantity cells of a room.
 fn finish_value(project: &Project, geom: &ModelGeometry, e: &Element, field: ScheduleField) -> Value {
     use ScheduleField as F;
     let floor = SurfaceKind::floor();
@@ -785,29 +777,19 @@ fn finish_value(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
     let ceiling = SurfaceKind::ceiling();
     let base = SurfaceKind::base();
     let (surface, kind) = match field {
-        F::FloorFinish | F::FloorFinishDescription | F::FloorFinishArea => (&floor, 0u8),
-        F::WallFinish | F::WallFinishDescription | F::WallFinishArea => (&wall, 1),
-        F::CeilingFinish | F::CeilingFinishDescription | F::CeilingFinishArea => (&ceiling, 2),
-        F::BaseFinish | F::BaseFinishDescription | F::BaseFinishLength => (&base, 3),
+        F::FloorFinishName | F::FloorFinishArea => (&floor, 0u8),
+        F::WallFinishName | F::WallFinishArea => (&wall, 1),
+        F::CeilingFinishName | F::CeilingFinishArea => (&ceiling, 2),
+        F::BaseFinishName | F::BaseFinishLength => (&base, 3),
         _ => return Value::Missing,
     };
     let Some(def) = resolved_finish(project, e, surface) else { return Value::Missing };
     match field {
-        F::FloorFinish | F::WallFinish | F::CeilingFinish | F::BaseFinish => {
-            if def.code.is_empty() {
+        F::FloorFinishName | F::WallFinishName | F::CeilingFinishName | F::BaseFinishName => {
+            if def.name.is_empty() {
                 Value::Missing
             } else {
-                Value::Text(def.code.clone())
-            }
-        }
-        F::FloorFinishDescription
-        | F::WallFinishDescription
-        | F::CeilingFinishDescription
-        | F::BaseFinishDescription => {
-            if def.description.is_empty() {
-                Value::Missing
-            } else {
-                Value::Text(def.description.clone())
+                Value::Text(def.name.clone())
             }
         }
         _ => {
