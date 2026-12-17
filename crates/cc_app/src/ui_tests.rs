@@ -12899,6 +12899,22 @@ fn the_room_finishing_schedule_template_opens_a_room_schedule() {
     let table = state.session.schedule(view).expect("the schedule computes");
     assert!(table.fields.contains(&cc_core::ScheduleField::FloorFinishName));
     assert!(table.note.is_some(), "the finish measurement note prints");
+    let units = state.project().units.clone();
+    let expected = crate::i18n::finish_measurement_note(
+        &state.project().finish_measurement,
+        &units,
+        crate::i18n::language().decimal_comma(),
+    );
+    assert!(!expected.trim().is_empty());
+    let view_id = view;
+    let mut harness = themed_harness(state, egui::vec2(1100.0, 500.0), egui::Theme::Light, move |ui, state| {
+        crate::schedule_ui::show(ui, state, view_id);
+    });
+    harness.run();
+    assert!(
+        harness.query_all_by_label(&expected).count() >= 1,
+        "the localized finish note shows under the schedule table: {expected}"
+    );
 }
 
 #[test]
