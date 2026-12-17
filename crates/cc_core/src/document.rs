@@ -28,6 +28,9 @@ struct Settings {
     fill_patterns: crate::fill_pattern::FillPatterns,
     profiles: BTreeMap<crate::ProfileId, crate::structural_profile::ProfileDef>,
     pipe_series: BTreeMap<crate::PipeSeriesId, crate::PipeSeries>,
+    finish_types: BTreeMap<crate::FinishId, crate::finish::FinishDef>,
+    finish_packages: BTreeMap<crate::FinishPackageId, crate::finish::FinishPackage>,
+    finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
     option_sets: Vec<crate::OptionSet>,
     browser: crate::browser::BrowserOrganization,
     bar_marking: crate::bar_marks::BarMarking,
@@ -56,6 +59,9 @@ impl Settings {
             fill_patterns: p.fill_patterns.clone(),
             profiles: p.profiles.clone(),
             pipe_series: p.pipe_series.clone(),
+            finish_types: p.finish_types.clone(),
+            finish_packages: p.finish_packages.clone(),
+            finish_surfaces: p.finish_surfaces.clone(),
             option_sets: p.option_sets.clone(),
             browser: p.browser.clone(),
             bar_marking: p.bar_marking.clone(),
@@ -83,6 +89,9 @@ impl Settings {
         p.fill_patterns = self.fill_patterns;
         p.profiles = self.profiles;
         p.pipe_series = self.pipe_series;
+        p.finish_types = self.finish_types;
+        p.finish_packages = self.finish_packages;
+        p.finish_surfaces = self.finish_surfaces;
         p.option_sets = self.option_sets;
         p.browser = self.browser;
         p.bar_marking = self.bar_marking;
@@ -846,6 +855,24 @@ impl<'a> EditCtx<'a> {
     pub fn pipe_series_mut(&mut self) -> &mut BTreeMap<crate::PipeSeriesId, crate::PipeSeries> {
         self.touch_settings();
         &mut self.project.pipe_series
+    }
+
+    /// The project's room finish definitions.
+    pub fn finish_types_mut(&mut self) -> &mut BTreeMap<crate::FinishId, crate::finish::FinishDef> {
+        self.touch_settings();
+        &mut self.project.finish_types
+    }
+
+    /// The project's room finish packages.
+    pub fn finish_packages_mut(&mut self) -> &mut BTreeMap<crate::FinishPackageId, crate::finish::FinishPackage> {
+        self.touch_settings();
+        &mut self.project.finish_packages
+    }
+
+    /// Custom surface kinds of the project.
+    pub fn finish_surfaces_mut(&mut self) -> &mut std::collections::BTreeSet<crate::finish::SurfaceKind> {
+        self.touch_settings();
+        &mut self.project.finish_surfaces
     }
 
     /// Construction phases, in time order.

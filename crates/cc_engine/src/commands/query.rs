@@ -460,6 +460,10 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
         _ => Default::default(),
     };
     let type_layers: Vec<cc_core::Layer> = p.element_type(e.type_id).map(|t| t.layers().to_vec()).unwrap_or_default();
+    let room_finishes = match &e.kind {
+        ElementKind::Room(r) => Some(super::finishes::derived_room_finishes(p, r)),
+        _ => None,
+    };
     let geom = s.element_geometry(id);
     if geom.solids_of(id).next().is_some() {
         derived.insert("volume".into(), json!(geom.volume(id)));
@@ -603,6 +607,9 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
             derived.insert("volume".into(), json!(polygon::area(boundary) * r.height));
         }
         derived.insert("boundary".into(), json!(boundary.iter().map(|q| [q.x, q.y]).collect::<Vec<_>>()));
+    }
+    if let Some(finishes) = room_finishes {
+        derived.insert("finishes".into(), finishes);
     }
     if let Some(g) = geom.masses.get(&id).cloned() {
         derived.insert("volume".into(), json!(g.volume));

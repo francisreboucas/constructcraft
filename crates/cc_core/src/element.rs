@@ -925,6 +925,9 @@ pub struct Room {
     pub name: String,
     /// Height of the room above its level (upper limit).
     pub height: f64,
+    /// Finish assignments for the room surfaces.
+    #[serde(default, skip_serializing_if = "crate::finish::RoomFinishes::is_empty")]
+    pub finishes: crate::finish::RoomFinishes,
 }
 
 /// A room separation line: a straight line on its level that bounds rooms

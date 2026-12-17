@@ -10,6 +10,7 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 - **Queries**: [`categories_list`](#categories_list), [`levels_list`](#levels_list), [`types_list`](#types_list), [`type_get`](#type_get), [`elements_list`](#elements_list), [`element_get`](#element_get), [`groups_list`](#groups_list), [`measure`](#measure), [`views_list`](#views_list), [`view_get`](#view_get), [`materials_list`](#materials_list), [`material_get`](#material_get), [`schedule_table`](#schedule_table)
 - **Creating elements**: [`wall_create`](#wall_create), [`walls_create`](#walls_create), [`wall_fillet`](#wall_fillet), [`curtain_type_create`](#curtain_type_create), [`curtain_get`](#curtain_get), [`curtain_grid_set`](#curtain_grid_set), [`curtain_panel_set`](#curtain_panel_set), [`door_create`](#door_create), [`door_type_create`](#door_type_create), [`window_create`](#window_create), [`niche_type_create`](#niche_type_create), [`niche_create`](#niche_create), [`wall_opening_type_create`](#wall_opening_type_create), [`wall_opening_create`](#wall_opening_create), [`wall_opening_set`](#wall_opening_set), [`floor_create`](#floor_create), [`floor_opening_add`](#floor_opening_add), [`floor_opening_remove`](#floor_opening_remove), [`ceiling_create`](#ceiling_create), [`roof_create`](#roof_create), [`roof_edge_set`](#roof_edge_set), [`roof_join`](#roof_join), [`roof_unjoin`](#roof_unjoin), [`roof_opening_remove`](#roof_opening_remove), [`room_create`](#room_create), [`room_separator_create`](#room_separator_create), [`grid_create`](#grid_create), [`grid_from_walls`](#grid_from_walls), [`column_create`](#column_create), [`beam_create`](#beam_create), [`columns_at_grids`](#columns_at_grids), [`beams_on_grids`](#beams_on_grids), [`beams_between_columns`](#beams_between_columns), [`grid_frame_create`](#grid_frame_create), [`slab_join_supports`](#slab_join_supports), [`structure_number`](#structure_number), [`brace_create`](#brace_create), [`braces_between_columns`](#braces_between_columns), [`truss_create`](#truss_create), [`bracing_create`](#bracing_create), [`rebar_create`](#rebar_create), [`rebar_typical`](#rebar_typical), [`rebar_copy`](#rebar_copy), [`wall_rebar_create`](#wall_rebar_create), [`slab_rebar_create`](#slab_rebar_create), [`strip_rebar_create`](#strip_rebar_create), [`pile_cap_rebar_create`](#pile_cap_rebar_create), [`pile_rebar_create`](#pile_rebar_create), [`bar_marks_list`](#bar_marks_list), [`bar_marks_update`](#bar_marks_update), [`bar_marks_renumber`](#bar_marks_renumber), [`bar_marking_set`](#bar_marking_set), [`bar_length_check`](#bar_length_check), [`bending_schedule_create`](#bending_schedule_create), [`bar_tag_create`](#bar_tag_create), [`connections_create`](#connections_create), [`analytical_model`](#analytical_model), [`analytical_export`](#analytical_export), [`footing_create`](#footing_create), [`strip_footing_create`](#strip_footing_create), [`foundation_slab_create`](#foundation_slab_create), [`footings_under_columns`](#footings_under_columns), [`strip_footings_under_walls`](#strip_footings_under_walls), [`pile_type_create`](#pile_type_create), [`pile_create`](#pile_create), [`pile_cap_type_create`](#pile_cap_type_create), [`pile_cap_create`](#pile_cap_create), [`pile_caps_under_columns`](#pile_caps_under_columns), [`tie_beams_create`](#tie_beams_create), [`stair_create`](#stair_create), [`stair_check`](#stair_check), [`stair_railings_add`](#stair_railings_add), [`railing_host_set`](#railing_host_set), [`ramp_create`](#ramp_create), [`ramp_check`](#ramp_check), [`roof_check`](#roof_check), [`mass_create`](#mass_create), [`sketch_get`](#sketch_get), [`sketch_set`](#sketch_set), [`mass_floors_set`](#mass_floors_set), [`mass_floors`](#mass_floors), [`mass_type_create`](#mass_type_create), [`sweep_create`](#sweep_create), [`sweep_type_create`](#sweep_type_create), [`sweep_profile_set`](#sweep_profile_set), [`shaft_create`](#shaft_create), [`interior_elevations_create`](#interior_elevations_create), [`interior_elevation_faces_set`](#interior_elevation_faces_set), [`interior_elevation_mode_set`](#interior_elevation_mode_set), [`shaft_type_create`](#shaft_type_create), [`topography_create`](#topography_create), [`topography_points_set`](#topography_points_set), [`topography_type_create`](#topography_type_create), [`pad_create`](#pad_create), [`pad_type_create`](#pad_type_create), [`property_line_create`](#property_line_create), [`property_line_set`](#property_line_set), [`property_line_get`](#property_line_get), [`property_line_type_create`](#property_line_type_create), [`mass_face_move`](#mass_face_move), [`mass_walls_create`](#mass_walls_create), [`mass_slabs_create`](#mass_slabs_create), [`mass_roof_create`](#mass_roof_create), [`ramp_type_create`](#ramp_type_create), [`railing_create`](#railing_create), [`component_place`](#component_place)
 - **Building services**: [`pipe_create`](#pipe_create), [`conduit_create`](#conduit_create), [`cable_tray_create`](#cable_tray_create), [`cable_tray_type_create`](#cable_tray_type_create), [`valve_place`](#valve_place), [`valve_type_create`](#valve_type_create), [`device_type_create`](#device_type_create), [`lps_conductor_create`](#lps_conductor_create), [`lps_conductor_type_create`](#lps_conductor_type_create), [`earth_ring_create`](#earth_ring_create), [`air_terminal_place`](#air_terminal_place), [`earth_electrode_place`](#earth_electrode_place), [`lps_check`](#lps_check), [`rack_place`](#rack_place), [`data_outlet_place`](#data_outlet_place), [`cabling_list`](#cabling_list), [`systems_list`](#systems_list), [`system_create`](#system_create), [`system_set`](#system_set), [`system_delete`](#system_delete), [`system_assign`](#system_assign), [`circuit_loads`](#circuit_loads), [`mep_fittings`](#mep_fittings), [`mep_connect`](#mep_connect), [`mep_sizing`](#mep_sizing), [`mep_size_apply`](#mep_size_apply), [`pipe_catalog`](#pipe_catalog), [`pipe_series_list`](#pipe_series_list), [`pipe_series_get`](#pipe_series_get), [`pipe_series_import`](#pipe_series_import), [`pipe_series_export`](#pipe_series_export), [`pipe_series_delete`](#pipe_series_delete), [`pipe_series_set`](#pipe_series_set), [`pipe_transition_set`](#pipe_transition_set), [`pipe_transition_delete`](#pipe_transition_delete), [`pipe_takeoff`](#pipe_takeoff), [`pipe_takeoff_export`](#pipe_takeoff_export), [`pipe_type_create`](#pipe_type_create)
+- **Room finishes**: [`finish_list`](#finish_list), [`finish_get`](#finish_get), [`finish_create`](#finish_create), [`finish_set`](#finish_set), [`finish_delete`](#finish_delete), [`finish_package_list`](#finish_package_list), [`finish_package_create`](#finish_package_create), [`finish_package_set`](#finish_package_set), [`finish_package_delete`](#finish_package_delete), [`room_finish_set`](#room_finish_set), [`room_finish_clear`](#room_finish_clear)
 - **Modifying elements**: [`elements_delete`](#elements_delete), [`elements_move`](#elements_move), [`elements_nudge`](#elements_nudge), [`elements_copy`](#elements_copy), [`elements_rotate`](#elements_rotate), [`elements_mirror`](#elements_mirror), [`elements_pin`](#elements_pin), [`element_flip`](#element_flip), [`wall_flip`](#wall_flip), [`elements_turn`](#elements_turn), [`elements_export`](#elements_export), [`elements_paste`](#elements_paste), [`wall_join`](#wall_join), [`wall_attach`](#wall_attach), [`wall_profile_set`](#wall_profile_set), [`wall_profile_slope`](#wall_profile_slope), [`wall_profile_remove`](#wall_profile_remove), [`geometry_join`](#geometry_join), [`geometry_unjoin`](#geometry_unjoin), [`group_create`](#group_create), [`group_ungroup`](#group_ungroup), [`group_rename`](#group_rename), [`group_add`](#group_add), [`group_remove`](#group_remove), [`group_delete`](#group_delete), [`group_place`](#group_place), [`trim_corner`](#trim_corner), [`trim_extend`](#trim_extend), [`element_split`](#element_split), [`element_offset`](#element_offset), [`element_align`](#element_align), [`section_align`](#section_align), [`element_move_end`](#element_move_end), [`grids_align_ends`](#grids_align_ends), [`element_set`](#element_set), [`elements_set`](#elements_set), [`elements_set_type`](#elements_set_type)
 - **Dimensions and text**: [`dimension_create`](#dimension_create), [`tag_move`](#tag_move), [`tag_type_create`](#tag_type_create), [`tag_set`](#tag_set), [`tag_get`](#tag_get), [`fitting_tag_set`](#fitting_tag_set), [`fitting_tags`](#fitting_tags), [`view_mark_type_create`](#view_mark_type_create), [`mark_move`](#mark_move), [`dimension_chain_create`](#dimension_chain_create), [`dimension_ordinate_create`](#dimension_ordinate_create), [`dimension_set_value`](#dimension_set_value), [`dimension_lock`](#dimension_lock), [`dimension_auto`](#dimension_auto), [`dimension_line_move`](#dimension_line_move), [`dimension_text_only`](#dimension_text_only), [`text_create`](#text_create), [`detail_line_create`](#detail_line_create), [`detail_line_fillet`](#detail_line_fillet), [`detail_component_create`](#detail_component_create), [`detail_component_place`](#detail_component_place), [`browser_schemes_list`](#browser_schemes_list), [`browser_scheme_create`](#browser_scheme_create), [`browser_scheme_set`](#browser_scheme_set), [`browser_scheme_delete`](#browser_scheme_delete), [`browser_scheme_use`](#browser_scheme_use), [`browser_tree`](#browser_tree), [`line_styles_list`](#line_styles_list), [`line_style_create`](#line_style_create), [`line_style_set`](#line_style_set), [`line_style_delete`](#line_style_delete), [`filled_region_create`](#filled_region_create), [`masking_region_create`](#masking_region_create), [`filled_region_type_create`](#filled_region_type_create), [`level_mark_create`](#level_mark_create), [`level_mark_type_create`](#level_mark_type_create), [`text_add_leader`](#text_add_leader), [`text_remove_leader`](#text_remove_leader)
 - **Types, components, materials**: [`type_set`](#type_set), [`type_duplicate`](#type_duplicate), [`type_delete`](#type_delete), [`component_create`](#component_create), [`component_get`](#component_get), [`component_param_add`](#component_param_add), [`component_param_set`](#component_param_set), [`component_param_delete`](#component_param_delete), [`component_ref_plane_add`](#component_ref_plane_add), [`component_ref_plane_set`](#component_ref_plane_set), [`component_ref_plane_delete`](#component_ref_plane_delete), [`component_ref_line_add`](#component_ref_line_add), [`component_ref_line_delete`](#component_ref_line_delete), [`component_dimension_add`](#component_dimension_add), [`component_dimension_set`](#component_dimension_set), [`component_dimension_delete`](#component_dimension_delete), [`component_equal_add`](#component_equal_add), [`component_equal_delete`](#component_equal_delete), [`component_piece_add`](#component_piece_add), [`component_piece_set`](#component_piece_set), [`component_piece_delete`](#component_piece_delete), [`component_connector_add`](#component_connector_add), [`component_connector_set`](#component_connector_set), [`component_connector_delete`](#component_connector_delete), [`component_script_set`](#component_script_set), [`component_params_get`](#component_params_get), [`component_params_set`](#component_params_set), [`component_hotspot_move`](#component_hotspot_move), [`component_action_add`](#component_action_add), [`component_action_set`](#component_action_set), [`component_action_delete`](#component_action_delete), [`component_interact`](#component_interact), [`material_create`](#material_create), [`material_duplicate`](#material_duplicate), [`material_rename`](#material_rename), [`material_set`](#material_set), [`material_delete`](#material_delete), [`material_texture_set`](#material_texture_set), [`material_texture_clear`](#material_texture_clear), [`material_catalog`](#material_catalog), [`material_library_import`](#material_library_import), [`material_library_export`](#material_library_export), [`fill_patterns_list`](#fill_patterns_list), [`fill_pattern_get`](#fill_pattern_get), [`fill_pattern_create`](#fill_pattern_create), [`fill_pattern_set`](#fill_pattern_set), [`fill_pattern_duplicate`](#fill_pattern_duplicate), [`fill_pattern_delete`](#fill_pattern_delete), [`fill_pattern_import`](#fill_pattern_import), [`fill_pattern_export`](#fill_pattern_export), [`profiles_list`](#profiles_list), [`profile_get`](#profile_get), [`profile_create`](#profile_create), [`profile_set`](#profile_set), [`profile_duplicate`](#profile_duplicate), [`profile_delete`](#profile_delete), [`profile_catalog`](#profile_catalog), [`profile_import`](#profile_import), [`profile_type_create`](#profile_type_create), [`structural_type_for`](#structural_type_for), [`steel_building_create`](#steel_building_create), [`wall_framing_create`](#wall_framing_create), [`paint`](#paint), [`paint_remove`](#paint_remove), [`paints_list`](#paints_list)
@@ -2228,6 +2229,121 @@ No parameters.
 | `size` | string | required | The size: a row's label (`25 mm`, `DN 100`, `d63`, `3/4"`…). |
 | `material` | id or name | optional | Material name or index (default: another pipe type's). |
 | `name` | string | optional | The type's name (default: the series' name and the size). |
+
+## Room finishes
+
+### `finish_list`
+
+*query* — The project's finish definitions: id, code, name, description, surface, unit, counts of attributes/build-ups/rooms/packages.
+
+No parameters.
+
+### `finish_get`
+
+*query* — One finish definition in full (code, name, description, surface, unit, classifications, external_ids, product_ref, attributes, build_up with its layers), plus the `used_by` rooms and packages that refer to it.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `finish` | integer | required | Finish id. |
+
+### `finish_create`
+
+*edit* — Create a finish definition. Required: unique non-empty `code`, non-empty `name`, valid `surface` slug, and `unit`. Optional: `description`, `classifications` (`[{system, code}]`), `external_ids` (`[{system, key}]`), `product_ref` (`{library, key, url?}`), typed `attributes` (`[{name, value: {type, value, unit?}, definition?, source?, allowed?, min?, max?}]`), and `build_up` (`{layers: [{name, role?, thickness?, material?, product_ref?, note?}]}`, substrate first). Returns the new `id`.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `code` | string | required | Unique finish code, e.g. `T1`. |
+| `name` | string | required | Finish name. |
+| `surface` | string | required | Surface kind slug: `floor`, `wall`, `ceiling`, `base` or a custom slug. |
+| `unit` | string | required | Unit argument of `finish_create` and `finish_set`. |
+| `attributes` | JSON | optional | Optional typed attributes. |
+| `build_up` | JSON | optional | Optional build-up layers. |
+| `classifications` | JSON | optional | Optional classifications. |
+| `description` | string | optional | Optional description. |
+| `external_ids` | JSON | optional | Optional external identifiers. |
+| `product_ref` | JSON | optional | Optional product/library reference (`null` or omitted: none). |
+
+### `finish_set`
+
+*edit* — Change one finish definition; omitted fields stay as they are, an empty string clears `description`, an empty list clears a list, and `null` clears `product_ref` or `build_up`. Changing `surface` is refused while rooms or packages use the finish. Returns the finish id.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `finish` | integer | required | Finish id. |
+| `attributes` | JSON | optional | New attributes list (`[]` clears). |
+| `build_up` | JSON | optional | New build-up (`null` clears). |
+| `classifications` | JSON | optional | New classifications list (`[]` clears). |
+| `code` | string | optional | New unique code. |
+| `description` | string | optional | New description (`""` clears). |
+| `external_ids` | JSON | optional | New external identifiers list (`[]` clears). |
+| `name` | string | optional | New name. |
+| `product_ref` | JSON | optional | New product/library reference (`null` clears). |
+| `surface` | string | optional | New surface kind slug (refused while in use). |
+| `unit` | string | optional | New unit. |
+
+### `finish_delete`
+
+*edit* — Delete a finish definition. Refused (`in_use`) while rooms or packages use it unless `replace_with` names a finish of the same surface kind: every room override/assignment and package entry then moves to the replacement in the same undo step. Returns the deleted id and, when replaced, the replacement id.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `finish` | integer | required | Finish id. |
+| `replace_with` | integer | optional | Finish id to replace it with in rooms and packages. |
+
+### `finish_package_list`
+
+*query* — The project's finish packages, sorted by code: id, code, name, each surface's finish (id, code, name) and the number of rooms following it.
+
+No parameters.
+
+### `finish_package_create`
+
+*edit* — Create a finish package from `surfaces`, an object mapping surface kind slugs to finish ids (e.g. `{"floor": 3, "wall": 4}`); every finish must exist and match the surface kind. Returns the new package `id`.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `code` | string | required | Unique package code. |
+| `name` | string | required | Package name. |
+| `surfaces` | JSON | required | Surface kind slug to finish id. |
+
+### `finish_package_set`
+
+*edit* — Change one finish package: omitted fields stay, `surfaces` replaces the whole mapping and must stay non-empty and valid (finish exists, surface matches). Returns the package id.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `package` | integer | required | Package id. |
+| `code` | string | optional | New unique package code. |
+| `name` | string | optional | New package name. |
+| `surfaces` | JSON | optional | New surface kind slug to finish id mapping. |
+
+### `finish_package_delete`
+
+*edit* — Delete a finish package. Rooms that follow it keep their finishes as individual assignments (existing overrides win): the package's surfaces are materialised into each room before the package goes. Returns the deleted id and the rooms changed.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `package` | integer | required | Package id. |
+
+### `room_finish_set`
+
+*edit* — Assign finishes to rooms in one undo step. Give either `finish` with `surface` (sets that surface; when the room follows a package this creates an override for that surface only) or `package` (the room follows the package; fills its surfaces and clears all overrides). Every id must be an existing room element.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `rooms` | [id, …] | required | Room element ids. |
+| `finish` | integer | optional | Finish id to assign. |
+| `package` | integer | optional | Package id to apply. |
+| `surface` | string | optional | Surface kind slug (required with `finish`, omitted with `package`). |
+
+### `room_finish_clear`
+
+*edit* — Clear finish assignments from rooms in one undo step. With `surface`, removes that surface's override or assignment: a room following a package then shows the package's value again (or Not set when the package has none). Without `surface`, clears the room's package and all surface assignments.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `rooms` | [id, …] | required | Room element ids. |
+| `surface` | string | optional | Surface kind slug to clear (omitted: clear the whole finishes layer). |
 
 ## Modifying elements
 

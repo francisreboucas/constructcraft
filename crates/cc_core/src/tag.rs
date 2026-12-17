@@ -647,6 +647,7 @@ mod tests {
                     name: "R".into(),
                     number: "1".into(),
                     height: 3.0,
+                    finishes: Default::default(),
                 }),
                 uid: Default::default(),
                 phase_created: Default::default(),

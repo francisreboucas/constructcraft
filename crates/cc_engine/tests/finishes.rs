@@ -1,0 +1,310 @@
+//! Room finishes catalogue, packages and room surface assignments.
+
+use cc_core::{Category, Element, ElementId, ElementKind, Room, Uid};
+use cc_engine::{EngineError, ErrorCode, Session};
+use serde_json::{Value, json};
+
+fn run(s: &mut Session, name: &str, args: Value) -> Value {
+    s.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e:?}"))
+}
+
+fn fails(s: &mut Session, name: &str, args: Value) -> EngineError {
+    s.execute(name, args).expect_err(name)
+}
+
+fn id(v: &Value) -> u64 {
+    v.get("id").and_then(Value::as_u64).or_else(|| v.as_u64()).unwrap()
+}
+
+fn add_room(s: &mut Session, name: &str) -> u64 {
+    s.doc.edit("add room", |e| {
+        let id = ElementId(e.alloc_id());
+        let level = e.project().levels.first().map(|l| l.id).unwrap();
+        let type_id = e.project().default_type(Category::Room).unwrap();
+        let room = Room {
+            position: glam::DVec2::new(1.0, 1.0),
+            number: format!("R{}", id.0),
+            name: name.into(),
+            height: 2.8,
+            finishes: Default::default(),
+        };
+        e.add_element(Element {
+            id,
+            level,
+            type_id,
+            mark: String::new(),
+            comments: String::new(),
+            kind: ElementKind::Room(room),
+            uid: Uid::generate(),
+            phase_created: Default::default(),
+            phase_demolished: None,
+            design_option: None,
+            paints: Vec::new(),
+            plugin_data: Default::default(),
+        });
+        id.0
+    })
+}
+
+#[test]
+fn catalogue_create_get_set_list_and_validation() {
+    let mut s = Session::default();
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({
+            "code": "T1",
+            "name": "Ceramic floor tile",
+            "surface": "floor",
+            "unit": "square_metre",
+            "description": "Glazed ceramic",
+            "attributes": [
+                {"name": "slip", "value": {"type": "choice", "value": "R10"}, "allowed": ["R9", "R10"]},
+                {"name": "size", "value": {"type": "number", "value": 300.0, "unit": "mm"}, "min": 100.0, "max": 600.0}
+            ],
+            "build_up": {"layers": [
+                {"name": "Adhesive", "role": "adhesive", "thickness": 0.006},
+                {"name": "Tile", "role": "finish", "thickness": 0.008, "material": "Ceramic"}
+            ]}
+        }),
+    ));
+    let paint = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "P1", "name": "Emulsion paint", "surface": "wall", "unit": "square_metre"}),
+    ));
+
+    let got = run(&mut s, "finish_get", json!({"finish": tile}));
+    assert_eq!(got["code"], "T1");
+    assert_eq!(got["surface"], "floor");
+    assert_eq!(got["unit"], "square_metre");
+    assert_eq!(got["attributes"].as_array().unwrap().len(), 2);
+    assert_eq!(got["build_up"]["layers"].as_array().unwrap().len(), 2);
+    assert!(got["build_up"]["id"].as_u64().is_some());
+    assert_eq!(got["used_by"], json!({"rooms": [], "packages": []}));
+
+    let list = run(&mut s, "finish_list", json!({}));
+    assert_eq!(list["finishes"].as_array().unwrap().len(), 2);
+    assert_eq!(list["finishes"][0]["code"], "P1");
+    assert_eq!(list["finishes"][1]["attributes"], 2);
+    assert_eq!(list["finishes"][1]["build_up"], true);
+
+    // Duplicate code (case/space insensitive) and bad attribute values are refused.
+    let err = fails(&mut s, "finish_create", json!({"code": " t1 ", "name": "X", "surface": "wall", "unit": "metre"}));
+    assert_eq!(err.code, ErrorCode::InvalidArguments);
+    assert!(err.message.contains("duplicate_code"), "{}", err.message);
+    let err = fails(
+        &mut s,
+        "finish_create",
+        json!({
+            "code": "T2", "name": "Bad", "surface": "floor", "unit": "metre",
+            "attributes": [{"name": "slip", "value": {"type": "choice", "value": "R11"}, "allowed": ["R9"]}]
+        }),
+    );
+    assert!(err.message.contains("R11"), "{}", err.message);
+    let err = fails(&mut s, "finish_create", json!({"code": "T3", "name": "Bad", "surface": "Floor", "unit": "metre"}));
+    assert!(err.message.contains("invalid_surface"), "{}", err.message);
+
+    // Set: patch semantics, surface change refused while used, build-up id preserved.
+    let old_build = got["build_up"]["id"].as_u64().unwrap();
+    run(
+        &mut s,
+        "finish_set",
+        json!({"finish": tile, "name": "Porcelain tile", "description": "",
+               "build_up": {"layers": [{"name": "Tile", "role": "finish", "thickness": 0.01}]}}),
+    );
+    let got = run(&mut s, "finish_get", json!({"finish": tile}));
+    assert_eq!(got["name"], "Porcelain tile");
+    assert_eq!(got["description"], "");
+    assert_eq!(got["build_up"]["id"].as_u64().unwrap(), old_build);
+    assert_eq!(got["build_up"]["layers"].as_array().unwrap().len(), 1);
+    run(&mut s, "finish_set", json!({"finish": paint, "unit": "metre", "product_ref": {"library": "ZA", "key": "P1"}}));
+    let got = run(&mut s, "finish_get", json!({"finish": paint}));
+    assert_eq!(got["unit"], "metre");
+    assert_eq!(got["product_ref"]["key"], "P1");
+    run(&mut s, "finish_set", json!({"finish": paint, "product_ref": null, "build_up": null}));
+    let got = run(&mut s, "finish_get", json!({"finish": paint}));
+    assert!(got["product_ref"].is_null());
+    assert!(got["build_up"].is_null());
+
+    // Custom surface kind is registered.
+    run(
+        &mut s,
+        "finish_create",
+        json!({"code": "W1", "name": "Oak worktop", "surface": "worktop", "unit": "square_metre"}),
+    );
+    assert!(s.project().finish_surfaces.iter().any(|s| s.as_str() == "worktop"));
+}
+
+#[test]
+fn packages_and_room_assignments_are_atomic_and_undoable() {
+    let mut s = Session::default();
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let paint = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "P1", "name": "Paint", "surface": "wall", "unit": "square_metre"}),
+    ));
+    let skirting = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "B1", "name": "Skirting", "surface": "base", "unit": "metre"}),
+    ));
+    let ceiling = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "C1", "name": "Ceiling", "surface": "ceiling", "unit": "square_metre"}),
+    ));
+
+    // A package must match finish surfaces.
+    let err = fails(&mut s, "finish_package_create", json!({"code": "B", "name": "Bad", "surfaces": {"floor": paint}}));
+    assert!(err.message.contains("wrong_surface"), "{}", err.message);
+    let pkg = id(&run(
+        &mut s,
+        "finish_package_create",
+        json!({"code": "STD", "name": "Standard", "surfaces": {"floor": tile, "wall": paint, "ceiling": ceiling, "base": skirting}}),
+    ));
+    let list = run(&mut s, "finish_package_list", json!({}));
+    assert_eq!(list["packages"][0]["surfaces"]["floor"]["code"], "T1");
+    assert_eq!(list["packages"][0]["rooms"], 0);
+
+    let r1 = add_room(&mut s, "Living");
+    let r2 = add_room(&mut s, "Kitchen");
+
+    let depth = s.doc.undo_depth();
+    run(&mut s, "room_finish_set", json!({"rooms": [r1, r2], "package": pkg}));
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+
+    let get = run(&mut s, "element_get", json!({"id": r1}));
+    assert_eq!(get["derived"]["finishes"]["package"]["id"], pkg);
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"], tile);
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["source"], "package");
+
+    // Multi-room undo restores both rooms in one step.
+    let depth = s.doc.undo_depth();
+    run(&mut s, "room_finish_clear", json!({"rooms": [r1, r2]}));
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+    run(&mut s, "undo", json!({}));
+    assert_eq!(
+        run(&mut s, "element_get", json!({"id": r2}))["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"],
+        tile
+    );
+    let err = fails(&mut s, "room_finish_set", json!({"rooms": [r1], "surface": "floor", "finish": paint}));
+    assert!(err.message.contains("wrong_surface"), "{}", err.message);
+}
+
+#[test]
+fn finish_assignment_override_package_delete_and_clear() {
+    let mut s = Session::default();
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let vinyl = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "V1", "name": "Vinyl", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let paint = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "P1", "name": "Paint", "surface": "wall", "unit": "square_metre"}),
+    ));
+    let pkg = id(&run(
+        &mut s,
+        "finish_package_create",
+        json!({"code": "STD", "name": "Standard", "surfaces": {"floor": tile, "wall": paint}}),
+    ));
+    let r1 = add_room(&mut s, "Living");
+    let r2 = add_room(&mut s, "Kitchen");
+    run(&mut s, "room_finish_set", json!({"rooms": [r1, r2], "package": pkg}));
+    run(&mut s, "room_finish_set", json!({"rooms": [r1], "surface": "floor", "finish": vinyl}));
+
+    let f1 = run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"].clone();
+    assert_eq!(f1["surfaces"]["floor"]["finish"]["id"], vinyl);
+    assert_eq!(f1["surfaces"]["floor"]["source"], "override");
+    assert_eq!(f1["surfaces"]["wall"]["source"], "package");
+    let f2 = run(&mut s, "element_get", json!({"id": r2}))["derived"]["finishes"].clone();
+    assert_eq!(f2["surfaces"]["floor"]["finish"]["id"], tile);
+
+    // Clearing the override returns to the package value.
+    run(&mut s, "room_finish_clear", json!({"rooms": [r1], "surface": "floor"}));
+    let f1 = run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"].clone();
+    assert_eq!(f1["surfaces"]["floor"]["finish"]["id"], tile);
+    assert_eq!(f1["surfaces"]["floor"]["source"], "package");
+
+    // Deleting a package materialises finishes into rooms, keeping overrides.
+    run(&mut s, "room_finish_set", json!({"rooms": [r1], "surface": "floor", "finish": vinyl}));
+    let deleted = run(&mut s, "finish_package_delete", json!({"package": pkg}));
+    assert_eq!(deleted["detached"].as_array().unwrap().len(), 2);
+    let f1 = run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"].clone();
+    assert!(f1["package"].is_null());
+    assert_eq!(f1["surfaces"]["floor"]["finish"]["id"], vinyl);
+    assert_eq!(f1["surfaces"]["wall"]["finish"]["id"], paint);
+    assert_eq!(f1["surfaces"]["wall"]["source"], "assigned");
+
+    // In-use finish deletion is refused and names users; replacement reassigns atomically.
+    let err = fails(&mut s, "finish_delete", json!({"finish": paint}));
+    assert_eq!(err.code, ErrorCode::Rejected);
+    assert!(err.message.contains("in_use"), "{}", err.message);
+    let olive = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "P2", "name": "Olive paint", "surface": "wall", "unit": "square_metre"}),
+    ));
+    let replaced = run(&mut s, "finish_delete", json!({"finish": paint, "replace_with": olive}));
+    assert_eq!(replaced["replaced_with"], olive);
+    let f1 = run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"].clone();
+    assert_eq!(f1["surfaces"]["wall"]["finish"]["id"], olive);
+    // Wrong-surface replacement is refused.
+    let err = fails(&mut s, "finish_delete", json!({"finish": olive, "replace_with": tile}));
+    assert!(err.message.contains("wrong_surface"), "{}", err.message);
+
+    // Multi-room clear and undo restore all rooms in one step.
+    let depth = s.doc.undo_depth();
+    run(&mut s, "room_finish_clear", json!({"rooms": [r1, r2]}));
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+    assert!(
+        run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"]["surfaces"]
+            .as_object()
+            .unwrap()
+            .is_empty()
+    );
+    run(&mut s, "undo", json!({}));
+    assert_eq!(
+        run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"],
+        vinyl
+    );
+
+    // Non-room ids are refused atomically.
+    let err = fails(&mut s, "room_finish_set", json!({"rooms": [r1, 999999], "surface": "floor", "finish": tile}));
+    assert_eq!(err.code, ErrorCode::NotFound);
+    assert_eq!(
+        run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"],
+        vinyl
+    );
+}
+
+#[test]
+fn persistence_round_trip_and_repair() {
+    let mut s = Session::default();
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let r = add_room(&mut s, "Room");
+    run(&mut s, "room_finish_set", json!({"rooms": [r], "surface": "floor", "finish": tile}));
+    let text = cc_core::to_ron(s.project()).unwrap();
+    assert!(text.contains("finish_types"));
+    let back = cc_core::from_ron(&text).unwrap();
+    assert_eq!(back.finish_types.len(), 1);
+    let room = back.elements.get(&ElementId(r)).unwrap();
+    let ElementKind::Room(room) = &room.kind else { panic!("room") };
+    assert_eq!(room.finishes.resolved(&back, &cc_core::finish::SurfaceKind::floor()).map(|(f, _)| f.0), Some(tile));
+}
