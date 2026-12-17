@@ -46,8 +46,7 @@ pub struct FinishManagerDialog {
     finish_draft: Option<FinishDef>,
     finish_search: String,
     selected_scheme: Option<FinishSchemeId>,
-    /// The selected scheme's draft; `id = None` is an unsaved new scheme.
-    scheme_draft: Option<SchemeDraft>,
+    scheme_draft: Option<FinishScheme>,
     scheme_search: String,
     error: Option<String>,
     /// A short status line from the last action (e.g. a detached scheme).
@@ -63,20 +62,12 @@ pub struct FinishManagerDialog {
     edits: Edits,
 }
 
-#[derive(Clone)]
-struct SchemeDraft {
-    id: Option<FinishSchemeId>,
-    def: FinishScheme,
-}
-
 impl FinishManagerDialog {
     fn new(state: &AppState, edits: Edits) -> Self {
         let selected_finish = first_finish(state);
         let finish_draft = selected_finish.and_then(|id| state.project().finish_by_id(id).cloned());
         let selected_scheme = first_scheme(state);
-        let scheme_draft = selected_scheme
-            .and_then(|id| state.project().finish_scheme_by_id(id).cloned())
-            .map(|def| SchemeDraft { id: Some(def.id), def });
+        let scheme_draft = selected_scheme.and_then(|id| state.project().finish_scheme_by_id(id).cloned());
         Self {
             page: Page::Finishes,
             selected_finish,
@@ -115,18 +106,13 @@ impl FinishManagerDialog {
             self.selected_finish = first_finish(state);
             self.finish_draft = self.selected_finish.and_then(|id| state.project().finish_by_id(id).cloned());
         }
-        if self.scheme_draft.as_ref().is_none_or(|p| p.id.is_some()) {
-            if let Some(id) = self.selected_scheme
-                && let Some(def) = state.project().finish_scheme_by_id(id)
-            {
-                self.scheme_draft = Some(SchemeDraft { id: Some(def.id), def: def.clone() });
-            } else {
-                self.selected_scheme = first_scheme(state);
-                self.scheme_draft = self
-                    .selected_scheme
-                    .and_then(|id| state.project().finish_scheme_by_id(id).cloned())
-                    .map(|def| SchemeDraft { id: Some(def.id), def });
-            }
+        if let Some(id) = self.selected_scheme
+            && let Some(def) = state.project().finish_scheme_by_id(id)
+        {
+            self.scheme_draft = Some(def.clone());
+        } else {
+            self.selected_scheme = first_scheme(state);
+            self.scheme_draft = self.selected_scheme.and_then(|id| state.project().finish_scheme_by_id(id).cloned());
         }
     }
 }
@@ -219,13 +205,11 @@ fn commit_pending(state: &mut AppState, d: &mut FinishManagerDialog) -> bool {
     {
         return true;
     }
-    let scheme_changed = d
-        .scheme_draft
-        .as_ref()
-        .is_some_and(|p| p.id.is_some_and(|id| state.project().finish_scheme_by_id(id) != Some(&p.def)));
+    let scheme_changed =
+        d.scheme_draft.as_ref().is_some_and(|def| state.project().finish_scheme_by_id(def.id) != Some(def));
     if scheme_changed
-        && let Some(draft) = d.scheme_draft.clone()
-        && !commit_scheme(state, d, &draft)
+        && let Some(def) = d.scheme_draft.clone()
+        && !commit_scheme(state, d, &def)
     {
         return true;
     }
@@ -286,26 +270,21 @@ fn commit_finish_def(state: &mut AppState, d: &mut FinishManagerDialog, def: &Fi
     true
 }
 
-fn commit_scheme(state: &mut AppState, d: &mut FinishManagerDialog, draft: &SchemeDraft) -> bool {
-    match draft.id {
-        Some(id) => {
-            let command = cmd::FinishSchemeSet {
-                scheme: id.0,
-                code: Some(draft.def.code.clone()),
-                name: Some(draft.def.name.clone()),
-                surfaces: Some(json!(draft.def.surfaces)),
-            };
-            if run(state, &mut d.error, command).is_none() {
-                return false;
-            }
-            d.revision = state.session.doc.revision();
-            if let Some(saved) = state.project().finish_scheme_by_id(id) {
-                d.scheme_draft = Some(SchemeDraft { id: Some(id), def: saved.clone() });
-            }
-            true
-        }
-        None => false,
+fn commit_scheme(state: &mut AppState, d: &mut FinishManagerDialog, def: &FinishScheme) -> bool {
+    let command = cmd::FinishSchemeSet {
+        scheme: def.id.0,
+        code: Some(def.code.clone()),
+        name: Some(def.name.clone()),
+        surfaces: Some(json!(def.surfaces)),
+    };
+    if run(state, &mut d.error, command).is_none() {
+        return false;
     }
+    d.revision = state.session.doc.revision();
+    if let Some(saved) = state.project().finish_scheme_by_id(def.id) {
+        d.scheme_draft = Some(saved.clone());
+    }
+    true
 }
 
 fn unique_code(prefix: &str, taken: impl Iterator<Item = String>) -> String {
@@ -1053,7 +1032,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
                     let label = format!("{} — {}", row.code, row.name);
                     if ui.selectable_label(d.selected_scheme == Some(row.id), label).clicked() {
                         d.selected_scheme = Some(row.id);
-                        d.scheme_draft = Some(SchemeDraft { id: Some(row.id), def: row.clone() });
+                        d.scheme_draft = Some(row.clone());
                         d.error = None;
                         d.status = None;
                     }
@@ -1064,48 +1043,47 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
     ui.horizontal_wrapped(|ui| {
         if settings::button(ui, true, &t!("fm-new")).clicked() {
             let code = unique_code("FS", state.project().finish_schemes.values().map(|p| p.code.clone()));
-            let def = FinishScheme {
-                id: FinishSchemeId(0),
-                uid: Uid::default(),
+            let command = cmd::FinishSchemeCreate {
                 code,
                 name: t!("fm-new-scheme"),
-                surfaces: BTreeMap::new(),
+                surfaces: json!(BTreeMap::<String, u64>::new()),
             };
-            d.scheme_draft = Some(SchemeDraft { id: None, def });
-            d.selected_scheme = None;
-            d.error = None;
-            d.status = None;
-        }
-        let can_dup = d.scheme_draft.as_ref().is_some_and(|p| p.id.is_some());
-        if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
-            && let Some(src) = d.scheme_draft.clone().filter(|p| p.id.is_some())
-        {
-            let code = unique_dup_code(&src.def.code, state.project().finish_schemes.values().map(|p| p.code.clone()));
-            let command =
-                cmd::FinishSchemeCreate { code, name: src.def.name.clone(), surfaces: json!(src.def.surfaces) };
             if let Some(out) = run(state, &mut d.error, command)
                 && let Some(id) = out["id"].as_u64()
             {
                 let id = FinishSchemeId(id);
                 d.selected_scheme = Some(id);
-                d.scheme_draft =
-                    state.project().finish_scheme_by_id(id).cloned().map(|def| SchemeDraft { id: Some(id), def });
+                d.scheme_draft = state.project().finish_scheme_by_id(id).cloned();
                 d.status = None;
                 d.revision = state.session.doc.revision();
             }
         }
-        let can_del = d.scheme_draft.as_ref().is_some_and(|p| p.id.is_some());
-        if settings::button(ui, can_del, &t!("action-delete")).clicked()
-            && let Some(id) = d.scheme_draft.as_ref().and_then(|p| p.id)
+        let can_dup = d.scheme_draft.is_some();
+        if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
+            && let Some(src) = d.scheme_draft.clone()
         {
+            let code = unique_dup_code(&src.code, state.project().finish_schemes.values().map(|p| p.code.clone()));
+            let command = cmd::FinishSchemeCreate { code, name: src.name.clone(), surfaces: json!(src.surfaces) };
+            if let Some(out) = run(state, &mut d.error, command)
+                && let Some(id) = out["id"].as_u64()
+            {
+                let id = FinishSchemeId(id);
+                d.selected_scheme = Some(id);
+                d.scheme_draft = state.project().finish_scheme_by_id(id).cloned();
+                d.status = None;
+                d.revision = state.session.doc.revision();
+            }
+        }
+        let can_del = d.scheme_draft.is_some();
+        if settings::button(ui, can_del, &t!("action-delete")).clicked()
+            && let Some(def) = d.scheme_draft.clone()
+        {
+            let id = def.id;
             let detached = state.project().finish_scheme_rooms(id).len();
             if run(state, &mut d.error, cmd::FinishSchemeDelete { scheme: id.0 }).is_some() {
                 d.revision = state.session.doc.revision();
                 d.selected_scheme = first_scheme(state);
-                d.scheme_draft = d
-                    .selected_scheme
-                    .and_then(|id| state.project().finish_scheme_by_id(id).cloned())
-                    .map(|def| SchemeDraft { id: Some(def.id), def });
+                d.scheme_draft = d.selected_scheme.and_then(|id| state.project().finish_scheme_by_id(id).cloned());
                 d.status = Some(t!("fm-scheme-detached", "count" => detached.to_string()));
             }
         }
@@ -1120,61 +1098,36 @@ fn schemes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialo
     if let Some(status) = &d.status {
         ui.label(RichText::new(status).size(12.0).color(PALETTE.text_muted));
     }
-    if let Some(draft) = d.scheme_draft.take() {
-        let mut draft = draft;
+    if let Some(def) = d.scheme_draft.take() {
+        let mut def = def;
         let mut commit = false;
-        scheme_editor(ui, state, &mut draft, &mut commit);
-        if draft.id.is_none() {
-            ui.add_space(8.0);
-            let ready = !draft.def.code.trim().is_empty()
-                && !draft.def.name.trim().is_empty()
-                && !draft.def.surfaces.is_empty();
-            if settings::button(ui, ready, &t!("fm-create-scheme")).clicked() {
-                let command = cmd::FinishSchemeCreate {
-                    code: draft.def.code.clone(),
-                    name: draft.def.name.clone(),
-                    surfaces: json!(draft.def.surfaces),
-                };
-                if let Some(out) = run(state, &mut d.error, command)
-                    && let Some(id) = out["id"].as_u64()
-                {
-                    let id = FinishSchemeId(id);
-                    d.selected_scheme = Some(id);
-                    d.scheme_draft =
-                        state.project().finish_scheme_by_id(id).cloned().map(|def| SchemeDraft { id: Some(id), def });
-                    d.revision = state.session.doc.revision();
-                    return;
-                }
-            }
-            d.scheme_draft = Some(draft);
-        } else {
-            let committed = commit && commit_scheme(state, d, &draft);
-            if !committed {
-                d.scheme_draft = Some(draft);
-            }
+        scheme_editor(ui, state, &mut def, &mut commit);
+        let committed = commit && commit_scheme(state, d, &def);
+        if !committed {
+            d.scheme_draft = Some(def);
         }
     } else {
         settings::empty_state(ui, Icon::FinishScheme, &t!("fm-select-scheme"));
     }
 }
 
-fn scheme_editor(ui: &mut Ui, state: &mut AppState, draft: &mut SchemeDraft, commit: &mut bool) {
+fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, commit: &mut bool) {
     ui.set_width(ui.available_width());
     egui::Grid::new("fm-scheme-main").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
         ui.label(t!("fm-code"));
-        if ui.add(TextEdit::singleline(&mut draft.def.code).desired_width(220.0)).lost_focus() {
+        if ui.add(TextEdit::singleline(&mut def.code).desired_width(220.0)).lost_focus() {
             *commit = true;
         }
         ui.end_row();
         ui.label(t!("fm-name"));
-        if ui.add(TextEdit::singleline(&mut draft.def.name).desired_width(320.0)).lost_focus() {
+        if ui.add(TextEdit::singleline(&mut def.name).desired_width(320.0)).lost_focus() {
             *commit = true;
         }
         ui.end_row();
     });
     ui.add_space(10.0);
     let mut surfaces = surface_options();
-    for key in draft.def.surfaces.keys() {
+    for key in def.surfaces.keys() {
         if !surfaces.contains(key) {
             surfaces.push(key.clone());
         }
@@ -1187,7 +1140,7 @@ fn scheme_editor(ui: &mut Ui, state: &mut AppState, draft: &mut SchemeDraft, com
     for surface in surfaces {
         ui.horizontal(|ui| {
             ui.label(RichText::new(surface_label(&surface)).strong());
-            let current = draft.def.surfaces.get(&surface).copied().unwrap_or(FinishId(0));
+            let current = def.surfaces.get(&surface).copied().unwrap_or(FinishId(0));
             let mut chosen = current;
             let label = finishes
                 .iter()
@@ -1207,19 +1160,15 @@ fn scheme_editor(ui: &mut Ui, state: &mut AppState, draft: &mut SchemeDraft, com
                 });
             if chosen != current {
                 if chosen.0 == 0 {
-                    draft.def.surfaces.remove(&surface);
+                    def.surfaces.remove(&surface);
                 } else {
-                    draft.def.surfaces.insert(surface.clone(), chosen);
+                    def.surfaces.insert(surface.clone(), chosen);
                 }
                 *commit = true;
             }
         });
     }
-    if draft.id.is_some() {
-        ui.add_space(8.0);
-        let rooms = draft.id.map_or(0, |id| state.project().finish_scheme_rooms(id).len());
-        ui.label(
-            RichText::new(t!("fm-scheme-used-by", "count" => rooms.to_string())).size(11.5).color(PALETTE.text_muted),
-        );
-    }
+    ui.add_space(8.0);
+    let rooms = state.project().finish_scheme_rooms(def.id).len();
+    ui.label(RichText::new(t!("fm-scheme-used-by", "count" => rooms.to_string())).size(11.5).color(PALETTE.text_muted));
 }

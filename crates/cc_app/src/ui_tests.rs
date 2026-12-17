@@ -11979,6 +11979,8 @@ fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog()
         h.run();
         h.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
         h.run();
+        assert_eq!(h.state().project().finish_schemes.len(), 1, "New creates the scheme at once");
+        assert!(h.query_by_label(&t!("fm-create-scheme")).is_none(), "no separate Create scheme step");
         let combo = h
             .query_all_by_role(Role::ComboBox)
             .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
@@ -11987,9 +11989,17 @@ fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog()
         h.run();
         h.get_by_label("T1 — Tile").click();
         h.run();
-        h.get_by_role_and_label(Role::Button, &t!("fm-create-scheme")).click();
-        h.run();
-        assert_eq!(h.state().project().finish_schemes.len(), 1);
+        let scheme = h.state().project().finish_schemes.values().next().unwrap();
+        assert_eq!(scheme.surfaces.len(), 1, "picking a surface commits the scheme");
+        assert_eq!(
+            scheme
+                .surfaces
+                .values()
+                .next()
+                .and_then(|id| h.state().project().finish_by_id(*id))
+                .map(|f| f.code.as_str()),
+            Some("T1")
+        );
     };
     create_scheme(&mut harness);
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
