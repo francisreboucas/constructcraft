@@ -56,6 +56,7 @@ mod macro_ui;
 mod material_browser;
 mod material_library_dialog;
 mod mcp_bridge;
+mod measurements_dialog;
 mod member_host_ui;
 mod modify;
 mod modify3d;
