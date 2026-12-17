@@ -1164,16 +1164,12 @@ fn finish_index_treats_non_finite_quantities_as_unmeasured() {
 #[test]
 fn a_scheme_may_be_created_empty_and_lose_its_last_surface() {
     let mut s = Session::default();
-    let tile = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
-    ));
-    let scheme = id(&run(&mut s, "finish_scheme_create", json!({"code": "FS1", "name": "New scheme", "surfaces": {}})));
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({ "name": "New scheme", "surfaces": {}})));
     assert_eq!(run(&mut s, "finish_scheme_list", json!({}))["schemes"][0]["surfaces"], json!({}));
     run(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {"floor": tile}}));
     let listed = run(&mut s, "finish_scheme_list", json!({}));
-    assert_eq!(listed["schemes"][0]["surfaces"]["floor"]["code"], "T1");
+    assert_eq!(listed["schemes"][0]["surfaces"]["floor"]["name"], "Tile");
     run(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {}}));
     assert_eq!(run(&mut s, "finish_scheme_list", json!({}))["schemes"][0]["surfaces"], json!({}));
     let r = add_room(&mut s, "Living");
@@ -1184,21 +1180,10 @@ fn a_scheme_may_be_created_empty_and_lose_its_last_surface() {
 #[test]
 fn finish_replacement_updates_schemes_and_following_rooms() {
     let mut s = Session::default();
-    let tile = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
-    ));
-    let vinyl = id(&run(
-        &mut s,
-        "finish_create",
-        json!({"code": "V1", "name": "Vinyl", "surface": "floor", "unit": "square_metre"}),
-    ));
-    let scheme = id(&run(
-        &mut s,
-        "finish_scheme_create",
-        json!({"code": "STD", "name": "Standard", "surfaces": {"floor": tile}}),
-    ));
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let vinyl =
+        id(&run(&mut s, "finish_create", json!({ "name": "Vinyl", "surface": "floor", "unit": "square_metre"})));
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({ "name": "Standard", "surfaces": {"floor": tile}})));
     let r = add_room(&mut s, "Living");
     run(&mut s, "room_finish_set", json!({"rooms": [r], "scheme": scheme}));
     let replaced = run(&mut s, "finish_delete", json!({"finish": tile, "replace_with": vinyl}));
