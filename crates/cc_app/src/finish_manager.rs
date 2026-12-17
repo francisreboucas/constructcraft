@@ -726,10 +726,12 @@ fn finish_editor(
     let mut remove_attr = None;
     for (i, attr) in def.attributes.iter_mut().enumerate() {
         ui.group(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if settings::button(ui, true, &t!("action-delete")).clicked() {
-                    remove_attr = Some(i);
-                }
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if settings::button(ui, true, &t!("action-delete")).clicked() {
+                        remove_attr = Some(i);
+                    }
+                });
             });
             crate::table::row(ui, &t!("fm-name"), |ui| {
                 if ui.add(TextEdit::singleline(&mut attr.name).desired_width(f32::INFINITY)).lost_focus() {
