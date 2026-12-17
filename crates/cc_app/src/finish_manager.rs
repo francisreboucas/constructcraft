@@ -22,7 +22,7 @@ use cc_engine::Ref;
 use cc_engine::commands::finishes as cmd;
 use egui::{Context, RichText, TextEdit, Ui};
 use serde_json::json;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Width of the Finish Manager body.
 const WIDTH: f32 = 920.0;
@@ -309,22 +309,6 @@ fn commit_draft(state: &mut AppState, d: &mut FinishManagerDialog, page: Page) -
     }
 }
 
-/// A name not yet taken (case-insensitively), adding ` 2`, ` 3`… when needed.
-fn unique_name(base: &str, taken: impl Iterator<Item = String>) -> String {
-    let taken: BTreeSet<String> = taken.map(|s| s.to_lowercase()).collect();
-    let base = base.trim();
-    if !taken.contains(&base.to_lowercase()) {
-        return base.to_string();
-    }
-    for n in 2..100_000 {
-        let candidate = format!("{base} {n}");
-        if !taken.contains(&candidate.to_lowercase()) {
-            return candidate;
-        }
-    }
-    format!("{base} copy")
-}
-
 fn surface_label(surface: &SurfaceKind) -> String {
     match surface.as_str() {
         SurfaceKind::FLOOR => tr("fm-surface-floor"),
@@ -445,10 +429,9 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         if settings::button(ui, true, &t!("fm-new")).clicked() && commit_draft(state, d, Page::Finishes) {
-            let name = unique_name(&t!("fm-new-finish"), state.project().finish_types.values().map(|f| f.name.clone()));
             let surface = SurfaceKind::floor();
             let command = cmd::FinishCreate {
-                name,
+                name: None,
                 surface: surface.as_str().to_string(),
                 unit: cmd::UnitArg::SquareMetre,
                 material: None,
@@ -472,16 +455,7 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
             && commit_draft(state, d, Page::Finishes)
             && let Some(src) = d.finish_draft.clone()
         {
-            let name = unique_name(&src.name, state.project().finish_types.values().map(|f| f.name.clone()));
-            let command = cmd::FinishCreate {
-                name,
-                surface: src.surface.as_str().to_string(),
-                unit: unit_arg(src.unit),
-                material: src.material.as_ref().map(|m| Ref::Name(m.clone())),
-                description: Some(src.description.clone()),
-                attributes: Some(json!(src.attributes)),
-                build_up: Some(src.build_up.as_ref().map_or(serde_json::Value::Null, |b| json!({"layers": b.layers}))),
-            };
+            let command = cmd::FinishDuplicate { finish: src.id.0, name: None };
             if let Some(out) = run(state, &mut d.error, command)
                 && let Some(id) = out["id"].as_u64()
             {
@@ -1091,9 +1065,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         if settings::button(ui, true, &t!("fm-new")).clicked() && commit_draft(state, d, Page::Schemes) {
-            let name =
-                unique_name(&t!("fm-new-scheme"), state.project().finish_schemes.values().map(|p| p.name.clone()));
-            let command = cmd::FinishSchemeCreate { name, surfaces: json!(BTreeMap::<String, u64>::new()) };
+            let command = cmd::FinishSchemeCreate { name: None, surfaces: json!(BTreeMap::<String, u64>::new()) };
             if let Some(out) = run(state, &mut d.error, command)
                 && let Some(id) = out["id"].as_u64()
             {
@@ -1109,8 +1081,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
             && commit_draft(state, d, Page::Schemes)
             && let Some(src) = d.scheme_draft.clone()
         {
-            let name = unique_name(&src.name, state.project().finish_schemes.values().map(|p| p.name.clone()));
-            let command = cmd::FinishSchemeCreate { name, surfaces: json!(src.surfaces) };
+            let command = cmd::FinishSchemeDuplicate { scheme: src.id.0, name: None };
             if let Some(out) = run(state, &mut d.error, command)
                 && let Some(id) = out["id"].as_u64()
             {

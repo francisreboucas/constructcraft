@@ -12308,13 +12308,13 @@ fn the_finish_manager_names_new_and_duplicated_items_uniquely() {
     harness.run();
     let mut names: Vec<String> = harness.state().project().finish_types.values().map(|f| f.name.clone()).collect();
     names.sort();
-    assert_eq!(names, vec![t!("fm-new-finish"), format!("{} 2", t!("fm-new-finish"))]);
+    assert_eq!(names, vec![t!("finish-new-name"), format!("{} 2", t!("finish-new-name"))]);
     harness.get_by_role_and_label(Role::Button, &t!("fm-duplicate")).click();
     harness.run();
     let mut names: Vec<String> = harness.state().project().finish_types.values().map(|f| f.name.clone()).collect();
     names.sort();
     assert_eq!(names.len(), 3);
-    assert!(names.contains(&format!("{} 2 2", t!("fm-new-finish"))), "{names:?}");
+    assert!(names.contains(&format!("{} 2 2", t!("finish-new-name"))), "{names:?}");
     harness.get_by_label(&t!("fm-page-schemes")).click();
     harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
@@ -12323,7 +12323,7 @@ fn the_finish_manager_names_new_and_duplicated_items_uniquely() {
     harness.run();
     let mut schemes: Vec<String> = harness.state().project().finish_schemes.values().map(|f| f.name.clone()).collect();
     schemes.sort();
-    assert_eq!(schemes, vec![t!("fm-new-scheme"), format!("{} 2", t!("fm-new-scheme"))]);
+    assert_eq!(schemes, vec![t!("finish-scheme-new-name"), format!("{} 2", t!("finish-scheme-new-name"))]);
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
     harness.run();
 }
