@@ -430,6 +430,15 @@ fn derived_quantities_measurement_schedule_and_index() {
     assert_eq!(cells[6], cc_views::format::area(wall_net));
     assert_eq!(cells[7], cc_views::format::area(net_area));
     assert_eq!(cells[8], cc_views::format::meters(base_net));
+    // Base length follows the project's length unit (feet and inches here).
+    run(&mut s, "units_set", json!({"preset": "imperial"}));
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    let cells: Vec<String> =
+        table["rows"][0]["cells"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+    let base = cc_views::format::length_with(&s.project().units, cc_views::format::current().1, base_net);
+    assert_eq!(cells[8], base);
+    assert!(base.contains('\''), "{base}");
+    run(&mut s, "units_set", json!({"preset": "metric"}));
     // Grouping by the wall finish gives a footer subtotal equal to the measured wall area.
     run(
         &mut s,
