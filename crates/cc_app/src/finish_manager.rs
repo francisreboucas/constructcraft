@@ -126,7 +126,7 @@ fn first_finish(state: &AppState) -> Option<FinishId> {
         .project()
         .finish_types
         .values()
-        .min_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)))
+        .min_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)))
         .map(|f| f.id)
 }
 
@@ -135,7 +135,7 @@ fn first_scheme(state: &AppState) -> Option<FinishSchemeId> {
         .project()
         .finish_schemes
         .values()
-        .min_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)))
+        .min_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)))
         .map(|p| p.id)
 }
 
@@ -248,7 +248,6 @@ fn unit_arg(u: FinishUnit) -> cmd::UnitArg {
 fn finish_set_from(def: &FinishDef) -> cmd::FinishSet {
     cmd::FinishSet {
         finish: def.id.0,
-        code: Some(def.code.clone()),
         name: Some(def.name.clone()),
         description: Some(def.description.clone()),
         surface: Some(def.surface.as_str().to_string()),
@@ -275,12 +274,8 @@ fn commit_finish_def(state: &mut AppState, d: &mut FinishManagerDialog, def: &Fi
 }
 
 fn commit_scheme(state: &mut AppState, d: &mut FinishManagerDialog, def: &FinishScheme) -> bool {
-    let command = cmd::FinishSchemeSet {
-        scheme: def.id.0,
-        code: Some(def.code.clone()),
-        name: Some(def.name.clone()),
-        surfaces: Some(json!(def.surfaces)),
-    };
+    let command =
+        cmd::FinishSchemeSet { scheme: def.id.0, name: Some(def.name.clone()), surfaces: Some(json!(def.surfaces)) };
     if run(state, &mut d.error, command).is_none() {
         return false;
     }
@@ -314,26 +309,20 @@ fn commit_draft(state: &mut AppState, d: &mut FinishManagerDialog, page: Page) -
     }
 }
 
-fn unique_code(prefix: &str, taken: impl Iterator<Item = String>) -> String {
+/// A name not yet taken (case-insensitively), adding ` 2`, ` 3`… when needed.
+fn unique_name(base: &str, taken: impl Iterator<Item = String>) -> String {
     let taken: BTreeSet<String> = taken.map(|s| s.to_lowercase()).collect();
-    for n in 1..100_000 {
-        let code = format!("{prefix}{n}");
-        if !taken.contains(&code.to_lowercase()) {
-            return code;
-        }
+    let base = base.trim();
+    if !taken.contains(&base.to_lowercase()) {
+        return base.to_string();
     }
-    format!("{prefix}1")
-}
-
-fn unique_dup_code(base: &str, taken: impl Iterator<Item = String>) -> String {
-    let taken: BTreeSet<String> = taken.map(|s| s.to_lowercase()).collect();
     for n in 2..100_000 {
-        let code = format!("{base}-{n}");
-        if !taken.contains(&code.to_lowercase()) {
-            return code;
+        let candidate = format!("{base} {n}");
+        if !taken.contains(&candidate.to_lowercase()) {
+            return candidate;
         }
     }
-    format!("{base}-copy")
+    format!("{base} copy")
 }
 
 fn surface_label(surface: &SurfaceKind) -> String {
@@ -416,13 +405,12 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
             .values()
             .filter(|f| {
                 search.is_empty()
-                    || f.code.to_lowercase().contains(&search)
                     || f.name.to_lowercase().contains(&search)
                     || f.description.to_lowercase().contains(&search)
             })
             .cloned()
             .collect();
-        rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        rows.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
         egui::ScrollArea::vertical()
             .id_salt("fm-finish-list")
             .max_height(LIST_HEIGHT)
@@ -432,7 +420,7 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
                     ui.label(crate::theme::muted(t!("fm-none")));
                 }
                 for row in rows {
-                    let label = format!("{}  {} — {}", row.code, surface_label(&row.surface), row.name);
+                    let label = format!("{} — {}", row.name, surface_label(&row.surface));
                     if ui.selectable_label(d.selected_finish == Some(row.id), label).clicked()
                         && commit_draft(state, d, Page::Finishes)
                     {
@@ -451,11 +439,10 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         if settings::button(ui, true, &t!("fm-new")).clicked() && commit_draft(state, d, Page::Finishes) {
-            let code = unique_code("F", state.project().finish_types.values().map(|f| f.code.clone()));
+            let name = unique_name(&t!("fm-new-finish"), state.project().finish_types.values().map(|f| f.name.clone()));
             let surface = SurfaceKind::floor();
             let command = cmd::FinishCreate {
-                code,
-                name: t!("fm-new-finish"),
+                name,
                 surface: surface.as_str().to_string(),
                 unit: cmd::UnitArg::SquareMetre,
                 material: None,
@@ -479,10 +466,9 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
             && commit_draft(state, d, Page::Finishes)
             && let Some(src) = d.finish_draft.clone()
         {
-            let code = unique_dup_code(&src.code, state.project().finish_types.values().map(|f| f.code.clone()));
+            let name = unique_name(&src.name, state.project().finish_types.values().map(|f| f.name.clone()));
             let command = cmd::FinishCreate {
-                code,
-                name: src.name.clone(),
+                name,
                 surface: src.surface.as_str().to_string(),
                 unit: unit_arg(src.unit),
                 material: src.material.as_ref().map(|m| Ref::Name(m.clone())),
@@ -524,7 +510,7 @@ fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDial
     ui.set_width(ui.available_width());
     if let Some(pid) = d.replace_pending {
         let p = state.project();
-        let code = p.finish_by_id(pid).map(|f| f.code.clone()).unwrap_or_default();
+        let name = p.finish_by_id(pid).map(|f| f.name.clone()).unwrap_or_default();
         let surface = p.finish_by_id(pid).map(|f| f.surface.clone());
         let users = p.finish_users(pid);
         let rooms: Vec<String> = users
@@ -536,21 +522,17 @@ fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDial
                 _ => e.id.to_string(),
             })
             .collect();
-        let schemes: Vec<String> = users
-            .schemes
-            .iter()
-            .filter_map(|id| p.finish_scheme_by_id(*id))
-            .map(|x| format!("{} — {}", x.code, x.name))
-            .collect();
+        let schemes: Vec<String> =
+            users.schemes.iter().filter_map(|id| p.finish_scheme_by_id(*id)).map(|x| x.name.clone()).collect();
         let mut candidates: Vec<(FinishId, String)> = p
             .finish_types
             .values()
             .filter(|f| f.id != pid && surface.as_ref() == Some(&f.surface))
-            .map(|f| (f.id, format!("{} — {}", f.code, f.name)))
+            .map(|f| (f.id, f.name.clone()))
             .collect();
         candidates.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
         ui.group(|ui| {
-            ui.label(RichText::new(t!("fm-delete-in-use", "code" => code)).size(13.0).color(PALETTE.danger));
+            ui.label(RichText::new(t!("fm-delete-in-use", "name" => name)).size(13.0).color(PALETTE.danger));
             if !rooms.is_empty() {
                 ui.label(
                     RichText::new(t!("fm-delete-in-use-rooms", "list" => rooms.join(", ")))
@@ -659,11 +641,6 @@ fn finish_editor(
         (details, product.join(" · "))
     });
     form_grid(ui, "fm-finish-main", |ui| {
-        form_label(ui, &t!("fm-code"));
-        if ui.add(TextEdit::singleline(&mut def.code).desired_width(FIELD_WIDTH)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
         form_label(ui, &t!("fm-name"));
         if ui.add(TextEdit::singleline(&mut def.name).desired_width(FIELD_WIDTH)).lost_focus() {
             *commit = true;
@@ -1073,12 +1050,10 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
             .project()
             .finish_schemes
             .values()
-            .filter(|p| {
-                search.is_empty() || p.code.to_lowercase().contains(&search) || p.name.to_lowercase().contains(&search)
-            })
+            .filter(|p| search.is_empty() || p.name.to_lowercase().contains(&search))
             .cloned()
             .collect();
-        rows.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        rows.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
         egui::ScrollArea::vertical()
             .id_salt("fm-scheme-list")
             .max_height(LIST_HEIGHT)
@@ -1088,7 +1063,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
                     ui.label(crate::theme::muted(t!("fm-none")));
                 }
                 for row in rows {
-                    let label = format!("{} — {}", row.code, row.name);
+                    let label = row.name.clone();
                     if ui.selectable_label(d.selected_scheme == Some(row.id), label).clicked()
                         && commit_draft(state, d, Page::Schemes)
                     {
@@ -1103,12 +1078,9 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
         if settings::button(ui, true, &t!("fm-new")).clicked() && commit_draft(state, d, Page::Schemes) {
-            let code = unique_code("FS", state.project().finish_schemes.values().map(|p| p.code.clone()));
-            let command = cmd::FinishSchemeCreate {
-                code,
-                name: t!("fm-new-scheme"),
-                surfaces: json!(BTreeMap::<String, u64>::new()),
-            };
+            let name =
+                unique_name(&t!("fm-new-scheme"), state.project().finish_schemes.values().map(|p| p.name.clone()));
+            let command = cmd::FinishSchemeCreate { name, surfaces: json!(BTreeMap::<String, u64>::new()) };
             if let Some(out) = run(state, &mut d.error, command)
                 && let Some(id) = out["id"].as_u64()
             {
@@ -1124,8 +1096,8 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
             && commit_draft(state, d, Page::Schemes)
             && let Some(src) = d.scheme_draft.clone()
         {
-            let code = unique_dup_code(&src.code, state.project().finish_schemes.values().map(|p| p.code.clone()));
-            let command = cmd::FinishSchemeCreate { code, name: src.name.clone(), surfaces: json!(src.surfaces) };
+            let name = unique_name(&src.name, state.project().finish_schemes.values().map(|p| p.name.clone()));
+            let command = cmd::FinishSchemeCreate { name, surfaces: json!(src.surfaces) };
             if let Some(out) = run(state, &mut d.error, command)
                 && let Some(id) = out["id"].as_u64()
             {
@@ -1177,11 +1149,6 @@ fn schemes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialo
 fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, commit: &mut bool) {
     ui.set_width(ui.available_width());
     form_grid(ui, "fm-scheme-main", |ui| {
-        form_label(ui, &t!("fm-code"));
-        if ui.add(TextEdit::singleline(&mut def.code).desired_width(FIELD_WIDTH)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
         form_label(ui, &t!("fm-name"));
         if ui.add(TextEdit::singleline(&mut def.name).desired_width(FIELD_WIDTH)).lost_focus() {
             *commit = true;
@@ -1197,8 +1164,8 @@ fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, comm
     }
     let finishes: Vec<(FinishId, String)> = {
         let mut list: Vec<&FinishDef> = state.project().finish_types.values().collect();
-        list.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
-        list.into_iter().map(|f| (f.id, format!("{} — {}", f.code, f.name))).collect()
+        list.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
+        list.into_iter().map(|f| (f.id, f.name.clone())).collect()
     };
     form_grid(ui, "fm-scheme-surfaces", |ui| {
         for surface in surfaces {
