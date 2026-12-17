@@ -768,18 +768,20 @@ fn unique_name(base: &str, taken: &mut BTreeSet<String>) -> String {
     if taken.insert(base.to_lowercase()) {
         return base.to_string();
     }
-    for n in 2..100_000 {
+    // With `taken.len()` names in the set, one of the next `taken.len() + 1`
+    // numeric suffixes is free (all candidates differ in their suffix).
+    let candidates = u64::try_from(taken.len()).unwrap_or(u64::MAX).saturating_add(1);
+    let mut candidate = base.to_string();
+    for n in 2..=candidates.saturating_add(1) {
         let suffix = format!(" {n}");
         let keep = MAX_TEXT.saturating_sub(suffix.chars().count());
         let stem: String = base.chars().take(keep).collect();
-        let candidate = format!("{stem}{suffix}");
+        candidate = format!("{stem}{suffix}");
         if taken.insert(candidate.to_lowercase()) {
             return candidate;
         }
     }
-    let fallback: String = format!("{} copy", base.chars().take(MAX_TEXT.saturating_sub(5)).collect::<String>());
-    taken.insert(fallback.to_lowercase());
-    fallback
+    candidate
 }
 
 fn trim_text(text: &mut String) -> usize {
@@ -1277,6 +1279,33 @@ mod tests {
         assert!(missing_layer.validate_against(&p).is_err());
         missing_layer.repair_material_refs(&BTreeSet::from(["Porcelain".to_string()]));
         assert!(missing_layer.build_up.as_ref().is_some_and(|b| b.layers[0].material.is_empty()));
+    }
+
+    #[test]
+    fn free_names_use_numeric_suffixes_without_english_fallback() {
+        let mut taken = BTreeSet::new();
+        assert_eq!(unique_name("Tile", &mut taken), "Tile");
+        assert_eq!(unique_name("tile", &mut taken), "tile 2");
+        let mut taken = BTreeSet::from(["t1".to_string()]);
+        for n in 2..=1000 {
+            taken.insert(format!("t1 {n}"));
+        }
+        let next = unique_name("T1", &mut taken);
+        assert_eq!(next, "T1 1001");
+        assert!(!next.contains("copy"));
+        let long = "x".repeat(MAX_TEXT);
+        let mut taken = BTreeSet::from([long.to_lowercase()]);
+        let next = unique_name(&long, &mut taken);
+        assert_eq!(next.chars().count(), MAX_TEXT);
+        assert!(next.ends_with(" 2"));
+        let mut taken = BTreeSet::new();
+        let base = "Y".repeat(MAX_TEXT);
+        let first = unique_name(&base, &mut taken);
+        let second = unique_name(&base, &mut taken);
+        assert_eq!(first.chars().count(), MAX_TEXT);
+        assert!(second.chars().count() <= MAX_TEXT);
+        assert!(second.ends_with(" 2"));
+        assert!(!second.contains("copy"));
     }
 
     #[test]
