@@ -11367,6 +11367,8 @@ fn the_finish_manager_creates_and_cancels() {
         harness.run();
         assert_eq!(harness.state().project().finish_types.len(), 1);
         assert!(harness.state().dialogs.finishes.is_some());
+        assert!(harness.query_by_label(&t!("fm-surface")).is_some());
+        assert!(harness.query_by_label(&t!("fm-measured-in")).is_some());
         let label = if keep { t!("action-ok") } else { t!("action-cancel") };
         harness.get_by_role_and_label(Role::Button, &label).click();
         harness.run();

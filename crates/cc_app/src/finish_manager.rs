@@ -49,7 +49,6 @@ pub struct FinishManagerDialog {
     /// A finish whose deletion was refused as in use, waiting for a replacement.
     replace_pending: Option<FinishId>,
     replace_with: Option<FinishId>,
-    custom_surface: String,
     /// Temporary text buffers for attribute fields and layer product refs of the selected finish.
     attr_allowed: BTreeMap<usize, String>,
     attr_min: BTreeMap<usize, String>,
@@ -85,7 +84,6 @@ impl FinishManagerDialog {
             status: None,
             replace_pending: None,
             replace_with: None,
-            custom_surface: String::new(),
             attr_allowed: BTreeMap::new(),
             attr_min: BTreeMap::new(),
             attr_max: BTreeMap::new(),
@@ -102,7 +100,6 @@ impl FinishManagerDialog {
         self.attr_min.clear();
         self.attr_max.clear();
         self.layer_thickness.clear();
-        self.custom_surface.clear();
         if self.replace_pending.is_some_and(|id| state.project().finish_by_id(id).is_none()) {
             self.replace_pending = None;
             self.replace_with = None;
@@ -354,21 +351,8 @@ fn role_label(role: FinishLayerRole) -> String {
     tr(&key)
 }
 
-fn surface_options(state: &AppState, include: Option<&SurfaceKind>) -> Vec<SurfaceKind> {
-    let mut out: Vec<SurfaceKind> =
-        [SurfaceKind::floor(), SurfaceKind::wall(), SurfaceKind::ceiling(), SurfaceKind::base()].into_iter().collect();
-    let p = state.project();
-    for s in p.finish_surfaces.iter().chain(p.finish_types.values().map(|f| &f.surface)) {
-        if !out.contains(s) {
-            out.push(s.clone());
-        }
-    }
-    if let Some(s) = include
-        && !out.contains(s)
-    {
-        out.push(s.clone());
-    }
-    out
+fn surface_options() -> Vec<SurfaceKind> {
+    [SurfaceKind::floor(), SurfaceKind::wall(), SurfaceKind::ceiling(), SurfaceKind::base()].into_iter().collect()
 }
 
 fn list_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
@@ -632,42 +616,23 @@ fn finish_editor(
                 }
                 ui.end_row();
                 ui.label(t!("fm-surface"));
-                ui.vertical(|ui| {
-                    let options = surface_options(state, Some(&def.surface));
-                    let mut chosen = def.surface.clone();
-                    let before = chosen.clone();
-                    egui::ComboBox::from_id_salt("fm-surface-combo")
-                        .width(180.0)
-                        .selected_text(surface_label(&chosen))
-                        .show_ui(ui, |ui| {
-                            for option in &options {
-                                ui.selectable_value(&mut chosen, option.clone(), surface_label(option));
-                            }
-                        });
-                    if chosen != before {
-                        def.surface = chosen;
-                        *commit = true;
-                    }
-                    ui.horizontal(|ui| {
-                        ui.add(
-                            TextEdit::singleline(&mut d.custom_surface)
-                                .hint_text(t!("fm-custom-surface"))
-                                .desired_width(130.0),
-                        );
-                        if settings::button(ui, true, &t!("fm-use-custom")).clicked() {
-                            match SurfaceKind::parse(&d.custom_surface) {
-                                Some(s) => {
-                                    def.surface = s;
-                                    d.custom_surface.clear();
-                                    *commit = true;
-                                }
-                                None => d.error = Some(t!("fm-bad-surface")),
-                            }
+                let options = surface_options();
+                let mut chosen = def.surface.clone();
+                let before = chosen.clone();
+                egui::ComboBox::from_id_salt("fm-surface-combo")
+                    .width(180.0)
+                    .selected_text(surface_label(&chosen))
+                    .show_ui(ui, |ui| {
+                        for option in &options {
+                            ui.selectable_value(&mut chosen, option.clone(), surface_label(option));
                         }
                     });
-                });
+                if chosen != before {
+                    def.surface = chosen;
+                    *commit = true;
+                }
                 ui.end_row();
-                ui.label(t!("fm-unit"));
+                ui.label(t!("fm-measured-in"));
                 let mut unit = def.unit;
                 let before = unit;
                 egui::ComboBox::from_id_salt("fm-unit-combo").width(140.0).selected_text(unit_label(unit)).show_ui(
@@ -684,8 +649,6 @@ fn finish_editor(
                 }
                 ui.end_row();
             });
-            ui.add_space(4.0);
-            ui.label(RichText::new(format!("{}: {}", t!("fm-id"), def.id)).size(11.0).color(PALETTE.text_muted));
             ui.add_space(8.0);
 
             // Project material that represents the finish product
@@ -1214,7 +1177,7 @@ fn scheme_editor(ui: &mut Ui, state: &mut AppState, draft: &mut SchemeDraft, com
                 ui.end_row();
             });
             ui.add_space(10.0);
-            let mut surfaces = surface_options(state, None);
+            let mut surfaces = surface_options();
             for key in draft.def.surfaces.keys() {
                 if !surfaces.contains(key) {
                     surfaces.push(key.clone());
