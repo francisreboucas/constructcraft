@@ -1,7 +1,7 @@
 //! Room finishes catalogue: finish definitions with typed attributes and an
-//! optional build-up, packages, and the per-room surface assignments.
+//! optional build-up, schemes, and the per-room surface assignments.
 //!
-//! Finish definitions and packages live in the project settings; assignments
+//! Finish definitions and schemes live in the project settings; assignments
 //! live on [`Room`](crate::Room) so copies, phases and deletion follow the
 //! room. Nothing here creates geometry or changes room boundaries.
 
@@ -10,12 +10,12 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-pub use crate::ids::{BuildUpId, FinishId, FinishPackageId};
+pub use crate::ids::{BuildUpId, FinishId, FinishSchemeId};
 
 /// Most finish definitions in a project.
 pub const MAX_FINISHES: usize = 500;
-/// Most finish packages in a project.
-pub const MAX_PACKAGES: usize = 200;
+/// Most finish schemes in a project.
+pub const MAX_SCHEMES: usize = 200;
 /// Most attributes on one finish.
 pub const MAX_ATTRIBUTES: usize = 100;
 /// Most layers in one build-up.
@@ -588,10 +588,10 @@ impl FinishDef {
     }
 }
 
-/// A finish package: named finishes per surface kind.
+/// A finish scheme: named finishes per surface kind.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FinishPackage {
-    pub id: FinishPackageId,
+pub struct FinishScheme {
+    pub id: FinishSchemeId,
     #[serde(default)]
     pub uid: Uid,
     pub code: String,
@@ -600,7 +600,7 @@ pub struct FinishPackage {
     pub surfaces: BTreeMap<SurfaceKind, FinishId>,
 }
 
-impl FinishPackage {
+impl FinishScheme {
     /// Validate own fields and entries against the project's finishes.
     pub fn validate(&self, project: &Project) -> Result<(), String> {
         self.validate_against(&project.finish_types)
@@ -608,26 +608,26 @@ impl FinishPackage {
 
     fn validate_against(&self, finishes: &BTreeMap<FinishId, FinishDef>) -> Result<(), String> {
         if self.code.trim().is_empty() {
-            return Err("the package code is empty".into());
+            return Err("the scheme code is empty".into());
         }
         if self.code.chars().count() > MAX_TEXT {
-            return Err(format!("the package code is longer than {MAX_TEXT} characters"));
+            return Err(format!("the scheme code is longer than {MAX_TEXT} characters"));
         }
         if self.name.trim().is_empty() {
-            return Err("the package name is empty".into());
+            return Err("the scheme name is empty".into());
         }
         if self.name.chars().count() > MAX_TEXT {
-            return Err(format!("the package name is longer than {MAX_TEXT} characters"));
+            return Err(format!("the scheme name is longer than {MAX_TEXT} characters"));
         }
         if self.surfaces.is_empty() {
-            return Err("a package needs at least one surface".into());
+            return Err("a scheme needs at least one surface".into());
         }
         for (surface, finish) in &self.surfaces {
             if surface_slug_invalid(surface) {
                 return Err(format!("the surface kind '{surface}' is not a valid slug"));
             }
             let Some(def) = finishes.get(finish) else {
-                return Err(format!("the package refers to the missing finish {}", finish.0));
+                return Err(format!("the scheme refers to the missing finish {}", finish.0));
             };
             if def.surface != *surface {
                 return Err(format!("the finish '{}' is for surface '{}', not '{}'", def.code, def.surface, surface));
@@ -655,41 +655,41 @@ impl FinishPackage {
     }
 }
 
-/// One room's finish assignments: an optional package the room follows and
-/// per-surface overrides (or direct assignments when no package is set).
+/// One room's finish assignments: an optional scheme the room follows and
+/// per-surface overrides (or direct assignments when no scheme is set).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RoomFinishes {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub package: Option<FinishPackageId>,
+    pub scheme: Option<FinishSchemeId>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub surfaces: BTreeMap<SurfaceKind, FinishId>,
 }
 
 impl RoomFinishes {
     pub fn is_empty(&self) -> bool {
-        self.package.is_none() && self.surfaces.is_empty()
+        self.scheme.is_none() && self.surfaces.is_empty()
     }
 
     /// The finish resolved for `surface`, and where it comes from.
     pub fn resolved(&self, project: &Project, surface: &SurfaceKind) -> Option<(FinishId, FinishSource)> {
         if let Some(f) = self.surfaces.get(surface) {
-            let source = if self.package.is_some() { FinishSource::Override } else { FinishSource::Assigned };
+            let source = if self.scheme.is_some() { FinishSource::Override } else { FinishSource::Assigned };
             if project.finish_by_id(*f).is_some() {
                 return Some((*f, source));
             }
         }
-        let package = self.package.and_then(|p| project.finish_package_by_id(p))?;
-        let finish = *package.surfaces.get(surface)?;
-        project.finish_by_id(finish).is_some().then_some((finish, FinishSource::Package))
+        let scheme = self.scheme.and_then(|p| project.finish_scheme_by_id(p))?;
+        let finish = *scheme.surfaces.get(surface)?;
+        project.finish_by_id(finish).is_some().then_some((finish, FinishSource::Scheme))
     }
 
-    /// Every surface kind this room has an answer for: package surfaces plus
+    /// Every surface kind this room has an answer for: scheme surfaces plus
     /// direct assignments/overrides.
     pub fn surfaces_used(&self, project: &Project) -> BTreeSet<SurfaceKind> {
         let mut out: BTreeSet<SurfaceKind> = self.surfaces.keys().cloned().collect();
-        if let Some(package) = self.package.and_then(|p| project.finish_package_by_id(p)) {
-            out.extend(package.surfaces.keys().cloned());
+        if let Some(scheme) = self.scheme.and_then(|p| project.finish_scheme_by_id(p)) {
+            out.extend(scheme.surfaces.keys().cloned());
         }
         out
     }
@@ -697,13 +697,13 @@ impl RoomFinishes {
     pub(crate) fn repair(
         &mut self,
         finishes: &BTreeMap<FinishId, FinishDef>,
-        packages: &BTreeMap<FinishPackageId, FinishPackage>,
+        schemes: &BTreeMap<FinishSchemeId, FinishScheme>,
     ) -> usize {
         let mut repairs = 0;
-        if let Some(p) = self.package
-            && !packages.contains_key(&p)
+        if let Some(p) = self.scheme
+            && !schemes.contains_key(&p)
         {
-            self.package = None;
+            self.scheme = None;
             repairs += 1;
         }
         let before = self.surfaces.len();
@@ -719,7 +719,7 @@ impl RoomFinishes {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FinishSource {
-    Package,
+    Scheme,
     Override,
     Assigned,
 }
@@ -727,23 +727,23 @@ pub enum FinishSource {
 impl FinishSource {
     pub fn code(self) -> &'static str {
         match self {
-            Self::Package => "package",
+            Self::Scheme => "scheme",
             Self::Override => "override",
             Self::Assigned => "assigned",
         }
     }
 }
 
-/// Which rooms and packages directly refer to a finish.
+/// Which rooms and schemes directly refer to a finish.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FinishUsers {
     pub rooms: Vec<ElementId>,
-    pub packages: Vec<FinishPackageId>,
+    pub schemes: Vec<FinishSchemeId>,
 }
 
 impl FinishUsers {
     pub fn is_empty(&self) -> bool {
-        self.rooms.is_empty() && self.packages.is_empty()
+        self.rooms.is_empty() && self.schemes.is_empty()
     }
 }
 
@@ -784,16 +784,16 @@ impl Project {
         self.finish_types.values().find(|f| f.code.eq_ignore_ascii_case(code))
     }
 
-    pub fn finish_package_by_id(&self, id: FinishPackageId) -> Option<&FinishPackage> {
-        self.finish_packages.get(&id)
+    pub fn finish_scheme_by_id(&self, id: FinishSchemeId) -> Option<&FinishScheme> {
+        self.finish_schemes.get(&id)
     }
 
-    pub fn finish_package_by_code(&self, code: &str) -> Option<&FinishPackage> {
+    pub fn finish_scheme_by_code(&self, code: &str) -> Option<&FinishScheme> {
         let code = code.trim();
-        self.finish_packages.values().find(|p| p.code.eq_ignore_ascii_case(code))
+        self.finish_schemes.values().find(|p| p.code.eq_ignore_ascii_case(code))
     }
 
-    /// Rooms and packages that directly use finish `id`.
+    /// Rooms and schemes that directly use finish `id`.
     pub fn finish_users(&self, id: FinishId) -> FinishUsers {
         let mut rooms: Vec<ElementId> = self
             .elements
@@ -802,18 +802,18 @@ impl Project {
             .map(|e| e.id)
             .collect();
         rooms.sort();
-        let mut packages: Vec<FinishPackageId> =
-            self.finish_packages.values().filter(|p| p.surfaces.values().any(|f| *f == id)).map(|p| p.id).collect();
-        packages.sort();
-        FinishUsers { rooms, packages }
+        let mut schemes: Vec<FinishSchemeId> =
+            self.finish_schemes.values().filter(|p| p.surfaces.values().any(|f| *f == id)).map(|p| p.id).collect();
+        schemes.sort();
+        FinishUsers { rooms, schemes }
     }
 
-    /// Rooms that follow package `id`.
-    pub fn finish_package_rooms(&self, id: FinishPackageId) -> Vec<ElementId> {
+    /// Rooms that follow scheme `id`.
+    pub fn finish_scheme_rooms(&self, id: FinishSchemeId) -> Vec<ElementId> {
         let mut rooms: Vec<ElementId> = self
             .elements
             .values()
-            .filter(|e| matches!(&e.kind, ElementKind::Room(r) if r.finishes.package == Some(id)))
+            .filter(|e| matches!(&e.kind, ElementKind::Room(r) if r.finishes.scheme == Some(id)))
             .map(|e| e.id)
             .collect();
         rooms.sort();
@@ -838,7 +838,7 @@ impl Project {
     }
 }
 
-/// Repair finish catalogue, packages, room assignments and surface list of a
+/// Repair finish catalogue, schemes, room assignments and surface list of a
 /// loaded project (see [`Project::repair`]). Returns the repairs made.
 pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     let mut repairs = 0;
@@ -905,44 +905,44 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
             repairs += 1;
         }
     }
-    // Packages: drop dangling / mismatched entries, duplicate codes and empty packages.
+    // Schemes: drop dangling / mismatched entries, duplicate codes and empty schemes.
     let finishes = project.finish_types.clone();
-    let packages = &mut project.finish_packages;
+    let schemes = &mut project.finish_schemes;
     let mut seen_pkg = BTreeSet::new();
     let mut drop_pkgs = Vec::new();
-    for (id, pkg) in packages.iter_mut() {
-        pkg.id = *id;
-        let before = pkg.surfaces.len();
-        pkg.surfaces.retain(|surface, finish| {
+    for (id, scheme) in schemes.iter_mut() {
+        scheme.id = *id;
+        let before = scheme.surfaces.len();
+        scheme.surfaces.retain(|surface, finish| {
             surface_slug_ok(surface) && finishes.get(finish).is_some_and(|d| d.surface == *surface)
         });
-        repairs += before - pkg.surfaces.len();
-        if pkg.validate_against(&finishes).is_ok() {
-            repairs += pkg.repair(&finishes);
+        repairs += before - scheme.surfaces.len();
+        if scheme.validate_against(&finishes).is_ok() {
+            repairs += scheme.repair(&finishes);
         }
-        let ok = pkg.validate_against(&finishes).is_ok() && seen_pkg.insert(pkg.code.to_lowercase());
+        let ok = scheme.validate_against(&finishes).is_ok() && seen_pkg.insert(scheme.code.to_lowercase());
         if !ok {
             drop_pkgs.push(*id);
         }
     }
     for id in drop_pkgs {
-        packages.remove(&id);
+        schemes.remove(&id);
         repairs += 1;
     }
-    if packages.len() > MAX_PACKAGES {
-        let excess: Vec<FinishPackageId> = packages.keys().skip(MAX_PACKAGES).copied().collect();
+    if schemes.len() > MAX_SCHEMES {
+        let excess: Vec<FinishSchemeId> = schemes.keys().skip(MAX_SCHEMES).copied().collect();
         for id in excess {
-            packages.remove(&id);
+            schemes.remove(&id);
             repairs += 1;
         }
     }
-    let pkg_ids: Vec<FinishPackageId> = packages.keys().copied().collect();
+    let pkg_ids: Vec<FinishSchemeId> = schemes.keys().copied().collect();
     for id in pkg_ids {
-        if let Some(pkg) = packages.get_mut(&id) {
-            repairs += pkg.repair(&finishes);
+        if let Some(scheme) = schemes.get_mut(&id) {
+            repairs += scheme.repair(&finishes);
         }
     }
-    let packages = project.finish_packages.clone();
+    let schemes = project.finish_schemes.clone();
     // Room assignments and custom surface registry.
     let mut custom_used: Vec<SurfaceKind> = Vec::new();
     let finished_rooms: Vec<ElementId> = project
@@ -953,10 +953,10 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
         .collect();
     for id in finished_rooms {
         let Some(ElementKind::Room(room)) = project.elements.get_mut(&id).map(|e| &mut e.kind) else { continue };
-        repairs += room.finishes.repair(&finishes, &packages);
+        repairs += room.finishes.repair(&finishes, &schemes);
         custom_used.extend(room.finishes.surfaces.keys().filter(|s| !s.is_builtin()).cloned());
-        if let Some(pkg) = room.finishes.package.and_then(|p| packages.get(&p)) {
-            custom_used.extend(pkg.surfaces.keys().filter(|s| !s.is_builtin()).cloned());
+        if let Some(scheme) = room.finishes.scheme.and_then(|p| schemes.get(&p)) {
+            custom_used.extend(scheme.surfaces.keys().filter(|s| !s.is_builtin()).cloned());
         }
     }
     for s in custom_used {
@@ -970,7 +970,7 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
         .values()
         .filter(|d| !d.surface.is_builtin())
         .map(|d| d.surface.clone())
-        .chain(project.finish_packages.values().flat_map(|p| p.surfaces.keys().cloned()))
+        .chain(project.finish_schemes.values().flat_map(|p| p.surfaces.keys().cloned()))
         .filter(|s| !s.is_builtin())
         .collect();
     for s in surfaces {
@@ -1125,20 +1125,20 @@ mod tests {
         b.id = FinishId(11);
         p.finish_types.insert(a.id, a);
         p.finish_types.insert(b.id, b);
-        p.finish_packages.insert(
-            FinishPackageId(1),
-            FinishPackage {
-                id: FinishPackageId(1),
+        p.finish_schemes.insert(
+            FinishSchemeId(1),
+            FinishScheme {
+                id: FinishSchemeId(1),
                 uid: Uid::default(),
                 code: "P1".into(),
                 name: "Good".into(),
                 surfaces: BTreeMap::from([(SurfaceKind::floor(), FinishId(10))]),
             },
         );
-        p.finish_packages.insert(
-            FinishPackageId(2),
-            FinishPackage {
-                id: FinishPackageId(2),
+        p.finish_schemes.insert(
+            FinishSchemeId(2),
+            FinishScheme {
+                id: FinishSchemeId(2),
                 uid: Uid::default(),
                 code: "P2".into(),
                 name: "Dangling".into(),
@@ -1158,10 +1158,10 @@ mod tests {
         assert_eq!(build.layers[0].thickness, Some(1.0));
         assert!(kept.material.is_none(), "the missing main material is cleared");
         assert!(build.layers[0].material.is_empty(), "the missing layer material is cleared");
-        assert!(p.finish_packages.contains_key(&FinishPackageId(1)));
-        assert!(!p.finish_packages.contains_key(&FinishPackageId(2)));
+        assert!(p.finish_schemes.contains_key(&FinishSchemeId(1)));
+        assert!(!p.finish_schemes.contains_key(&FinishSchemeId(2)));
         assert!(p.finish_surfaces.is_empty());
-        assert!(!p.finish_packages[&FinishPackageId(1)].uid.is_nil());
+        assert!(!p.finish_schemes[&FinishSchemeId(1)].uid.is_nil());
         assert_eq!(p.repairs_needed(), 0);
     }
 
@@ -1170,8 +1170,8 @@ mod tests {
         let mut p = Project::empty();
         let tile = def("T1", "floor");
         let wall = def("P1", "wall");
-        let mut pkg = FinishPackage {
-            id: FinishPackageId(1),
+        let mut scheme = FinishScheme {
+            id: FinishSchemeId(1),
             uid: Uid::generate(),
             code: "STD".into(),
             name: "Standard".into(),
@@ -1179,19 +1179,19 @@ mod tests {
         };
         p.finish_types.insert(FinishId(1), FinishDef { id: FinishId(1), ..tile });
         p.finish_types.insert(FinishId(2), FinishDef { id: FinishId(2), ..wall });
-        p.finish_packages.insert(pkg.id, pkg.clone());
-        let mut r = RoomFinishes { package: Some(pkg.id), surfaces: BTreeMap::new() };
-        assert_eq!(r.resolved(&p, &SurfaceKind::floor()).map(|(_, s)| s), Some(FinishSource::Package));
+        p.finish_schemes.insert(scheme.id, scheme.clone());
+        let mut r = RoomFinishes { scheme: Some(scheme.id), surfaces: BTreeMap::new() };
+        assert_eq!(r.resolved(&p, &SurfaceKind::floor()).map(|(_, s)| s), Some(FinishSource::Scheme));
         r.surfaces.insert(SurfaceKind::wall(), FinishId(99));
-        assert_eq!(r.repair(&p.finish_types, &p.finish_packages), 1);
-        assert_eq!(r.resolved(&p, &SurfaceKind::wall()).map(|(_, s)| s), Some(FinishSource::Package));
+        assert_eq!(r.repair(&p.finish_types, &p.finish_schemes), 1);
+        assert_eq!(r.resolved(&p, &SurfaceKind::wall()).map(|(_, s)| s), Some(FinishSource::Scheme));
         r.surfaces.insert(SurfaceKind::floor(), FinishId(2));
-        assert_eq!(r.repair(&p.finish_types, &p.finish_packages), 1);
-        r.package = Some(FinishPackageId(88));
-        let _ = r.repair(&p.finish_types, &p.finish_packages);
-        assert!(r.package.is_none());
-        pkg.surfaces.clear();
-        assert!(pkg.validate(&p).is_err());
+        assert_eq!(r.repair(&p.finish_types, &p.finish_schemes), 1);
+        r.scheme = Some(FinishSchemeId(88));
+        let _ = r.repair(&p.finish_types, &p.finish_schemes);
+        assert!(r.scheme.is_none());
+        scheme.surfaces.clear();
+        assert!(scheme.validate(&p).is_err());
     }
 
     #[test]

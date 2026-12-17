@@ -29,7 +29,7 @@ struct Settings {
     profiles: BTreeMap<crate::ProfileId, crate::structural_profile::ProfileDef>,
     pipe_series: BTreeMap<crate::PipeSeriesId, crate::PipeSeries>,
     finish_types: BTreeMap<crate::FinishId, crate::finish::FinishDef>,
-    finish_packages: BTreeMap<crate::FinishPackageId, crate::finish::FinishPackage>,
+    finish_schemes: BTreeMap<crate::FinishSchemeId, crate::finish::FinishScheme>,
     finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
     option_sets: Vec<crate::OptionSet>,
     browser: crate::browser::BrowserOrganization,
@@ -60,7 +60,7 @@ impl Settings {
             profiles: p.profiles.clone(),
             pipe_series: p.pipe_series.clone(),
             finish_types: p.finish_types.clone(),
-            finish_packages: p.finish_packages.clone(),
+            finish_schemes: p.finish_schemes.clone(),
             finish_surfaces: p.finish_surfaces.clone(),
             option_sets: p.option_sets.clone(),
             browser: p.browser.clone(),
@@ -90,7 +90,7 @@ impl Settings {
         p.profiles = self.profiles;
         p.pipe_series = self.pipe_series;
         p.finish_types = self.finish_types;
-        p.finish_packages = self.finish_packages;
+        p.finish_schemes = self.finish_schemes;
         p.finish_surfaces = self.finish_surfaces;
         p.option_sets = self.option_sets;
         p.browser = self.browser;
@@ -875,10 +875,10 @@ impl<'a> EditCtx<'a> {
         &mut self.project.finish_types
     }
 
-    /// The project's room finish packages.
-    pub fn finish_packages_mut(&mut self) -> &mut BTreeMap<crate::FinishPackageId, crate::finish::FinishPackage> {
+    /// The project's room finish schemes.
+    pub fn finish_schemes_mut(&mut self) -> &mut BTreeMap<crate::FinishSchemeId, crate::finish::FinishScheme> {
         self.touch_settings();
-        &mut self.project.finish_packages
+        &mut self.project.finish_schemes
     }
 
     /// Custom surface kinds of the project.

@@ -115,10 +115,10 @@ pub struct Project {
     /// Room finish definitions (see [`crate::finish`]; tracked as settings).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub finish_types: BTreeMap<crate::FinishId, crate::finish::FinishDef>,
-    /// Room finish packages (see [`crate::finish`]; tracked as settings).
+    /// Room finish schemes (see [`crate::finish`]; tracked as settings).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub finish_packages: BTreeMap<crate::FinishPackageId, crate::finish::FinishPackage>,
-    /// Custom surface kinds used by finishes and packages (the four built-in
+    pub finish_schemes: BTreeMap<crate::FinishSchemeId, crate::finish::FinishScheme>,
+    /// Custom surface kinds used by finishes and schemes (the four built-in
     /// kinds need no entry).
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
@@ -192,7 +192,7 @@ impl Project {
             profiles: BTreeMap::new(),
             pipe_series: BTreeMap::new(),
             finish_types: BTreeMap::new(),
-            finish_packages: BTreeMap::new(),
+            finish_schemes: BTreeMap::new(),
             finish_surfaces: Default::default(),
             option_sets: Vec::new(),
             browser: Default::default(),
@@ -1153,7 +1153,7 @@ impl Project {
             profiles,
             pipe_series,
             finish_types,
-            finish_packages,
+            finish_schemes,
             finish_surfaces,
             sun_presets,
             plugin_data,
@@ -1186,7 +1186,7 @@ impl Project {
             profiles: profiles.clone(),
             pipe_series: pipe_series.clone(),
             finish_types: finish_types.clone(),
-            finish_packages: finish_packages.clone(),
+            finish_schemes: finish_schemes.clone(),
             finish_surfaces: finish_surfaces.clone(),
             sun_presets: sun_presets.clone(),
             plugin_data: plugin_data.clone(),

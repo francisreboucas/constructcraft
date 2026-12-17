@@ -1,4 +1,4 @@
-//! Room finishes catalogue, packages and room surface assignments.
+//! Room finishes catalogue, schemes and room surface assignments.
 
 use cc_core::{Category, Element, ElementId, ElementKind, Room, Uid};
 use cc_engine::{EngineError, ErrorCode, Session};
@@ -85,7 +85,7 @@ fn catalogue_create_get_set_list_and_validation() {
     assert_eq!(got["attributes"].as_array().unwrap().len(), 2);
     assert_eq!(got["build_up"]["layers"].as_array().unwrap().len(), 2);
     assert!(got["build_up"]["id"].as_u64().is_some());
-    assert_eq!(got["used_by"], json!({"rooms": [], "packages": []}));
+    assert_eq!(got["used_by"], json!({"rooms": [], "schemes": []}));
 
     let list = run(&mut s, "finish_list", json!({}));
     assert_eq!(list["finishes"].as_array().unwrap().len(), 2);
@@ -176,7 +176,7 @@ fn catalogue_create_get_set_list_and_validation() {
 }
 
 #[test]
-fn packages_and_room_assignments_are_atomic_and_undoable() {
+fn schemes_and_room_assignments_are_atomic_and_undoable() {
     let mut s = Session::default();
     let tile = id(&run(
         &mut s,
@@ -199,29 +199,29 @@ fn packages_and_room_assignments_are_atomic_and_undoable() {
         json!({"code": "C1", "name": "Ceiling", "surface": "ceiling", "unit": "square_metre"}),
     ));
 
-    // A package must match finish surfaces.
-    let err = fails(&mut s, "finish_package_create", json!({"code": "B", "name": "Bad", "surfaces": {"floor": paint}}));
+    // A scheme must match finish surfaces.
+    let err = fails(&mut s, "finish_scheme_create", json!({"code": "B", "name": "Bad", "surfaces": {"floor": paint}}));
     assert!(err.message.contains("wrong_surface"), "{}", err.message);
-    let pkg = id(&run(
+    let scheme = id(&run(
         &mut s,
-        "finish_package_create",
+        "finish_scheme_create",
         json!({"code": "STD", "name": "Standard", "surfaces": {"floor": tile, "wall": paint, "ceiling": ceiling, "base": skirting}}),
     ));
-    let list = run(&mut s, "finish_package_list", json!({}));
-    assert_eq!(list["packages"][0]["surfaces"]["floor"]["code"], "T1");
-    assert_eq!(list["packages"][0]["rooms"], 0);
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(list["schemes"][0]["surfaces"]["floor"]["code"], "T1");
+    assert_eq!(list["schemes"][0]["rooms"], 0);
 
     let r1 = add_room(&mut s, "Living");
     let r2 = add_room(&mut s, "Kitchen");
 
     let depth = s.doc.undo_depth();
-    run(&mut s, "room_finish_set", json!({"rooms": [r1, r2], "package": pkg}));
+    run(&mut s, "room_finish_set", json!({"rooms": [r1, r2], "scheme": scheme}));
     assert_eq!(s.doc.undo_depth(), depth + 1);
 
     let get = run(&mut s, "element_get", json!({"id": r1}));
-    assert_eq!(get["derived"]["finishes"]["package"]["id"], pkg);
+    assert_eq!(get["derived"]["finishes"]["scheme"]["id"], scheme);
     assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"], tile);
-    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["source"], "package");
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["source"], "scheme");
 
     // Multi-room undo restores both rooms in one step.
     let depth = s.doc.undo_depth();
@@ -237,7 +237,7 @@ fn packages_and_room_assignments_are_atomic_and_undoable() {
 }
 
 #[test]
-fn finish_assignment_override_package_delete_and_clear() {
+fn finish_assignment_override_scheme_delete_and_clear() {
     let mut s = Session::default();
     let tile = id(&run(
         &mut s,
@@ -254,35 +254,35 @@ fn finish_assignment_override_package_delete_and_clear() {
         "finish_create",
         json!({"code": "P1", "name": "Paint", "surface": "wall", "unit": "square_metre"}),
     ));
-    let pkg = id(&run(
+    let scheme = id(&run(
         &mut s,
-        "finish_package_create",
+        "finish_scheme_create",
         json!({"code": "STD", "name": "Standard", "surfaces": {"floor": tile, "wall": paint}}),
     ));
     let r1 = add_room(&mut s, "Living");
     let r2 = add_room(&mut s, "Kitchen");
-    run(&mut s, "room_finish_set", json!({"rooms": [r1, r2], "package": pkg}));
+    run(&mut s, "room_finish_set", json!({"rooms": [r1, r2], "scheme": scheme}));
     run(&mut s, "room_finish_set", json!({"rooms": [r1], "surface": "floor", "finish": vinyl}));
 
     let f1 = run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"].clone();
     assert_eq!(f1["surfaces"]["floor"]["finish"]["id"], vinyl);
     assert_eq!(f1["surfaces"]["floor"]["source"], "override");
-    assert_eq!(f1["surfaces"]["wall"]["source"], "package");
+    assert_eq!(f1["surfaces"]["wall"]["source"], "scheme");
     let f2 = run(&mut s, "element_get", json!({"id": r2}))["derived"]["finishes"].clone();
     assert_eq!(f2["surfaces"]["floor"]["finish"]["id"], tile);
 
-    // Clearing the override returns to the package value.
+    // Clearing the override returns to the scheme value.
     run(&mut s, "room_finish_clear", json!({"rooms": [r1], "surface": "floor"}));
     let f1 = run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"].clone();
     assert_eq!(f1["surfaces"]["floor"]["finish"]["id"], tile);
-    assert_eq!(f1["surfaces"]["floor"]["source"], "package");
+    assert_eq!(f1["surfaces"]["floor"]["source"], "scheme");
 
-    // Deleting a package materialises finishes into rooms, keeping overrides.
+    // Deleting a scheme materialises finishes into rooms, keeping overrides.
     run(&mut s, "room_finish_set", json!({"rooms": [r1], "surface": "floor", "finish": vinyl}));
-    let deleted = run(&mut s, "finish_package_delete", json!({"package": pkg}));
+    let deleted = run(&mut s, "finish_scheme_delete", json!({"scheme": scheme}));
     assert_eq!(deleted["detached"].as_array().unwrap().len(), 2);
     let f1 = run(&mut s, "element_get", json!({"id": r1}))["derived"]["finishes"].clone();
-    assert!(f1["package"].is_null());
+    assert!(f1["scheme"].is_null());
     assert_eq!(f1["surfaces"]["floor"]["finish"]["id"], vinyl);
     assert_eq!(f1["surfaces"]["wall"]["finish"]["id"], paint);
     assert_eq!(f1["surfaces"]["wall"]["source"], "assigned");

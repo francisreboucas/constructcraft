@@ -34,7 +34,7 @@ id_type!(ProfileId, "PR");
 id_type!(BrowserSchemeId, "BO");
 id_type!(PipeSeriesId, "PS");
 id_type!(FinishId, "FN");
-id_type!(FinishPackageId, "FP");
+id_type!(FinishSchemeId, "FS");
 id_type!(BuildUpId, "BU");
 
 impl Default for PhaseId {

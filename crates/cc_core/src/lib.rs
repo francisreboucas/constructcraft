@@ -131,7 +131,7 @@ pub use graphics::{
     has_layer_lines,
 };
 pub use ids::{
-    BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId, FinishPackageId, GroupId,
+    BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId, FinishSchemeId, GroupId,
     LevelId, LineStyleId, OptionId, OptionSetId, PhaseFilterId, PhaseId, PipeSeriesId, ProfileId, SystemId, TemplateId,
     Uid, ViewId,
 };
