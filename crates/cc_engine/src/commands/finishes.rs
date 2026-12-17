@@ -300,18 +300,20 @@ impl Command for FinishGet {
     }
 }
 
-/// Create a finish definition. Required: unique non-empty `name`, valid
-/// `surface` slug, and `unit`. Optional: `material` (a project material name
-/// or index for the finish product), `description`, typed `attributes`
-/// (`[{name, value: {type, value, unit?}, definition?, source?, allowed?,
-/// min?, max?}]`), and `build_up` (`{layers: [{name, role?, thickness?,
-/// material?, note?}]}`, substrate first, where each layer's `material`
-/// names a project material). Returns the new `id`.
+/// Create a finish definition. Required: valid `surface` slug and `unit`.
+/// Optional: `name` (unique; default: the localized "New finish" name with a
+/// suffix when taken), `material` (a project material name or index for the
+/// finish product), `description`, typed `attributes` (`[{name, value: {type,
+/// value, unit?}, definition?, source?, allowed?, min?, max?}]`), and
+/// `build_up` (`{layers: [{name, role?, thickness?, material?, note?}]}`,
+/// substrate first, where each layer's `material` names a project material).
+/// Returns the new `id`.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishCreate {
-    /// Unique finish name.
-    pub name: String,
+    /// Unique finish name (default: the localized "New finish" name, made unique).
+    #[serde(default)]
+    pub name: Option<String>,
     /// Surface kind slug: `floor`, `wall`, `ceiling`, `base` or a custom slug.
     pub surface: String,
     pub unit: UnitArg,
@@ -339,7 +341,10 @@ impl Command for FinishCreate {
                 "limit_exceeded: a project has at most {MAX_FINISHES} finishes"
             )));
         }
-        let name = check_finish_name(p, &self.name, None)?;
+        let name = match &self.name {
+            Some(name) => check_finish_name(p, name, None)?,
+            None => p.free_finish_name(&t!("finish-new-name")),
+        };
         let surface = parse_surface(&self.surface)?;
         let material = match &self.material {
             Some(r) => Some(resolve_material(p, r)?),
@@ -373,6 +378,55 @@ impl Command for FinishCreate {
                 b.uid = Uid::generate();
             }
             register_surface(e, &surface);
+            e.finish_types_mut().insert(id, def);
+            Ok(id)
+        })?;
+        Ok(json!({ "id": id.0 }))
+    }
+}
+
+/// Copy a finish definition under a new unique name (default: the source name
+/// with ` 2`, ` 3`… when taken). The copy has its own id, uid and build-up
+/// identity; attributes, layers, material and unit are copied as they are.
+/// Returns the new `id`.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishDuplicate {
+    /// Finish id to copy.
+    pub finish: u64,
+    /// New unique name (default: the source name with a unique suffix).
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+impl Command for FinishDuplicate {
+    const NAME: &'static str = "finish_duplicate";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let p = s.project();
+        let id = FinishId(self.finish);
+        let src = p.finish_by_id(id).ok_or_else(|| EngineError::not_found("finish"))?.clone();
+        if p.finish_types.len() >= MAX_FINISHES {
+            return Err(EngineError::rejected(format!(
+                "limit_exceeded: a project has at most {MAX_FINISHES} finishes"
+            )));
+        }
+        let name = match &self.name {
+            Some(name) => check_finish_name(p, name, None)?,
+            None => p.free_finish_name(&src.name),
+        };
+        let mut def = src;
+        def.name = name;
+        validate_finish(p, &def)?;
+        let id = edit(s, t!("tx-finish-create"), |e| {
+            let id = FinishId(e.alloc_id());
+            let mut def = def.clone();
+            def.id = id;
+            def.uid = Uid::generate();
+            if let Some(b) = &mut def.build_up {
+                b.id = BuildUpId(e.alloc_id());
+                b.uid = Uid::generate();
+            }
             e.finish_types_mut().insert(id, def);
             Ok(id)
         })?;
@@ -585,12 +639,14 @@ impl Command for FinishSchemeList {
 
 /// Create a finish scheme from `surfaces`, an object mapping surface kind
 /// slugs to finish ids (e.g. `{"floor": 3, "wall": 4}`); every finish must
-/// exist and match the surface kind. Returns the new scheme `id`.
+/// exist and match the surface kind. `name` is optional (default: the
+/// localized "New scheme" name, made unique). Returns the new scheme `id`.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishSchemeCreate {
-    /// Unique scheme name.
-    pub name: String,
+    /// Unique scheme name (default: the localized "New scheme" name, made unique).
+    #[serde(default)]
+    pub name: Option<String>,
     /// Surface kind slug to finish id.
     pub surfaces: Value,
 }
@@ -603,7 +659,10 @@ impl Command for FinishSchemeCreate {
         if p.finish_schemes.len() >= MAX_SCHEMES {
             return Err(EngineError::rejected(format!("limit_exceeded: a project has at most {MAX_SCHEMES} schemes")));
         }
-        let name = check_scheme_name(p, &self.name, None)?;
+        let name = match &self.name {
+            Some(name) => check_scheme_name(p, name, None)?,
+            None => p.free_finish_scheme_name(&t!("finish-scheme-new-name")),
+        };
         let surfaces = parse_surfaces(&self.surfaces)?;
         let scheme = FinishScheme { id: FinishSchemeId(0), uid: Uid::generate(), name, surfaces };
         validate_scheme(p, &scheme)?;
@@ -622,9 +681,55 @@ impl Command for FinishSchemeCreate {
     }
 }
 
+/// Copy a finish scheme under a new unique name (default: the source name with
+/// ` 2`, ` 3`… when taken), with its own id and uid. Returns the new scheme
+/// `id`.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishSchemeDuplicate {
+    /// Scheme id to copy.
+    pub scheme: u64,
+    /// New unique name (default: the source name with a unique suffix).
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+impl Command for FinishSchemeDuplicate {
+    const NAME: &'static str = "finish_scheme_duplicate";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let p = s.project();
+        let id = FinishSchemeId(self.scheme);
+        let src = p.finish_scheme_by_id(id).ok_or_else(|| EngineError::not_found("finish scheme"))?.clone();
+        if p.finish_schemes.len() >= MAX_SCHEMES {
+            return Err(EngineError::rejected(format!("limit_exceeded: a project has at most {MAX_SCHEMES} schemes")));
+        }
+        let name = match &self.name {
+            Some(name) => check_scheme_name(p, name, None)?,
+            None => p.free_finish_scheme_name(&src.name),
+        };
+        let mut scheme = src;
+        scheme.name = name;
+        validate_scheme(p, &scheme)?;
+        let surfaces: Vec<SurfaceKind> = scheme.surfaces.keys().cloned().collect();
+        let id = edit(s, t!("tx-finish-scheme-create"), |e| {
+            let id = FinishSchemeId(e.alloc_id());
+            let mut scheme = scheme.clone();
+            scheme.id = id;
+            scheme.uid = Uid::generate();
+            for surface in &surfaces {
+                register_surface(e, surface);
+            }
+            e.finish_schemes_mut().insert(id, scheme);
+            Ok(id)
+        })?;
+        Ok(json!({ "id": id.0 }))
+    }
+}
+
 /// Change one finish scheme: omitted fields stay, `surfaces` replaces the
-/// whole mapping and must stay non-empty and valid (finish exists, surface
-/// matches). Returns the scheme id.
+/// whole mapping and must be valid (every finish exists and matches its
+/// surface; the mapping may be empty). Returns the scheme id.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishSchemeSet {

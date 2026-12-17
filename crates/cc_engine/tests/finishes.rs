@@ -367,3 +367,105 @@ fn finish_set_with_the_same_surface_edits_a_finish_in_use() {
     assert!(err.message.contains("cannot change its surface kind"), "{}", err.message);
     assert_eq!(s.doc.undo_depth(), depth);
 }
+
+#[test]
+fn finish_names_default_and_duplicates_copy() {
+    let mut s = Session::default();
+
+    // New finishes and schemes default to localized unique names.
+    let first = id(&run(&mut s, "finish_create", json!({"surface": "floor", "unit": "square_metre"})));
+    let second = id(&run(&mut s, "finish_create", json!({"surface": "floor", "unit": "square_metre"})));
+    let default_finish = cc_engine::i18n::tr("finish-new-name");
+    assert_eq!(run(&mut s, "finish_get", json!({"finish": first}))["name"], default_finish);
+    assert_eq!(run(&mut s, "finish_get", json!({"finish": second}))["name"], format!("{default_finish} 2"));
+    let err = fails(&mut s, "finish_create", json!({"name": "  ", "surface": "floor", "unit": "square_metre"}));
+    assert!(err.message.contains("empty_name"), "{}", err.message);
+    let scheme1 = id(&run(&mut s, "finish_scheme_create", json!({"surfaces": {"floor": first}})));
+    let scheme2 = id(&run(&mut s, "finish_scheme_create", json!({"surfaces": {"floor": second}})));
+    let default_scheme = cc_engine::i18n::tr("finish-scheme-new-name");
+    let schemes = run(&mut s, "finish_scheme_list", json!({}));
+    let scheme_name = |id: u64| {
+        schemes["schemes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == json!(id))
+            .and_then(|s| s["name"].as_str())
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert_eq!(scheme_name(scheme1), default_scheme);
+    assert_eq!(scheme_name(scheme2), format!("{default_scheme} 2"));
+
+    // Duplicating a finish copies its fields and gets new ids.
+    run(&mut s, "material_create", json!({"name": "Porcelain"}));
+    let src = id(&run(
+        &mut s,
+        "finish_create",
+        json!({
+            "name": "Tile",
+            "description": "Glazed",
+            "surface": "floor",
+            "unit": "square_metre",
+            "material": "Porcelain",
+            "attributes": [{"name": "slip", "value": {"type": "choice", "value": "R10"}, "allowed": ["R9", "R10"]}],
+            "build_up": {"layers": [{"name": "Tile", "role": "finish", "thickness": 0.008, "material": "Porcelain"}]}
+        }),
+    ));
+    let src_get = run(&mut s, "finish_get", json!({"finish": src}));
+    let depth = s.doc.undo_depth();
+    let dup = id(&run(&mut s, "finish_duplicate", json!({"finish": src})));
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+    let dup_get = run(&mut s, "finish_get", json!({"finish": dup}));
+    assert_ne!(dup, src);
+    assert_eq!(dup_get["name"], "Tile 2");
+    assert_eq!(dup_get["description"], src_get["description"]);
+    assert_eq!(dup_get["surface"], src_get["surface"]);
+    assert_eq!(dup_get["unit"], src_get["unit"]);
+    assert_eq!(dup_get["material"], src_get["material"]);
+    assert_eq!(dup_get["attributes"], src_get["attributes"]);
+    assert_eq!(dup_get["build_up"]["layers"], src_get["build_up"]["layers"]);
+    assert_ne!(dup_get["build_up"]["id"], src_get["build_up"]["id"]);
+    assert_ne!(dup_get["uid"], src_get["uid"]);
+    let dup2 = id(&run(&mut s, "finish_duplicate", json!({"finish": src})));
+    assert_eq!(run(&mut s, "finish_get", json!({"finish": dup2}))["name"], "Tile 3");
+    let named = id(&run(&mut s, "finish_duplicate", json!({"finish": src, "name": "Stone"})));
+    assert_eq!(run(&mut s, "finish_get", json!({"finish": named}))["name"], "Stone");
+    let err = fails(&mut s, "finish_duplicate", json!({"finish": src, "name": "tile"}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    // A duplicate is one undo step.
+    run(&mut s, "undo", json!({}));
+    assert!(
+        !run(&mut s, "finish_list", json!({}))["finishes"].as_array().unwrap().iter().any(|f| f["id"] == json!(named))
+    );
+
+    // Duplicating a scheme copies its surfaces under a unique name.
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({"name": "Standard", "surfaces": {"floor": src}})));
+    let depth = s.doc.undo_depth();
+    let scheme_dup = id(&run(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme})));
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    let copied = list["schemes"].as_array().unwrap().iter().find(|x| x["id"] == json!(scheme_dup)).unwrap();
+    assert_eq!(copied["name"], "Standard 2");
+    assert_eq!(copied["surfaces"]["floor"]["id"], src);
+    assert_ne!(
+        copied["uid"],
+        list["schemes"].as_array().unwrap().iter().find(|x| x["id"] == json!(scheme)).unwrap()["uid"]
+    );
+    let scheme_dup2 = id(&run(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme})));
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(
+        list["schemes"].as_array().unwrap().iter().find(|x| x["id"] == json!(scheme_dup2)).unwrap()["name"],
+        "Standard 3"
+    );
+    let scheme_named = id(&run(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme, "name": "Warm"})));
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(
+        list["schemes"].as_array().unwrap().iter().find(|x| x["id"] == json!(scheme_named)).unwrap()["name"],
+        "Warm"
+    );
+    let err = fails(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme, "name": "STANDARD"}));
+    assert!(err.message.contains("duplicate_name"), "{}", err.message);
+    let err = fails(&mut s, "finish_scheme_duplicate", json!({"scheme": scheme, "name": ""}));
+    assert!(err.message.contains("empty_name"), "{}", err.message);
+}

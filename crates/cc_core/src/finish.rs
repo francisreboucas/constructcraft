@@ -853,6 +853,19 @@ impl Project {
             .map(|d| d.id)
             .collect()
     }
+
+    /// A finish name not yet used in the project (case-insensitive): `base`,
+    /// else `base 2`, `base 3`… within [`MAX_TEXT`].
+    pub fn free_finish_name(&self, base: &str) -> String {
+        let mut taken: BTreeSet<String> = self.finish_types.values().map(|f| f.name.to_lowercase()).collect();
+        unique_name(base, &mut taken)
+    }
+
+    /// A finish scheme name not yet used in the project (case-insensitive).
+    pub fn free_finish_scheme_name(&self, base: &str) -> String {
+        let mut taken: BTreeSet<String> = self.finish_schemes.values().map(|f| f.name.to_lowercase()).collect();
+        unique_name(base, &mut taken)
+    }
 }
 
 /// Repair finish catalogue, schemes, room assignments and surface list of a
