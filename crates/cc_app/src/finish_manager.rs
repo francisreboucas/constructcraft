@@ -53,7 +53,6 @@ pub struct FinishManagerDialog {
     attr_allowed: BTreeMap<usize, String>,
     attr_min: BTreeMap<usize, String>,
     attr_max: BTreeMap<usize, String>,
-    layer_thickness: BTreeMap<usize, String>,
     revision: u64,
     edits: Edits,
 }
@@ -87,7 +86,6 @@ impl FinishManagerDialog {
             attr_allowed: BTreeMap::new(),
             attr_min: BTreeMap::new(),
             attr_max: BTreeMap::new(),
-            layer_thickness: BTreeMap::new(),
             revision: state.session.doc.revision(),
             edits,
         }
@@ -99,7 +97,6 @@ impl FinishManagerDialog {
         self.attr_allowed.clear();
         self.attr_min.clear();
         self.attr_max.clear();
-        self.layer_thickness.clear();
         if self.replace_pending.is_some_and(|id| state.project().finish_by_id(id).is_none()) {
             self.replace_pending = None;
             self.replace_with = None;
@@ -280,7 +277,6 @@ fn commit_finish_def(state: &mut AppState, d: &mut FinishManagerDialog, def: &Fi
     d.attr_allowed.clear();
     d.attr_min.clear();
     d.attr_max.clear();
-    d.layer_thickness.clear();
     true
 }
 
@@ -415,7 +411,6 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
                         d.attr_allowed.clear();
                         d.attr_min.clear();
                         d.attr_max.clear();
-                        d.layer_thickness.clear();
                     }
                 }
             },
@@ -929,8 +924,11 @@ fn finish_editor(
             ui.horizontal(|ui| {
                 ui.label(RichText::new(t!("fm-build-up")).family(crate::theme::semibold()));
                 if def.build_up.is_none() && settings::button(ui, true, &t!("fm-add-build-up")).clicked() {
-                    def.build_up = Some(FinishBuildUp { id: BuildUpId(0), uid: Uid::default(), layers: Vec::new() });
-                    *commit = true;
+                    def.build_up = Some(FinishBuildUp {
+                        id: BuildUpId(0),
+                        uid: Uid::default(),
+                        layers: vec![FinishLayer::default()],
+                    });
                 }
             });
             let mut add_layer = false;
@@ -942,30 +940,45 @@ fn finish_editor(
                 for (i, layer) in build.layers.iter_mut().enumerate() {
                     ui.group(|ui| {
                         ui.horizontal(|ui| {
-                            if ui
-                                .add(
-                                    TextEdit::singleline(&mut layer.name)
-                                        .hint_text(t!("fm-layer-name"))
-                                        .desired_width(110.0),
-                                )
-                                .lost_focus()
-                            {
+                            ui.label(
+                                RichText::new(format!("{} {}", t!("fm-layer"), i + 1))
+                                    .size(12.0)
+                                    .color(PALETTE.text_muted),
+                            );
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if settings::button(ui, true, &t!("action-delete")).clicked() {
+                                    remove_layer = Some(i);
+                                }
+                                if i + 1 < count && ui.small_button("↓").clicked() {
+                                    move_layer = Some((i, i + 1));
+                                }
+                                if i > 0 && ui.small_button("↑").clicked() {
+                                    move_layer = Some((i, i - 1));
+                                }
+                            });
+                        });
+                        crate::table::row(ui, &t!("fm-name"), |ui| {
+                            if ui.add(TextEdit::singleline(&mut layer.name).desired_width(f32::INFINITY)).lost_focus() {
                                 *commit = true;
                             }
-                            let before = layer.role;
+                        });
+                        let before = layer.role;
+                        crate::table::row(ui, &t!("fm-role"), |ui| {
                             egui::ComboBox::from_id_salt(("fm-layer-role", i))
-                                .width(95.0)
+                                .width(ui.available_width() - 4.0)
                                 .selected_text(role_label(layer.role))
                                 .show_ui(ui, |ui| {
                                     for role in FinishLayerRole::ALL {
                                         ui.selectable_value(&mut layer.role, role, role_label(role));
                                     }
                                 });
-                            if layer.role != before {
-                                *commit = true;
-                            }
+                        });
+                        if layer.role != before {
+                            *commit = true;
+                        }
+                        crate::table::row(ui, &t!("fm-thickness"), |ui| {
                             let mut has = layer.thickness.is_some();
-                            if ui.checkbox(&mut has, t!("fm-thickness")).changed() {
+                            if ui.checkbox(&mut has, t!("fm-optional")).changed() {
                                 layer.thickness = if has { Some(0.01) } else { None };
                                 *commit = true;
                             }
@@ -975,21 +988,12 @@ fn finish_editor(
                                     *commit = true;
                                 }
                             }
-                            if i > 0 && ui.small_button("↑").clicked() {
-                                move_layer = Some((i, i - 1));
-                            }
-                            if i + 1 < count && ui.small_button("↓").clicked() {
-                                move_layer = Some((i, i + 1));
-                            }
-                            if settings::button(ui, true, &t!("action-delete")).clicked() {
-                                remove_layer = Some(i);
-                            }
                         });
-                        ui.horizontal(|ui| {
-                            let materials = material_names(state);
-                            let before = layer.material.clone();
+                        let materials = material_names(state);
+                        let before = layer.material.clone();
+                        crate::table::row(ui, &t!("fm-material"), |ui| {
                             egui::ComboBox::from_id_salt(("fm-layer-material", i))
-                                .width(160.0)
+                                .width(ui.available_width() - 4.0)
                                 .selected_text(if before.is_empty() { t!("fm-not-set") } else { before.clone() })
                                 .show_ui(ui, |ui| {
                                     ui.selectable_value(&mut layer.material, String::new(), t!("fm-not-set"));
@@ -997,15 +1001,12 @@ fn finish_editor(
                                         ui.selectable_value(&mut layer.material, name.clone(), name);
                                     }
                                 });
-                            if layer.material != before {
-                                *commit = true;
-                            }
-                            if ui
-                                .add(
-                                    TextEdit::singleline(&mut layer.note).hint_text(t!("fm-note")).desired_width(220.0),
-                                )
-                                .lost_focus()
-                            {
+                        });
+                        if layer.material != before {
+                            *commit = true;
+                        }
+                        crate::table::row(ui, &t!("fm-note"), |ui| {
+                            if ui.add(TextEdit::singleline(&mut layer.note).desired_width(f32::INFINITY)).lost_focus() {
                                 *commit = true;
                             }
                         });
@@ -1017,7 +1018,11 @@ fn finish_editor(
                 }
                 if let Some(i) = remove_layer {
                     build.layers.remove(i);
-                    *commit = true;
+                    if build.layers.is_empty() {
+                        remove_build_up = true;
+                    } else {
+                        *commit = true;
+                    }
                 }
                 ui.horizontal(|ui| {
                     if settings::button(ui, true, &t!("fm-add-layer")).clicked() {
@@ -1029,8 +1034,7 @@ fn finish_editor(
                 });
             }
             if add_layer && let Some(build) = &mut def.build_up {
-                build.layers.push(FinishLayer { name: String::new(), ..Default::default() });
-                *commit = true;
+                build.layers.push(FinishLayer::default());
             }
             if remove_build_up {
                 def.build_up = None;
