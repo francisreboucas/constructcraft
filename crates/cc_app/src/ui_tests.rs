@@ -12104,3 +12104,40 @@ fn the_finish_manager_keeps_its_size_across_tabs_and_empty_states() {
     harness.run();
     same(&harness, "new finish");
 }
+
+#[test]
+fn the_finish_manager_keeps_a_finish_name_edit_across_tabs() {
+    let mut state = sample_state();
+    state
+        .session
+        .execute(
+            "finish_create",
+            serde_json::json!({"code": "A0", "name": "Old name", "surface": "floor", "unit": "square_metre"}),
+        )
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let field = harness
+        .query_all_by_role(Role::TextInput)
+        .find(|n| n.value().as_deref() == Some("Old name"))
+        .expect("finish name field");
+    field.click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).unwrap().type_text("New name");
+    harness.run();
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    harness.get_by_label(&t!("fm-page-finishes")).click();
+    harness.run();
+    let values: Vec<String> =
+        harness.query_all_by_role(Role::TextInput).filter_map(|n| n.value().map(|v| v.to_string())).collect();
+    assert!(values.iter().any(|v| v == "New name"), "{values:?}");
+    harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    harness.run();
+    assert!(harness.state().project().finish_types.values().any(|f| f.name == "New name"), "the name was saved");
+    assert!(!harness.state().project().finish_types.values().any(|f| f.name == "Old name"), "the old name is gone");
+}

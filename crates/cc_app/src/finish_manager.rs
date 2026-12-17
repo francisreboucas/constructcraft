@@ -287,6 +287,29 @@ fn commit_scheme(state: &mut AppState, d: &mut FinishManagerDialog, def: &Finish
     true
 }
 
+/// Commit pending edits of `page`'s selected item before navigating away or
+/// running another action, so text fields that had focus are not lost when
+/// their editor disappears. Returns false (with `d.error` set) when the
+/// engine rejects the edit.
+fn commit_draft(state: &mut AppState, d: &mut FinishManagerDialog, page: Page) -> bool {
+    match page {
+        Page::Finishes => {
+            let Some(def) = d.finish_draft.clone() else { return true };
+            if state.project().finish_by_id(def.id) == Some(&def) {
+                return true;
+            }
+            commit_finish_def(state, d, &def)
+        }
+        Page::Schemes => {
+            let Some(def) = d.scheme_draft.clone() else { return true };
+            if state.project().finish_scheme_by_id(def.id) == Some(&def) {
+                return true;
+            }
+            commit_scheme(state, d, &def)
+        }
+    }
+}
+
 fn unique_code(prefix: &str, taken: impl Iterator<Item = String>) -> String {
     let taken: BTreeSet<String> = taken.map(|s| s.to_lowercase()).collect();
     for n in 1..100_000 {
@@ -337,11 +360,15 @@ fn surface_options() -> Vec<SurfaceKind> {
 }
 
 fn list_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
+    let before = d.page;
     settings::tabs(
         ui,
         &mut d.page,
         &[(Page::Finishes, t!("fm-page-finishes")), (Page::Schemes, t!("fm-page-schemes"))],
     );
+    if d.page != before && !commit_draft(state, d, before) {
+        d.page = before;
+    }
     match d.page {
         Page::Finishes => finishes_side(ui, state, d),
         Page::Schemes => schemes_side(ui, state, d),
@@ -392,7 +419,9 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
                 }
                 for row in rows {
                     let label = format!("{}  {} — {}", row.code, surface_label(&row.surface), row.name);
-                    if ui.selectable_label(d.selected_finish == Some(row.id), label).clicked() {
+                    if ui.selectable_label(d.selected_finish == Some(row.id), label).clicked()
+                        && commit_draft(state, d, Page::Finishes)
+                    {
                         d.selected_finish = Some(row.id);
                         d.finish_draft = Some(row.clone());
                         d.replace_pending = None;
@@ -407,7 +436,7 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
     });
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        if settings::button(ui, true, &t!("fm-new")).clicked() {
+        if settings::button(ui, true, &t!("fm-new")).clicked() && commit_draft(state, d, Page::Finishes) {
             let code = unique_code("F", state.project().finish_types.values().map(|f| f.code.clone()));
             let surface = SurfaceKind::floor();
             let command = cmd::FinishCreate {
@@ -433,6 +462,7 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
         }
         let can_dup = d.finish_draft.is_some();
         if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
+            && commit_draft(state, d, Page::Finishes)
             && let Some(src) = d.finish_draft.clone()
         {
             let code = unique_dup_code(&src.code, state.project().finish_types.values().map(|f| f.code.clone()));
@@ -459,6 +489,7 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
         }
         let can_del = d.finish_draft.is_some();
         if settings::button(ui, can_del, &t!("action-delete")).clicked()
+            && commit_draft(state, d, Page::Finishes)
             && let Some(def) = d.finish_draft.clone()
         {
             if run(state, &mut d.error, cmd::FinishDelete { finish: def.id.0, replace_with: None }).is_some() {
@@ -1030,7 +1061,9 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
                 }
                 for row in rows {
                     let label = format!("{} — {}", row.code, row.name);
-                    if ui.selectable_label(d.selected_scheme == Some(row.id), label).clicked() {
+                    if ui.selectable_label(d.selected_scheme == Some(row.id), label).clicked()
+                        && commit_draft(state, d, Page::Schemes)
+                    {
                         d.selected_scheme = Some(row.id);
                         d.scheme_draft = Some(row.clone());
                         d.error = None;
@@ -1041,7 +1074,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
     });
     ui.add_space(6.0);
     ui.horizontal_wrapped(|ui| {
-        if settings::button(ui, true, &t!("fm-new")).clicked() {
+        if settings::button(ui, true, &t!("fm-new")).clicked() && commit_draft(state, d, Page::Schemes) {
             let code = unique_code("FS", state.project().finish_schemes.values().map(|p| p.code.clone()));
             let command = cmd::FinishSchemeCreate {
                 code,
@@ -1060,6 +1093,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
         }
         let can_dup = d.scheme_draft.is_some();
         if settings::button(ui, can_dup, &t!("fm-duplicate")).clicked()
+            && commit_draft(state, d, Page::Schemes)
             && let Some(src) = d.scheme_draft.clone()
         {
             let code = unique_dup_code(&src.code, state.project().finish_schemes.values().map(|p| p.code.clone()));
@@ -1076,6 +1110,7 @@ fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) 
         }
         let can_del = d.scheme_draft.is_some();
         if settings::button(ui, can_del, &t!("action-delete")).clicked()
+            && commit_draft(state, d, Page::Schemes)
             && let Some(def) = d.scheme_draft.clone()
         {
             let id = def.id;
