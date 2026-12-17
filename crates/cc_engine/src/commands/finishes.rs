@@ -139,6 +139,9 @@ fn canonicalize_materials(p: &cc_core::Project, def: &mut FinishDef) -> Result<(
 }
 
 fn validate_finish(p: &cc_core::Project, def: &FinishDef) -> Result<()> {
+    if !def.unit.fits_surface(&def.surface) {
+        return Err(EngineError::invalid("wrong_unit: a base finish is measured in length"));
+    }
     def.validate_against(p).map_err(|m| EngineError::invalid(format!("invalid_finish: {m}")))
 }
 

@@ -105,6 +105,18 @@ pub enum FinishUnit {
 impl FinishUnit {
     pub const ALL: [FinishUnit; 3] = [Self::SquareMetre, Self::Metre, Self::Each];
 
+    /// The unit a finish of `surface` is measured in: base finishes are
+    /// measured by run length (stored in SI metres and shown in the project's
+    /// length unit), area finishes by area.
+    pub fn for_surface(surface: &SurfaceKind) -> FinishUnit {
+        if surface.as_str() == SurfaceKind::BASE { FinishUnit::Metre } else { FinishUnit::SquareMetre }
+    }
+
+    /// Whether this unit measures `surface` (a base finish must use length).
+    pub fn fits_surface(self, surface: &SurfaceKind) -> bool {
+        surface.as_str() != SurfaceKind::BASE || self == FinishUnit::Metre
+    }
+
     pub fn code(self) -> &'static str {
         match self {
             Self::SquareMetre => "square_metre",
@@ -457,6 +469,9 @@ impl FinishDef {
         if surface_slug_invalid(&self.surface) {
             return Err(format!("the surface kind '{}' is not a valid slug", self.surface));
         }
+        if !self.unit.fits_surface(&self.surface) {
+            return Err("a base finish must be measured in length".into());
+        }
         if self.name.trim().is_empty() {
             return Err("the finish name is empty".into());
         }
@@ -537,6 +552,10 @@ impl FinishDef {
         let mut repairs = 0;
         if self.uid.is_nil() {
             self.uid = Uid::generate();
+            repairs += 1;
+        }
+        if !self.unit.fits_surface(&self.surface) {
+            self.unit = FinishUnit::for_surface(&self.surface);
             repairs += 1;
         }
         repairs += trim_text(&mut self.name);
@@ -1090,6 +1109,12 @@ mod tests {
         assert!(d.validate().is_err());
         d.name = " ".into();
         assert!(d.validate().is_err());
+        let mut base = def("Skirting", "base");
+        base.unit = FinishUnit::SquareMetre;
+        assert!(base.validate().is_err(), "a base finish is measured in length");
+        assert_eq!(base.repair(), 1);
+        assert_eq!(base.unit, FinishUnit::Metre);
+        assert!(base.validate().is_ok());
         let mut other = def("T2", "floor");
         other.attributes = vec![
             FinishAttribute {

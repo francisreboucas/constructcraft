@@ -169,6 +169,13 @@ fn catalogue_create_get_set_list_and_validation() {
     );
     assert!(err.message.contains("unknown_material"), "{}", err.message);
 
+    // A base finish is measured in length (internal SI metres, project length units).
+    let err = fails(&mut s, "finish_create", json!({"name": "Bad base", "surface": "base", "unit": "square_metre"}));
+    assert!(err.message.contains("wrong_unit"), "{}", err.message);
+    let base = id(&run(&mut s, "finish_create", json!({"name": "Skirting", "surface": "base", "unit": "metre"})));
+    let err = fails(&mut s, "finish_set", json!({"finish": base, "unit": "square_metre"}));
+    assert!(err.message.contains("wrong_unit"), "{}", err.message);
+
     // Custom surface kind is registered.
     run(&mut s, "finish_create", json!({ "name": "Oak worktop", "surface": "worktop", "unit": "square_metre"}));
     assert!(s.project().finish_surfaces.iter().any(|s| s.as_str() == "worktop"));
