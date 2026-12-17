@@ -171,7 +171,7 @@ fn scheme_row(ui: &mut egui::Ui, state: &mut AppState, ids: &[u64]) {
         let selected = rooms(p, ids);
         let schemes: Vec<Option<FinishSchemeId>> = selected.iter().map(|r| r.finishes.scheme).collect();
         let first = schemes.first().copied().flatten();
-        let same = schemes.iter().all(|s| *s == schemes[0]);
+        let same = schemes.first().is_some_and(|head| schemes.iter().all(|s| s == head));
         let varies = !same;
         let common = if same { first } else { None };
         let shown = if varies {
@@ -224,9 +224,10 @@ fn surface_row(ui: &mut egui::Ui, state: &mut AppState, ids: &[u64], surface: &S
         let selected = rooms(p, ids);
         let resolved: Vec<Option<FinishId>> =
             selected.iter().map(|r| r.finishes.resolved(p, surface).map(|(id, _)| id)).collect();
-        let same = resolved.iter().all(|f| *f == resolved[0]);
+        let first = resolved.first().copied().flatten();
+        let same = resolved.first().is_some_and(|head| resolved.iter().all(|f| f == head));
         let varies = !same;
-        let common = if same { resolved[0] } else { None };
+        let common = if same { first } else { None };
         let def = common.and_then(|id| p.finish_by_id(id));
         let shown = if varies { t!("props-varies") } else { def.map(finish_label).unwrap_or_else(|| t!("fm-not-set")) };
         let hover = def.map(|d| d.description.clone()).unwrap_or_default();
