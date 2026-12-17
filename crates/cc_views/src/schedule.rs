@@ -2,6 +2,7 @@
 //! schedule definition, with filtering, sorting and totals.
 
 use crate::format;
+use cc_core::finish::{FinishDef, FinishUnit, SurfaceKind};
 use cc_core::{Category, Element, ElementKind, Project, ScheduleDef, ScheduleField, TypeData};
 use cc_geom::{ModelGeometry, polygon};
 use std::cmp::Ordering;
@@ -33,6 +34,8 @@ pub struct Table {
     pub totals: Vec<String>,
     /// A table under this one (a bending schedule's summary per diameter).
     pub summary: Option<Box<Table>>,
+    /// A note printed under the table (e.g. the finish quantity basis).
+    pub note: Option<String>,
     /// The title of a table drawn under another (a translation key).
     pub caption: Option<&'static str>,
     /// A column's own heading, where the schedule gives one instead of the
@@ -233,6 +236,11 @@ fn summable(field: ScheduleField) -> bool {
             | ScheduleField::Cost
             | ScheduleField::PileCount
             | ScheduleField::Count
+            | ScheduleField::FloorFinishArea
+            | ScheduleField::WallFinishArea
+            | ScheduleField::CeilingFinishArea
+            | ScheduleField::BaseFinishLength
+            | ScheduleField::BaseFinishArea
     )
 }
 
@@ -707,6 +715,19 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             ElementKind::PropertyLine(l) => Value::Length(l.closure(0.0).distance),
             _ => Value::Missing,
         },
+        F::FloorFinish
+        | F::FloorFinishDescription
+        | F::WallFinish
+        | F::WallFinishDescription
+        | F::CeilingFinish
+        | F::CeilingFinishDescription
+        | F::BaseFinish
+        | F::BaseFinishDescription
+        | F::FloorFinishArea
+        | F::WallFinishArea
+        | F::CeilingFinishArea
+        | F::BaseFinishLength
+        | F::BaseFinishArea => finish_value(project, geom, e, field),
         F::Number => match &e.kind {
             ElementKind::Room(r) => text(&r.number),
             _ => Value::Missing,
@@ -727,6 +748,86 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             }
             _ => Value::Missing,
         },
+    }
+}
+
+/// Whether a schedule field shows room finishes (and so its table states the
+/// measurement convention).
+fn is_finish_field(field: ScheduleField) -> bool {
+    use ScheduleField as F;
+    matches!(
+        field,
+        F::FloorFinish
+            | F::FloorFinishDescription
+            | F::WallFinish
+            | F::WallFinishDescription
+            | F::CeilingFinish
+            | F::CeilingFinishDescription
+            | F::BaseFinish
+            | F::BaseFinishDescription
+            | F::FloorFinishArea
+            | F::WallFinishArea
+            | F::CeilingFinishArea
+            | F::BaseFinishLength
+            | F::BaseFinishArea
+    )
+}
+
+/// The finish definition resolved on `surface` of room element `e`.
+fn resolved_finish<'a>(project: &'a Project, e: &Element, surface: &SurfaceKind) -> Option<&'a FinishDef> {
+    let ElementKind::Room(room) = &e.kind else { return None };
+    let (id, _) = room.finishes.resolved(project, surface)?;
+    project.finish_by_id(id)
+}
+
+/// Finish designation/description and measured quantity cells of a room.
+fn finish_value(project: &Project, geom: &ModelGeometry, e: &Element, field: ScheduleField) -> Value {
+    use ScheduleField as F;
+    let floor = SurfaceKind::floor();
+    let wall = SurfaceKind::wall();
+    let ceiling = SurfaceKind::ceiling();
+    let base = SurfaceKind::base();
+    let (surface, kind) = match field {
+        F::FloorFinish | F::FloorFinishDescription | F::FloorFinishArea => (&floor, 0u8),
+        F::WallFinish | F::WallFinishDescription | F::WallFinishArea => (&wall, 1),
+        F::CeilingFinish | F::CeilingFinishDescription | F::CeilingFinishArea => (&ceiling, 2),
+        F::BaseFinish | F::BaseFinishDescription | F::BaseFinishLength | F::BaseFinishArea => (&base, 3),
+        _ => return Value::Missing,
+    };
+    let Some(def) = resolved_finish(project, e, surface) else { return Value::Missing };
+    match field {
+        F::FloorFinish | F::WallFinish | F::CeilingFinish | F::BaseFinish => {
+            if def.code.is_empty() {
+                Value::Missing
+            } else {
+                Value::Text(def.code.clone())
+            }
+        }
+        F::FloorFinishDescription
+        | F::WallFinishDescription
+        | F::CeilingFinishDescription
+        | F::BaseFinishDescription => {
+            if def.description.is_empty() {
+                Value::Missing
+            } else {
+                Value::Text(def.description.clone())
+            }
+        }
+        _ => {
+            let ElementKind::Room(room) = &e.kind else { return Value::Missing };
+            let Some(q) = cc_geom::finish::room_finish_quantities(project, geom, e, room) else {
+                return Value::Missing;
+            };
+            let (expected_unit, value) = match (kind, field) {
+                (0, F::FloorFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.floor)),
+                (1, F::WallFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.wall)),
+                (2, F::CeilingFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.ceiling)),
+                (3, F::BaseFinishLength) => (FinishUnit::Metre, Value::Length(q.base_length)),
+                (3, F::BaseFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.base_area)),
+                _ => return Value::Missing,
+            };
+            if def.unit != expected_unit { Value::Missing } else { value }
+        }
     }
 }
 
@@ -1000,11 +1101,14 @@ pub fn schedule_where(
     };
 
     let system = project.measurement_system();
+    let note = (category == Category::Room && fields.iter().any(|f| is_finish_field(*f)))
+        .then(|| project.finish_measurement.note());
     Table {
         headers: shown.iter().filter_map(|&i| fields.get(i)).map(|f| f.key_in(system)).collect(),
         rows: out,
         totals,
         summary: None,
+        note,
         caption: None,
         titles: shown
             .iter()
@@ -1054,11 +1158,15 @@ impl Default for Group {
 /// A total of `field` as the totals row writes it.
 fn format_total(field: ScheduleField, sum: f64) -> String {
     match field {
-        ScheduleField::Length | ScheduleField::CutLength => format::meters(sum),
+        ScheduleField::Length | ScheduleField::CutLength | ScheduleField::BaseFinishLength => format::meters(sum),
         ScheduleField::BarCount | ScheduleField::Count => format::number(sum, 0),
         ScheduleField::Weight => format::quantity(format::Quantity::Mass, sum, 2),
         ScheduleField::Volume | ScheduleField::CutVolume | ScheduleField::FillVolume => format::volume(sum),
-        ScheduleField::Area => format::area(sum),
+        ScheduleField::Area
+        | ScheduleField::FloorFinishArea
+        | ScheduleField::WallFinishArea
+        | ScheduleField::CeilingFinishArea
+        | ScheduleField::BaseFinishArea => format::area(sum),
         ScheduleField::Cost => format::money(sum),
         _ => format::number(sum, 2),
     }
@@ -1106,6 +1214,9 @@ pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cel
         if !t.totals.is_empty() {
             line(t.totals.clone());
         }
+    }
+    if let Some(note) = table.note.as_deref().filter(|n| !n.trim().is_empty()) {
+        line(vec![note.to_string()]);
     }
     out
 }
@@ -1214,11 +1325,25 @@ pub fn drawing_split(
     let mut x = 0.0;
     let last = chunks.len().saturating_sub(1);
     for (i, range) in chunks.into_iter().enumerate() {
-        let bottom = main.draw(&mut d, table, range, i == last, glam::DVec2::new(x, 0.0), k);
+        let mut bottom = main.draw(&mut d, table, range, i == last, glam::DVec2::new(x, 0.0), k);
         if i == last
             && let (Some(u), Some(under_table)) = (&under, &table.summary)
         {
-            u.draw(&mut d, under_table, 0..u.rows.len(), true, glam::DVec2::new(x, bottom - TABLE_GAP), k);
+            bottom = u.draw(&mut d, under_table, 0..u.rows.len(), true, glam::DVec2::new(x, bottom - TABLE_GAP), k);
+        }
+        if i == last
+            && let Some(note) = table.note.as_deref().filter(|n| !n.trim().is_empty())
+        {
+            let size = main.look.text_size;
+            let baseline = bottom - TABLE_GAP - size;
+            d.styled_text(
+                glam::DVec2::new(x, baseline) * k,
+                note.to_string(),
+                size,
+                (crate::Anchor::LeftBottom, 0.0),
+                None,
+                (None, &main.look.font),
+            );
         }
         x += main.width() + SPLIT_GAP;
     }

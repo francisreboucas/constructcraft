@@ -121,6 +121,32 @@ pub enum ScheduleField {
     Size,
     /// How many elements the row stands for (1, or the group's when rows are not itemized).
     Count,
+    /// Finish code assigned to a room floor.
+    FloorFinish,
+    /// Description of the finish assigned to a room floor.
+    FloorFinishDescription,
+    /// Finish code assigned to room walls.
+    WallFinish,
+    /// Description of the finish assigned to room walls.
+    WallFinishDescription,
+    /// Finish code assigned to a room ceiling.
+    CeilingFinish,
+    /// Description of the finish assigned to a room ceiling.
+    CeilingFinishDescription,
+    /// Finish code assigned to a room base/skirting.
+    BaseFinish,
+    /// Description of the finish assigned to a room base/skirting.
+    BaseFinishDescription,
+    /// Measured area of the room floor finish, m².
+    FloorFinishArea,
+    /// Measured area of the room wall finish, m².
+    WallFinishArea,
+    /// Measured area of the room ceiling finish, m².
+    CeilingFinishArea,
+    /// Measured run length of the room base finish, m.
+    BaseFinishLength,
+    /// Measured area of the room base finish, m².
+    BaseFinishArea,
 }
 
 impl ScheduleField {
@@ -204,6 +230,19 @@ impl ScheduleField {
             ScheduleField::BoltCount => "col-bolt-count",
             ScheduleField::BoltDiameter => "col-bolt-diameter",
             ScheduleField::Misclosure => "col-misclosure",
+            ScheduleField::FloorFinish => "col-finish-floor",
+            ScheduleField::FloorFinishDescription => "col-finish-floor-desc",
+            ScheduleField::WallFinish => "col-finish-wall",
+            ScheduleField::WallFinishDescription => "col-finish-wall-desc",
+            ScheduleField::CeilingFinish => "col-finish-ceiling",
+            ScheduleField::CeilingFinishDescription => "col-finish-ceiling-desc",
+            ScheduleField::BaseFinish => "col-finish-base",
+            ScheduleField::BaseFinishDescription => "col-finish-base-desc",
+            ScheduleField::FloorFinishArea => "col-finish-floor-area",
+            ScheduleField::WallFinishArea => "col-finish-wall-area",
+            ScheduleField::CeilingFinishArea => "col-finish-ceiling-area",
+            ScheduleField::BaseFinishLength => "col-finish-base-length",
+            ScheduleField::BaseFinishArea => "col-finish-base-area",
         }
     }
 
@@ -330,6 +369,19 @@ impl ScheduleField {
                     F::Comments,
                     F::PhaseCreated,
                     F::PhaseDemolished,
+                    F::FloorFinish,
+                    F::FloorFinishDescription,
+                    F::WallFinish,
+                    F::WallFinishDescription,
+                    F::CeilingFinish,
+                    F::CeilingFinishDescription,
+                    F::BaseFinish,
+                    F::BaseFinishDescription,
+                    F::FloorFinishArea,
+                    F::WallFinishArea,
+                    F::CeilingFinishArea,
+                    F::BaseFinishLength,
+                    F::BaseFinishArea,
                 ];
             }
             Category::Grid

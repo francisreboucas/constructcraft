@@ -481,6 +481,133 @@ impl FinishBuildUp {
     }
 }
 
+/// How floor and ceiling finish areas are measured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AreaBasis {
+    /// The room's boundary polygon (inner faces of the bounding walls).
+    #[default]
+    Net,
+    /// The boundary expanded half the bounding wall's thickness along each
+    /// wall-backed edge (separator edges unchanged): a gross-facing basis.
+    Gross,
+}
+
+impl AreaBasis {
+    pub const ALL: [AreaBasis; 2] = [AreaBasis::Net, AreaBasis::Gross];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Net => "net",
+            Self::Gross => "gross",
+        }
+    }
+}
+
+/// The project's room-finish measurement convention: how derived quantities
+/// are measured. Stored as project settings; assignments never store
+/// quantities.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FinishMeasurement {
+    /// Floor and ceiling plan area basis.
+    pub area_basis: AreaBasis,
+    /// Openings with an area at or below this many square metres are not
+    /// deducted from wall or base measurements (`0`: deduct every opening).
+    pub opening_threshold: f64,
+    /// Deduct qualifying openings hosted on bounding walls from wall areas.
+    pub deduct_openings_from_walls: bool,
+    /// Deduct qualifying floor-level door openings from base/skirting runs.
+    pub deduct_doors_from_base: bool,
+    /// Height of the base/skirting used when a base finish is measured in
+    /// square metres, metres.
+    pub base_height: f64,
+    /// Wet-area height stored for the convention note; no band scopes
+    /// exist yet, so it is not silently applied to a wall surface.
+    pub wet_area_height: Option<f64>,
+}
+
+impl Default for FinishMeasurement {
+    fn default() -> Self {
+        Self {
+            area_basis: AreaBasis::Net,
+            opening_threshold: 0.0,
+            deduct_openings_from_walls: true,
+            deduct_doors_from_base: true,
+            base_height: 0.1,
+            wet_area_height: None,
+        }
+    }
+}
+
+impl FinishMeasurement {
+    /// Whether every field is at its default value.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Check the convention's numbers and limits.
+    pub fn validate(&self) -> Result<(), String> {
+        if !(self.opening_threshold.is_finite() && (0.0..=100.0).contains(&self.opening_threshold)) {
+            return Err("the opening threshold must be between 0 and 100 m²".into());
+        }
+        if !(self.base_height.is_finite() && self.base_height > 0.0 && self.base_height <= 2.0) {
+            return Err("the base height must be greater than 0 and at most 2 m".into());
+        }
+        if let Some(h) = self.wet_area_height
+            && !(h.is_finite() && h > 0.0 && h <= 10.0)
+        {
+            return Err("the wet-area height must be greater than 0 and at most 10 m".into());
+        }
+        Ok(())
+    }
+
+    /// A short statement of the convention for schedule notes and exports.
+    pub fn note(&self) -> String {
+        let mut parts = vec![format!("area basis {}", self.area_basis.code())];
+        if self.deduct_openings_from_walls {
+            parts.push(format!("openings over {:.3} m² deducted from walls", self.opening_threshold));
+        } else {
+            parts.push("no opening deductions from walls".into());
+        }
+        if self.deduct_doors_from_base {
+            parts.push("floor-level doors deducted from base".into());
+        } else {
+            parts.push("no door deductions from base".into());
+        }
+        parts.push(format!("base height {:.3} m", self.base_height));
+        if let Some(h) = self.wet_area_height {
+            parts.push(format!("wet-area height {:.3} m (not applied without a band scope)", h));
+        }
+        format!("Finish quantities: {}", parts.join("; "))
+    }
+
+    pub(crate) fn repair(&mut self) -> usize {
+        let mut repairs = 0;
+        let default = Self::default();
+        if !(self.opening_threshold.is_finite() && (0.0..=100.0).contains(&self.opening_threshold)) {
+            self.opening_threshold = if self.opening_threshold.is_finite() {
+                self.opening_threshold.clamp(0.0, 100.0)
+            } else {
+                default.opening_threshold
+            };
+            repairs += 1;
+        }
+        if !(self.base_height.is_finite() && self.base_height > 0.0 && self.base_height <= 2.0) {
+            self.base_height =
+                if self.base_height.is_finite() { self.base_height.clamp(0.001, 2.0) } else { default.base_height };
+            repairs += 1;
+        }
+        if let Some(h) = self.wet_area_height
+            && !(h.is_finite() && h > 0.0 && h <= 10.0)
+        {
+            self.wet_area_height = if h.is_finite() { Some(h.clamp(0.001, 10.0)) } else { None };
+            repairs += 1;
+        }
+        repairs
+    }
+}
+
 /// A finish definition of the project catalogue.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FinishDef {
@@ -931,7 +1058,7 @@ impl Project {
 /// Repair finish catalogue, schemes, room assignments and surface list of a
 /// loaded project (see [`Project::repair`]). Returns the repairs made.
 pub(crate) fn repair_finishes(project: &mut Project) -> usize {
-    let mut repairs = 0;
+    let mut repairs = project.finish_measurement.repair();
     // Surface kinds: keep valid slugs only.
     let before = project.finish_surfaces.len();
     project.finish_surfaces.retain(surface_slug_ok);
@@ -1734,6 +1861,27 @@ mod tests {
         assert!(second.chars().count() <= MAX_TEXT);
         assert!(second.ends_with(" 2"));
         assert!(!second.contains("copy"));
+    }
+
+    #[test]
+    fn measurement_validates_repairs_and_notes() {
+        let mut m = FinishMeasurement::default();
+        assert!(m.validate().is_ok());
+        assert!(m.note().contains("area basis net"));
+        assert!(m.note().contains("base height 0.100 m"));
+        m.opening_threshold = -1.0;
+        assert!(m.validate().is_err());
+        m.opening_threshold = 0.5;
+        m.base_height = 0.0;
+        assert!(m.validate().is_err());
+        m.wet_area_height = Some(2.4);
+        m.base_height = 0.1;
+        assert!(m.validate().is_ok());
+        m.opening_threshold = f64::NAN;
+        m.base_height = 5.0;
+        m.wet_area_height = Some(-2.0);
+        assert!(m.repair() > 0);
+        assert!(m.validate().is_ok());
     }
 
     #[test]

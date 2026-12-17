@@ -805,6 +805,9 @@ fn table_json(table: &cc_views::Table, cell: &dyn Fn(&cc_views::Cell) -> String)
     if let Some(caption) = table.caption {
         out["caption"] = json!(crate::i18n::tr(caption));
     }
+    if let Some(note) = table.note.as_deref().filter(|n| !n.trim().is_empty()) {
+        out["note"] = json!(note);
+    }
     if let Some(summary) = &table.summary {
         out["summary"] = table_json(summary, cell);
     }

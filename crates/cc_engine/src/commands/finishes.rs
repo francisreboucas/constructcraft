@@ -9,8 +9,8 @@ use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use crate::t;
 use cc_core::finish::{
-    FinishAttribute, FinishBuildUp, FinishDef, FinishScheme, FinishUnit, FinishUsers, MAX_FINISHES, MAX_SCHEMES,
-    MAX_TEXT, RoomFinishes, SurfaceKind,
+    AreaBasis, FinishAttribute, FinishBuildUp, FinishDef, FinishScheme, FinishUnit, FinishUsers, MAX_FINISHES,
+    MAX_SCHEMES, MAX_TEXT, RoomFinishes, SurfaceKind,
 };
 use cc_core::{BuildUpId, EditCtx, ElementId, ElementKind, FinishId, FinishSchemeId, Uid};
 use schemars::JsonSchema;
@@ -157,7 +157,7 @@ fn finish_json(def: &FinishDef) -> Result<Value> {
     serde_json::to_value(def).map_err(|e| EngineError::invalid(format!("finish serialization: {e}")))
 }
 
-fn scheme_json(p: &cc_core::Project, scheme: &FinishScheme) -> Value {
+fn package_json(p: &cc_core::Project, scheme: &FinishScheme) -> Value {
     let surfaces: serde_json::Map<String, Value> = scheme
         .surfaces
         .iter()
@@ -736,7 +736,9 @@ impl Command for FinishSchemeCreate {
     fn run(self, s: &mut Session) -> Result<Value> {
         let p = s.project();
         if p.finish_schemes.len() >= MAX_SCHEMES {
-            return Err(EngineError::rejected(format!("limit_exceeded: a project has at most {MAX_SCHEMES} schemes")));
+            return Err(EngineError::rejected(format!(
+                "limit_exceeded: a project has at most {MAX_SCHEMES} schemes"
+            )));
         }
         let name = match &self.name {
             Some(name) => check_scheme_name(p, name, None)?,
@@ -1023,6 +1025,157 @@ impl Command for RoomFinishClear {
             Ok(())
         })?;
         Ok(json!({ "rooms": room_ids.iter().map(|id| id.0).collect::<Vec<_>>() }))
+    }
+}
+
+/// The project's room-finish measurement convention: floor/ceiling area
+/// basis (`net` or `gross`), opening deduction threshold, and whether wall
+/// openings and floor-level doors are deducted.
+#[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
+pub struct FinishMeasurementGet {}
+
+impl Command for FinishMeasurementGet {
+    const NAME: &'static str = "finish_measurement_get";
+    const KIND: CommandKind = CommandKind::Query;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        serde_json::to_value(&s.project().finish_measurement)
+            .map_err(|e| EngineError::invalid(format!("measurement serialization: {e}")))
+    }
+}
+
+/// Area basis argument of `finish_measurement_set`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AreaBasisArg {
+    Net,
+    Gross,
+}
+
+impl From<AreaBasisArg> for AreaBasis {
+    fn from(a: AreaBasisArg) -> Self {
+        match a {
+            AreaBasisArg::Net => AreaBasis::Net,
+            AreaBasisArg::Gross => AreaBasis::Gross,
+        }
+    }
+}
+
+/// Change the project's room-finish measurement convention; omitted fields
+/// stay as they are. One undo step; quantities in schedules and the finishes
+/// index recompute on refresh.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishMeasurementSet {
+    /// Floor/ceiling plan area basis (`net` or `gross`).
+    #[serde(default)]
+    pub area_basis: Option<AreaBasisArg>,
+    /// Openings with an area at or below this many square metres are not deducted.
+    #[serde(default)]
+    pub opening_threshold: Option<f64>,
+    /// Deduct qualifying openings from wall areas.
+    #[serde(default)]
+    pub deduct_openings_from_walls: Option<bool>,
+    /// Deduct qualifying floor-level doors from base/skirting runs.
+    #[serde(default)]
+    pub deduct_doors_from_base: Option<bool>,
+}
+
+impl Command for FinishMeasurementSet {
+    const NAME: &'static str = "finish_measurement_set";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let mut next = s.project().finish_measurement.clone();
+        if let Some(basis) = self.area_basis {
+            next.area_basis = basis.into();
+        }
+        if let Some(v) = self.opening_threshold {
+            next.opening_threshold = v;
+        }
+        if let Some(v) = self.deduct_openings_from_walls {
+            next.deduct_openings_from_walls = v;
+        }
+        if let Some(v) = self.deduct_doors_from_base {
+            next.deduct_doors_from_base = v;
+        }
+        next.validate().map_err(|m| EngineError::invalid(format!("invalid_measurement: {m}")))?;
+        let saved = next.clone();
+        edit(s, t!("tx-finish-measurement-set"), |e| {
+            *e.finish_measurement_mut() = next;
+            Ok(())
+        })?;
+        serde_json::to_value(&saved).map_err(|e| EngineError::invalid(format!("measurement serialization: {e}")))
+    }
+}
+
+/// The Finishes Index: every definition with unit, total measured quantity
+/// across the rooms that use it (derived from room assignments and geometry
+/// under the project measurement convention) and the rooms/surfaces using
+/// it. Unclosed rooms appear with `unmeasured: true` and no quantity.
+#[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
+pub struct FinishIndex {}
+
+impl Command for FinishIndex {
+    const NAME: &'static str = "finish_index";
+    const KIND: CommandKind = CommandKind::Query;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let (p, g) = s.project_and_geometry();
+        let mut defs: Vec<&FinishDef> = p.finish_types.values().collect();
+        defs.sort_by(|a, b| a.code.to_lowercase().cmp(&b.code.to_lowercase()).then(a.id.cmp(&b.id)));
+        let mut out = Vec::new();
+        for def in defs {
+            let mut total = 0.0_f64;
+            let mut measured = 0usize;
+            let mut usages = Vec::new();
+            for e in p.elements.values() {
+                let ElementKind::Room(room) = &e.kind else { continue };
+                for surface in room.finishes.surfaces_used(p) {
+                    let Some((fid, _)) = room.finishes.resolved(p, &surface) else { continue };
+                    if fid != def.id {
+                        continue;
+                    }
+                    let quantities = cc_geom::finish::room_finish_quantities(p, g, e, room);
+                    let quantity = quantities.and_then(|q| match (def.unit, surface.as_str()) {
+                        (FinishUnit::SquareMetre, SurfaceKind::FLOOR) => Some(q.floor),
+                        (FinishUnit::SquareMetre, SurfaceKind::WALL) => Some(q.wall),
+                        (FinishUnit::SquareMetre, SurfaceKind::CEILING) => Some(q.ceiling),
+                        (FinishUnit::Metre, SurfaceKind::BASE) => Some(q.base_length),
+                        (FinishUnit::Each, _) => Some(1.0),
+                        _ => None,
+                    });
+                    let unmeasured = quantities.is_none() || !surface.is_builtin() || quantity.is_none();
+                    if let Some(q) = quantity.filter(|q| q.is_finite()) {
+                        total += q;
+                        measured += 1;
+                    }
+                    usages.push(json!({
+                        "room": e.id.0,
+                        "number": room.number,
+                        "name": room.name,
+                        "surface": surface.as_str(),
+                        "quantity": quantity,
+                        "unmeasured": unmeasured,
+                    }));
+                }
+            }
+            usages.sort_by(|a, b| {
+                a["room"].as_u64().cmp(&b["room"].as_u64()).then(a["surface"].as_str().cmp(&b["surface"].as_str()))
+            });
+            out.push(json!({
+                "id": def.id.0,
+                "uid": def.uid.to_string(),
+                "code": def.code,
+                "name": def.name,
+                "description": def.description,
+                "surface": def.surface.as_str(),
+                "unit": def.unit.code(),
+                "total": (measured > 0).then_some(total),
+                "rooms": usages,
+                "unmeasured": usages.iter().filter(|u| u["unmeasured"] == json!(true)).count(),
+            }));
+        }
+        Ok(json!({ "finishes": out, "basis": p.finish_measurement }))
     }
 }
 
