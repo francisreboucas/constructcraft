@@ -140,6 +140,8 @@ pub struct Dialogs {
     pub profiles: Option<crate::profiles_dialog::ProfilesDialog>,
     /// The Pipe Catalog.
     pub pipe_catalog: Option<crate::pipe_catalog_dialog::PipeCatalogDialog>,
+    /// The Finish Manager.
+    pub finishes: Option<crate::finish_manager::FinishManagerDialog>,
     /// The Material Libraries dialog, over the Material Browser.
     pub material_library: Option<crate::material_library_dialog::MaterialLibraryDialog>,
     /// *Structure → Grid Frame*.

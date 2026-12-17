@@ -332,6 +332,8 @@ pub enum UiCommand {
     Profiles,
     /// The Pipe Catalog: pipe series, their sizes and fittings, and types made from them.
     PipeCatalog,
+    /// The Finish Manager: finish definitions, packages and the measurement convention.
+    Finishes,
     MacroRecord,
     MacroRun,
     /// Open or close the macro editor.
@@ -606,6 +608,7 @@ impl UiCommand {
             FillPatterns,
             Profiles,
             PipeCatalog,
+            Finishes,
             MacroRecord,
             MacroRun,
             MacroEditor,
@@ -848,6 +851,7 @@ impl UiCommand {
             FillPatterns => Icon::FillPatterns,
             Profiles => Icon::Profiles,
             PipeCatalog => Icon::PipeCatalog,
+            Finishes => Icon::Finishes,
             MacroRecord => Icon::MacroRecord,
             MacroRun => Icon::MacroRun,
             MacroEditor => Icon::MacroEdit,
@@ -1125,6 +1129,7 @@ impl UiCommand {
             FillPatterns => t!("dlg-fill-patterns"),
             Profiles => t!("cmd-profiles"),
             PipeCatalog => t!("cmd-pipe-catalog"),
+            Finishes => t!("cmd-finishes"),
             MacroRecord if state.session.is_recording() => t!("action-macro-stop"),
             MacroRecord => t!("action-macro-record"),
             MacroRun => t!("action-macro-run"),
@@ -1403,6 +1408,7 @@ impl UiCommand {
             FillPatterns => t!("cmd-desc-fill-patterns"),
             Profiles => t!("cmd-profiles-desc"),
             PipeCatalog => t!("cmd-pipe-catalog-desc"),
+            Finishes => t!("cmd-finishes-desc"),
             MacroRecord => t!("hint-macro-record"),
             MacroRun => t!("hint-macro-run"),
             MacroEditor => t!("hint-macro-editor"),
@@ -1744,6 +1750,7 @@ impl UiCommand {
             FillPatterns => "fill_patterns_list",
             Profiles => "profiles_list",
             PipeCatalog => "pipe_series_list",
+            Finishes => "finish_list",
             _ => return None,
         })
     }
@@ -2830,6 +2837,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         FillPatterns => crate::fill_patterns_dialog::open(state),
         Profiles => crate::profiles_dialog::open(state),
         PipeCatalog => crate::pipe_catalog_dialog::open(state),
+        Finishes => crate::finish_manager::open(state),
         MacroRecord => actions::toggle_macro_recording(state),
         MacroRun => actions::run_macro(state),
         MacroEditor => crate::macro_ui::toggle(state),
