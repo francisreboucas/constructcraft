@@ -5105,3 +5105,6 @@ fm-scheme-detached = Esquema excluído; { $count } ambientes mantêm seus acabam
 fm-measured-in = Medido em
 fm-type = Tipo
 fm-attribute = Atributo
+fm-layer = Camada
+fm-role = Função
+fm-optional = Opcional

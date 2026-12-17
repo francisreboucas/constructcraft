@@ -12039,3 +12039,27 @@ fn the_finish_manager_links_a_project_material() {
         "Cancel undoes the material link"
     );
 }
+
+#[test]
+fn the_finish_manager_adds_a_build_up_without_an_immediate_error() {
+    let mut state = sample_state();
+    state
+        .session
+        .execute(
+            "finish_create",
+            serde_json::json!({"code": "T1", "name": "Tile", "surface": "floor", "unit": "square_metre"}),
+        )
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-add-build-up")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_some());
+    let labels: Vec<String> =
+        harness.query_all_by_role(Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
+    assert!(labels.iter().all(|l| !l.contains("build-up needs")), "{labels:?}");
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+}

@@ -5106,3 +5106,6 @@ fm-scheme-detached = Scheme deleted; { $count } rooms keep their finishes.
 fm-measured-in = Measured in
 fm-type = Type
 fm-attribute = Attribute
+fm-layer = Layer
+fm-role = Role
+fm-optional = Optional
