@@ -672,8 +672,6 @@ fn finish_editor(
             }
             if materials.is_empty() {
                 ui.label(RichText::new(t!("fm-no-materials")).size(11.5).color(PALETTE.text_muted));
-            } else {
-                ui.label(RichText::new(t!("fm-material-hint")).size(11.0).color(PALETTE.text_muted));
             }
             if let Some(m) = def.material.as_deref().and_then(|name| state.project().material(name)) {
                 ui.label(
@@ -724,17 +722,10 @@ fn finish_editor(
             let mut remove_attr = None;
             for (i, attr) in def.attributes.iter_mut().enumerate() {
                 ui.group(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(format!("{} {}", t!("fm-attribute"), i + 1))
-                                .size(12.0)
-                                .color(PALETTE.text_muted),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if settings::button(ui, true, &t!("action-delete")).clicked() {
-                                remove_attr = Some(i);
-                            }
-                        });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if settings::button(ui, true, &t!("action-delete")).clicked() {
+                            remove_attr = Some(i);
+                        }
                     });
                     crate::table::row(ui, &t!("fm-name"), |ui| {
                         if ui.add(TextEdit::singleline(&mut attr.name).desired_width(f32::INFINITY)).lost_focus() {

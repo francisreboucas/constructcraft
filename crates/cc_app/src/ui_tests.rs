@@ -11509,7 +11509,7 @@ fn the_finish_manager_links_a_project_material() {
     harness.run();
     let finish = harness.state().project().finish_types.values().next().unwrap().clone();
     assert_eq!(finish.material.as_deref(), Some(material.as_str()));
-    assert!(harness.query_by_label(&t!("fm-material-hint")).is_some());
+    assert!(harness.query_by_label(&t!("fm-material-hint")).is_none(), "no redundant material hint");
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
     harness.run();
     assert!(
