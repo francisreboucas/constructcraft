@@ -1629,7 +1629,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
                 }
             }
         });
-        command_button(ui, state, UiCommand::Sheet);
+        command_buttons(ui, state, &[UiCommand::RoomFinishingSchedule, UiCommand::Sheet]);
     });
     group(ui, t!("group-graphics"), |ui| {
         command_buttons(

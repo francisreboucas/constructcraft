@@ -266,6 +266,8 @@ pub enum UiCommand {
     Legend,
     DraftingView,
     Schedule,
+    /// Create the ready-made Room Finishing Schedule.
+    RoomFinishingSchedule,
     Sheet,
     ZoomFit,
     /// Close every view tab but the active one.
@@ -537,6 +539,7 @@ impl UiCommand {
             Legend,
             DraftingView,
             Schedule,
+            RoomFinishingSchedule,
             Sheet,
             ZoomFit,
             CloseInactiveViews,
@@ -772,7 +775,7 @@ impl UiCommand {
             Elevations => Icon::Elevation,
             Legend => Icon::Legend,
             DraftingView => Icon::DraftingView,
-            Schedule => Icon::Schedule,
+            Schedule | RoomFinishingSchedule => Icon::Schedule,
             ZoomFit => Icon::ZoomFit,
             CloseInactiveViews => Icon::CloseViews,
             VisibilityGraphics => Icon::Visibility,
@@ -825,6 +828,7 @@ impl UiCommand {
             | Legend
             | DraftingView
             | Schedule
+            | RoomFinishingSchedule
             | StructuralSchedules
             | Sheet
             | SteelSchedule
@@ -1034,6 +1038,7 @@ impl UiCommand {
             Legend => t!("view-new-legend"),
             DraftingView => t!("view-new-drafting"),
             Schedule => t!("view-new-schedule"),
+            RoomFinishingSchedule => t!("action-room-finishing-schedule"),
             Sheet => t!("view-new-sheet"),
             ZoomFit => t!("action-zoom-fit"),
             CloseInactiveViews => t!("action-close-inactive-views"),
@@ -1301,6 +1306,7 @@ impl UiCommand {
             Legend => t!("cmd-desc-legend"),
             DraftingView => t!("cmd-desc-drafting"),
             Schedule => t!("cmd-desc-schedule"),
+            RoomFinishingSchedule => t!("cmd-desc-room-finishing-schedule"),
             Sheet => t!("cmd-desc-sheet"),
             ZoomFit => t!("cmd-desc-zoom-fit"),
             CloseInactiveViews => t!("cmd-desc-close-inactive-views"),
@@ -1637,6 +1643,7 @@ impl UiCommand {
             ClipboardCopy => "elements_export",
             MatchType => "elements_set_type",
             FloorPlan | CeilingPlan | New3D | Section | Legend | DraftingView | Schedule | Sheet => "view_create",
+            RoomFinishingSchedule => "room_finishing_schedule_create",
             Callout => "callout_create",
             InteriorElevation | RoomInteriorElevations => "interior_elevations_create",
             ProjectInfo => "project_info_set",
@@ -2667,6 +2674,9 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         }
         Schedule => {
             actions::new_schedule(state, Category::Wall);
+        }
+        RoomFinishingSchedule => {
+            actions::new_room_finishing_schedule(state);
         }
         Sheet => {
             actions::new_sheet(state);

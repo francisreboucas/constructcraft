@@ -283,6 +283,7 @@ registry![
         bar_marks::BarMarkingSet,
         bar_marks::BarLengthCheck,
         bar_marks::BendingScheduleCreate,
+        schedule::RoomFinishingScheduleCreate,
         bar_marks::BarTagCreate,
         connection::ConnectionsCreate,
         analytical::AnalyticalModelGet,

@@ -4764,3 +4764,6 @@ fm-palette-use-scheme = Usar esquema
 fm-palette-no-finishes = Nenhum acabamento para esta superfície
 fm-palette-no-schemes = Nenhum esquema ainda
 fm-palette-no-match = Nenhum resultado
+default-room-finishing-schedule-name = Tabela de acabamentos dos ambientes
+action-room-finishing-schedule = Tabela de acabamentos dos ambientes
+cmd-desc-room-finishing-schedule = Cria a tabela de acabamentos dos ambientes com os códigos, descrições e quantidades medidos de piso, paredes, teto e rodapé.

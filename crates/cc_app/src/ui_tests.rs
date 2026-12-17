@@ -12121,3 +12121,131 @@ fn the_room_palette_picker_shows_matches_after_a_search_shrinks_again() {
     };
     assert_eq!(finishes.surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(oak)));
 }
+
+#[test]
+fn room_schedule_finish_cells_edit_through_the_picker() {
+    use cc_core::ElementKind;
+    use cc_core::finish::SurfaceKind;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let rooms = room_ids(&state);
+    let (room, other) = (rooms[0], rooms[1]);
+    run(&mut state, "room_finish_clear", serde_json::json!({"rooms": [room.0, other.0]}));
+    let tile = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z6A", "name": "Tile", "description": "Ceramic tile", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let wood = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z6B", "name": "Wood", "description": "Oak boards", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({"code": "Z6C", "name": "Ceiling", "surface": "ceiling", "unit": "square_metre"}),
+    );
+    let scheme = run(
+        &mut state,
+        "finish_scheme_create",
+        serde_json::json!({"code": "Z6S", "name": "Standard", "surfaces": {"floor": tile}}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "scheme": scheme}));
+    let number = match &state.project().element(room).unwrap().kind {
+        ElementKind::Room(r) => r.number.clone(),
+        _ => panic!("room"),
+    };
+    let view = run(
+        &mut state,
+        "view_create",
+        serde_json::json!({"kind": "schedule", "category": "room", "name": "Rooms"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(
+        &mut state,
+        "schedule_set",
+        serde_json::json!({
+            "view": view,
+            "fields": ["Number", "Name", "FloorFinish", "FloorFinishDescription", "FloorFinishArea", "WallFinish"],
+            "filters": [{"field": "Number", "op": "equals", "value": number}],
+        }),
+    );
+    let view_id = cc_core::ViewId(view);
+    state.selection = [room].into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(1100.0, 500.0), egui::Theme::Light, move |ui, state| {
+        crate::schedule_ui::show(ui, state, view_id);
+    });
+    harness.run();
+    let floor_field = crate::properties::field_label(cc_core::ScheduleField::FloorFinish);
+    let desc_field = crate::properties::field_label(cc_core::ScheduleField::FloorFinishDescription);
+    let value_of = |h: &Harness<'static, AppState>, label: &str| {
+        h.query_all_by_role(Role::ComboBox)
+            .find(|n| n.accesskit_node().label().as_deref() == Some(label))
+            .and_then(|n| n.value().map(|v| v.to_string()))
+    };
+    // The scheme's floor finish shows in the cell; the description cell shows its description.
+    assert_eq!(value_of(&harness, &floor_field).as_deref(), Some("Z6A"));
+    assert_eq!(value_of(&harness, &desc_field).as_deref(), Some("Ceramic tile"));
+    {
+        let combo = harness
+            .query_all_by_role(Role::ComboBox)
+            .find(|n| n.accesskit_node().label().as_deref() == Some(floor_field.as_str()))
+            .expect("floor cell picker");
+        combo.click();
+    }
+    harness.run();
+    assert!(harness.query_by_label("Z6B — Wood").is_some(), "floor picker lists floor finishes");
+    assert!(harness.query_by_label("Z6C — Ceiling").is_none(), "and only floor finishes");
+    harness.get_by_label("Z6B — Wood").click();
+    harness.run();
+    let finishes = |h: &Harness<'static, AppState>| match &h.state().project().element(room).unwrap().kind {
+        ElementKind::Room(r) => r.finishes.clone(),
+        _ => panic!("room"),
+    };
+    let f = finishes(&harness);
+    assert_eq!(f.scheme, Some(cc_core::FinishSchemeId(scheme)));
+    assert_eq!(f.surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(wood)));
+    assert_eq!(value_of(&harness, &desc_field).as_deref(), Some("Oak boards"), "description follows the finish");
+    // Picking "Use scheme" clears the override and returns the scheme finish.
+    {
+        let combo = harness
+            .query_all_by_role(Role::ComboBox)
+            .find(|n| n.accesskit_node().label().as_deref() == Some(floor_field.as_str()))
+            .expect("floor cell picker");
+        combo.click();
+    }
+    harness.run();
+    harness.get_by_label(&t!("fm-palette-use-scheme")).click();
+    harness.run();
+    let f = finishes(&harness);
+    assert!(f.surfaces.is_empty());
+    assert_eq!(f.scheme, Some(cc_core::FinishSchemeId(scheme)));
+    assert_eq!(value_of(&harness, &floor_field).as_deref(), Some("Z6A"));
+    assert_eq!(value_of(&harness, &desc_field).as_deref(), Some("Ceramic tile"));
+}
+
+#[test]
+fn the_room_finishing_schedule_template_opens_a_room_schedule() {
+    let mut state = sample_state();
+    let view = crate::actions::new_room_finishing_schedule(&mut state).expect("the template creates a schedule");
+    assert!(state.open_requests.contains(&view), "the schedule opens");
+    let Some(cc_core::ViewKind::Schedule { category, def }) = state.project().view(view).map(|v| &v.kind) else {
+        panic!("a schedule");
+    };
+    assert_eq!(*category, cc_core::Category::Room);
+    assert!(def.fields.contains(&cc_core::ScheduleField::FloorFinish));
+    assert!(def.fields.contains(&cc_core::ScheduleField::BaseFinishLength));
+    let table = state.session.schedule(view).expect("the schedule computes");
+    assert!(table.fields.contains(&cc_core::ScheduleField::FloorFinish));
+    assert!(table.note.is_some(), "the finish measurement note prints");
+}
