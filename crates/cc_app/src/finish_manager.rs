@@ -335,12 +335,18 @@ fn surface_label(surface: &SurfaceKind) -> String {
     }
 }
 
-fn unit_label(unit: FinishUnit) -> String {
+fn unit_label(unit: FinishUnit, length_symbol: &str, area_symbol: &str) -> String {
     match unit {
-        FinishUnit::SquareMetre => tr("fm-unit-square-metre"),
-        FinishUnit::Metre => tr("fm-unit-metre"),
+        FinishUnit::SquareMetre => area_symbol.to_string(),
+        FinishUnit::Metre => length_symbol.to_string(),
         FinishUnit::Each => tr("fm-unit-each"),
     }
+}
+
+/// Units that fit `surface`: length for base finishes, area or each for
+/// floor/wall/ceiling, any way for custom surfaces.
+fn surface_units(surface: &SurfaceKind) -> Vec<FinishUnit> {
+    FinishUnit::ALL.into_iter().filter(|unit| unit.fits_surface(surface)).collect()
 }
 
 fn role_label(role: FinishLayerRole) -> String {
@@ -618,6 +624,9 @@ fn finish_editor(
 ) {
     ui.set_width(ui.available_width());
     let materials = material_names(state);
+    let units = state.project().units.clone();
+    let length_symbol = cc_views::format::unit_symbol(units.length.unit.symbol()).to_string();
+    let area_symbol = cc_views::format::unit_symbol(units.area.unit.symbol()).to_string();
     let current = def.material.clone().unwrap_or_default();
     let mut chosen = current.clone();
     let material_info = def.material.as_deref().and_then(|name| state.project().material(name)).map(|m| {
@@ -665,20 +674,24 @@ fn finish_editor(
             });
         if chosen_surface != before {
             def.surface = chosen_surface;
+            if !def.unit.fits_surface(&def.surface) {
+                def.unit = FinishUnit::for_surface(&def.surface);
+            }
             *commit = true;
         }
         ui.end_row();
         form_label(ui, &t!("fm-measured-in"));
         let mut unit = def.unit;
         let before = unit;
-        egui::ComboBox::from_id_salt("fm-unit-combo").width(COMBO_WIDTH).selected_text(unit_label(unit)).show_ui(
-            ui,
-            |ui| {
-                for option in FinishUnit::ALL {
-                    ui.selectable_value(&mut unit, option, unit_label(option));
+        let options = surface_units(&def.surface);
+        egui::ComboBox::from_id_salt("fm-unit-combo")
+            .width(COMBO_WIDTH)
+            .selected_text(unit_label(unit, &length_symbol, &area_symbol))
+            .show_ui(ui, |ui| {
+                for option in options {
+                    ui.selectable_value(&mut unit, option, unit_label(option, &length_symbol, &area_symbol));
                 }
-            },
-        );
+            });
         if unit != before {
             def.unit = unit;
             *commit = true;
