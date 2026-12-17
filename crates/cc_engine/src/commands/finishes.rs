@@ -4,12 +4,13 @@
 
 use super::edit;
 use crate::error::{EngineError, Result};
+use crate::refs::{self, Ref};
 use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use crate::t;
 use cc_core::finish::{
-    FinishAttribute, FinishBuildUp, FinishDef, FinishPackage, FinishUnit, FinishUsers, LibraryRef, MAX_FINISHES,
-    MAX_PACKAGES, RoomFinishes, SurfaceKind,
+    FinishAttribute, FinishBuildUp, FinishDef, FinishPackage, FinishUnit, FinishUsers, MAX_FINISHES, MAX_PACKAGES,
+    RoomFinishes, SurfaceKind,
 };
 use cc_core::{BuildUpId, EditCtx, ElementId, ElementKind, FinishId, FinishPackageId, Uid};
 use schemars::JsonSchema;
@@ -44,6 +45,13 @@ where
     Option::<Value>::deserialize(deserializer).map(Some)
 }
 
+fn double_option_ref<'de, D>(deserializer: D) -> std::result::Result<Option<Option<Ref>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<Ref>::deserialize(deserializer).map(Some)
+}
+
 fn unit_of(u: UnitArg) -> FinishUnit {
     u.into()
 }
@@ -75,27 +83,6 @@ fn parse_build_up(value: &Value) -> Result<Option<FinishBuildUp>> {
     Ok(Some(FinishBuildUp { id: BuildUpId(0), uid: Uid::default(), layers: input.layers }))
 }
 
-fn parse_product_ref(value: &Value) -> Result<Option<LibraryRef>> {
-    if value.is_null() {
-        return Ok(None);
-    }
-    serde_json::from_value(value.clone()).map(Some).map_err(|e| EngineError::invalid(format!("invalid_reference: {e}")))
-}
-
-fn parse_classifications(value: &Value) -> Result<Vec<cc_core::finish::Classification>> {
-    if value.is_null() {
-        return Ok(Vec::new());
-    }
-    serde_json::from_value(value.clone()).map_err(|e| EngineError::invalid(format!("invalid_reference: {e}")))
-}
-
-fn parse_external_ids(value: &Value) -> Result<Vec<cc_core::finish::ExternalId>> {
-    if value.is_null() {
-        return Ok(Vec::new());
-    }
-    serde_json::from_value(value.clone()).map_err(|e| EngineError::invalid(format!("invalid_reference: {e}")))
-}
-
 fn parse_surfaces(value: &Value) -> Result<BTreeMap<SurfaceKind, FinishId>> {
     serde_json::from_value(value.clone()).map_err(|e| EngineError::invalid(format!("wrong_surface: {e}")))
 }
@@ -122,8 +109,37 @@ fn check_package_code(p: &cc_core::Project, code: &str, except: Option<FinishPac
     Ok(code.to_string())
 }
 
-fn validate_finish(def: &FinishDef) -> Result<()> {
-    def.validate().map_err(|m| EngineError::invalid(format!("invalid_finish: {m}")))
+fn resolve_material(p: &cc_core::Project, r: &Ref) -> Result<String> {
+    refs::material(p, r).map_err(|e| EngineError::not_found(format!("unknown_material: {e}")))
+}
+
+/// Resolve the definition's main material and layer materials to canonical
+/// project material names, refusing unknown ones.
+fn canonicalize_materials(p: &cc_core::Project, def: &mut FinishDef) -> Result<()> {
+    if let Some(name) = &mut def.material {
+        let trimmed = name.trim().to_string();
+        if trimmed.is_empty() {
+            return Err(EngineError::invalid("unknown_material: the finish material name is empty"));
+        }
+        *name = refs::material(p, &Ref::Name(trimmed))
+            .map_err(|e| EngineError::not_found(format!("unknown_material: {e}")))?;
+    }
+    if let Some(build) = &mut def.build_up {
+        for layer in &mut build.layers {
+            let trimmed = layer.material.trim().to_string();
+            if trimmed.is_empty() {
+                layer.material.clear();
+            } else {
+                layer.material = refs::material(p, &Ref::Name(trimmed))
+                    .map_err(|e| EngineError::not_found(format!("unknown_material: {e}")))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_finish(p: &cc_core::Project, def: &FinishDef) -> Result<()> {
+    def.validate_against(p).map_err(|m| EngineError::invalid(format!("invalid_finish: {m}")))
 }
 
 fn validate_package(p: &cc_core::Project, pkg: &FinishPackage) -> Result<()> {
@@ -169,6 +185,7 @@ fn finish_summary(p: &cc_core::Project, def: &FinishDef) -> Value {
         "description": def.description,
         "surface": def.surface.as_str(),
         "unit": def.unit.code(),
+        "material": def.material,
         "attributes": def.attributes.len(),
         "build_up": def.build_up.is_some(),
         "rooms": users.rooms.len(),
@@ -252,8 +269,9 @@ impl Command for FinishList {
 }
 
 /// One finish definition in full (code, name, description, surface, unit,
-/// classifications, external_ids, product_ref, attributes, build_up with its
-/// layers), plus the `used_by` rooms and packages that refer to it.
+/// optional project material name, attributes, build_up with its layers and
+/// their project material names), plus the `used_by` rooms and packages that
+/// refer to it.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishGet {
@@ -277,13 +295,12 @@ impl Command for FinishGet {
 }
 
 /// Create a finish definition. Required: unique non-empty `code`,
-/// non-empty `name`, valid `surface` slug, and `unit`. Optional:
-/// `description`, `classifications` (`[{system, code}]`), `external_ids`
-/// (`[{system, key}]`), `product_ref` (`{library, key, url?}`), typed
-/// `attributes` (`[{name, value: {type, value, unit?}, definition?,
+/// non-empty `name`, valid `surface` slug, and `unit`. Optional: `material`
+/// (a project material name or index for the finish product), `description`,
+/// typed `attributes` (`[{name, value: {type, value, unit?}, definition?,
 /// source?, allowed?, min?, max?}]`), and `build_up` (`{layers: [{name,
-/// role?, thickness?, material?, product_ref?, note?}]}`, substrate first).
-/// Returns the new `id`.
+/// role?, thickness?, material?, note?}]}`, substrate first, where each
+/// layer's `material` names a project material). Returns the new `id`.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishCreate {
@@ -294,18 +311,12 @@ pub struct FinishCreate {
     /// Surface kind slug: `floor`, `wall`, `ceiling`, `base` or a custom slug.
     pub surface: String,
     pub unit: UnitArg,
+    /// Optional project material name or index for the finish product.
+    #[serde(default)]
+    pub material: Option<Ref>,
     /// Optional description.
     #[serde(default)]
     pub description: Option<String>,
-    /// Optional classifications.
-    #[serde(default)]
-    pub classifications: Option<Value>,
-    /// Optional external identifiers.
-    #[serde(default)]
-    pub external_ids: Option<Value>,
-    /// Optional product/library reference (`null` or omitted: none).
-    #[serde(default)]
-    pub product_ref: Option<Value>,
     /// Optional typed attributes.
     #[serde(default)]
     pub attributes: Option<Value>,
@@ -330,7 +341,11 @@ impl Command for FinishCreate {
         if name.is_empty() {
             return Err(EngineError::invalid("empty_name: the finish name is empty"));
         }
-        let def = FinishDef {
+        let material = match &self.material {
+            Some(r) => Some(resolve_material(p, r)?),
+            None => None,
+        };
+        let mut def = FinishDef {
             id: FinishId(0),
             uid: Uid::generate(),
             code,
@@ -338,18 +353,7 @@ impl Command for FinishCreate {
             description: self.description.unwrap_or_default(),
             surface: surface.clone(),
             unit: unit_of(self.unit),
-            classifications: match &self.classifications {
-                Some(v) => parse_classifications(v)?,
-                None => Vec::new(),
-            },
-            external_ids: match &self.external_ids {
-                Some(v) => parse_external_ids(v)?,
-                None => Vec::new(),
-            },
-            product_ref: match &self.product_ref {
-                Some(v) => parse_product_ref(v)?,
-                None => None,
-            },
+            material,
             attributes: match &self.attributes {
                 Some(v) => parse_attributes(v)?,
                 None => Vec::new(),
@@ -359,7 +363,8 @@ impl Command for FinishCreate {
                 None => None,
             },
         };
-        validate_finish(&def)?;
+        canonicalize_materials(p, &mut def)?;
+        validate_finish(p, &def)?;
         let id = edit(s, t!("tx-finish-create"), |e| {
             let id = FinishId(e.alloc_id());
             let mut def = def.clone();
@@ -378,7 +383,7 @@ impl Command for FinishCreate {
 
 /// Change one finish definition; omitted fields stay as they are, an empty
 /// string clears `description`, an empty list clears a list, and `null`
-/// clears `product_ref` or `build_up`. Changing `surface` is refused while
+/// clears `material` or `build_up`. Changing `surface` is refused while
 /// rooms or packages use the finish. Returns the finish id.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -400,15 +405,9 @@ pub struct FinishSet {
     /// New unit.
     #[serde(default)]
     pub unit: Option<UnitArg>,
-    /// New classifications list (`[]` clears).
-    #[serde(default)]
-    pub classifications: Option<Value>,
-    /// New external identifiers list (`[]` clears).
-    #[serde(default)]
-    pub external_ids: Option<Value>,
-    /// New product/library reference (`null` clears).
-    #[serde(default, deserialize_with = "double_option")]
-    pub product_ref: Option<Option<Value>>,
+    /// New project material name or index for the finish product (`null` clears).
+    #[serde(default, deserialize_with = "double_option_ref")]
+    pub material: Option<Option<Ref>>,
     /// New attributes list (`[]` clears).
     #[serde(default)]
     pub attributes: Option<Value>,
@@ -449,15 +448,9 @@ impl Command for FinishSet {
         if let Some(unit) = self.unit {
             def.unit = unit_of(unit);
         }
-        if let Some(v) = &self.classifications {
-            def.classifications = parse_classifications(v)?;
-        }
-        if let Some(v) = &self.external_ids {
-            def.external_ids = parse_external_ids(v)?;
-        }
-        if let Some(v) = &self.product_ref {
-            def.product_ref = match v {
-                Some(v) => parse_product_ref(v)?,
+        if let Some(slot) = &self.material {
+            def.material = match slot {
+                Some(r) => Some(resolve_material(p, r)?),
                 None => None,
             };
         }
@@ -481,7 +474,8 @@ impl Command for FinishSet {
                 None => None,
             };
         }
-        validate_finish(&def)?;
+        canonicalize_materials(p, &mut def)?;
+        validate_finish(p, &def)?;
         let surface = def.surface.clone();
         let code = def.code.clone();
         let pending_build = build_up_given && def.build_up.as_ref().is_some_and(|b| b.id.0 == 0);

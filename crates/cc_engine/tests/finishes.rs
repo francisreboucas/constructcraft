@@ -49,6 +49,8 @@ fn add_room(s: &mut Session, name: &str) -> u64 {
 #[test]
 fn catalogue_create_get_set_list_and_validation() {
     let mut s = Session::default();
+    run(&mut s, "material_create", json!({"name": "Ceramic Tile"}));
+    run(&mut s, "material_create", json!({"name": "Emulsion Paint"}));
     let tile = id(&run(
         &mut s,
         "finish_create",
@@ -57,6 +59,7 @@ fn catalogue_create_get_set_list_and_validation() {
             "name": "Ceramic floor tile",
             "surface": "floor",
             "unit": "square_metre",
+            "material": "Ceramic Tile",
             "description": "Glazed ceramic",
             "attributes": [
                 {"name": "slip", "value": {"type": "choice", "value": "R10"}, "allowed": ["R9", "R10"]},
@@ -64,7 +67,7 @@ fn catalogue_create_get_set_list_and_validation() {
             ],
             "build_up": {"layers": [
                 {"name": "Adhesive", "role": "adhesive", "thickness": 0.006},
-                {"name": "Tile", "role": "finish", "thickness": 0.008, "material": "Ceramic"}
+                {"name": "Tile", "role": "finish", "thickness": 0.008, "material": "Ceramic Tile"}
             ]}
         }),
     ));
@@ -78,6 +81,7 @@ fn catalogue_create_get_set_list_and_validation() {
     assert_eq!(got["code"], "T1");
     assert_eq!(got["surface"], "floor");
     assert_eq!(got["unit"], "square_metre");
+    assert_eq!(got["material"], "Ceramic Tile");
     assert_eq!(got["attributes"].as_array().unwrap().len(), 2);
     assert_eq!(got["build_up"]["layers"].as_array().unwrap().len(), 2);
     assert!(got["build_up"]["id"].as_u64().is_some());
@@ -111,21 +115,56 @@ fn catalogue_create_get_set_list_and_validation() {
         &mut s,
         "finish_set",
         json!({"finish": tile, "name": "Porcelain tile", "description": "",
-               "build_up": {"layers": [{"name": "Tile", "role": "finish", "thickness": 0.01}]}}),
+               "build_up": {"layers": [{"name": "Tile", "role": "finish", "thickness": 0.01, "material": "Ceramic Tile"}]}}),
     );
     let got = run(&mut s, "finish_get", json!({"finish": tile}));
     assert_eq!(got["name"], "Porcelain tile");
     assert_eq!(got["description"], "");
     assert_eq!(got["build_up"]["id"].as_u64().unwrap(), old_build);
     assert_eq!(got["build_up"]["layers"].as_array().unwrap().len(), 1);
-    run(&mut s, "finish_set", json!({"finish": paint, "unit": "metre", "product_ref": {"library": "ZA", "key": "P1"}}));
+    run(&mut s, "finish_set", json!({"finish": paint, "unit": "metre", "material": "Emulsion Paint"}));
     let got = run(&mut s, "finish_get", json!({"finish": paint}));
     assert_eq!(got["unit"], "metre");
-    assert_eq!(got["product_ref"]["key"], "P1");
-    run(&mut s, "finish_set", json!({"finish": paint, "product_ref": null, "build_up": null}));
+    assert_eq!(got["material"], "Emulsion Paint");
+    run(&mut s, "finish_set", json!({"finish": paint, "material": null, "build_up": null}));
     let got = run(&mut s, "finish_get", json!({"finish": paint}));
-    assert!(got["product_ref"].is_null());
+    assert!(got["material"].is_null());
     assert!(got["build_up"].is_null());
+
+    // Unknown material references (main or a layer) are refused.
+    let err = fails(
+        &mut s,
+        "finish_create",
+        json!({"code": "T4", "name": "Bad material", "surface": "floor", "unit": "square_metre", "material": "Nope"}),
+    );
+    assert_eq!(err.code, ErrorCode::NotFound);
+    assert!(err.message.contains("unknown_material"), "{}", err.message);
+    let err = fails(
+        &mut s,
+        "finish_create",
+        json!({"code": "T5", "name": "Bad layer", "surface": "floor", "unit": "square_metre",
+               "build_up": {"layers": [{"name": "Tile", "material": "Nope"}]}}),
+    );
+    assert_eq!(err.code, ErrorCode::NotFound);
+    assert!(err.message.contains("unknown_material"), "{}", err.message);
+
+    // Referenced materials cannot be deleted; renaming them updates finishes and layers.
+    let err = fails(&mut s, "material_delete", json!({"material": "Ceramic Tile"}));
+    assert_eq!(err.code, ErrorCode::Rejected);
+    assert!(err.message.contains("finishes use this material"), "{}", err.message);
+    run(&mut s, "material_rename", json!({"material": "Ceramic Tile", "name": "Porcelain Tile"}));
+    let got = run(&mut s, "finish_get", json!({"finish": tile}));
+    assert_eq!(got["material"], "Porcelain Tile");
+    assert_eq!(got["build_up"]["layers"][0]["material"], "Porcelain Tile");
+    let err = fails(&mut s, "material_delete", json!({"material": "Porcelain Tile"}));
+    assert_eq!(err.code, ErrorCode::Rejected);
+    // A patched layer material is canonicalised and validated too.
+    let err = fails(
+        &mut s,
+        "finish_set",
+        json!({"finish": tile, "build_up": {"layers": [{"name": "Tile", "material": "Nope"}]}}),
+    );
+    assert!(err.message.contains("unknown_material"), "{}", err.message);
 
     // Custom surface kind is registered.
     run(

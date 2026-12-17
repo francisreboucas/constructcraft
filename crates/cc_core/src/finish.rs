@@ -20,10 +20,6 @@ pub const MAX_PACKAGES: usize = 200;
 pub const MAX_ATTRIBUTES: usize = 100;
 /// Most layers in one build-up.
 pub const MAX_LAYERS: usize = 50;
-/// Most classifications of one finish.
-pub const MAX_CLASSIFICATIONS: usize = 20;
-/// Most external identifiers of one finish.
-pub const MAX_EXTERNAL_IDS: usize = 20;
 /// Longest surface slug, in characters.
 pub const MAX_SURFACE_LEN: usize = 32;
 /// Longest code, name, attribute name or short text, in characters.
@@ -354,61 +350,6 @@ impl FinishLayerRole {
     }
 }
 
-/// A product or library reference (no prices).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct LibraryRef {
-    pub library: String,
-    pub key: String,
-    #[serde(default)]
-    pub url: String,
-}
-
-impl LibraryRef {
-    pub fn validate(&self) -> Result<(), String> {
-        for (label, text) in [("library", &self.library), ("key", &self.key)] {
-            if text.trim().is_empty() {
-                return Err(format!("the library reference {label} is empty"));
-            }
-            if text.chars().count() > MAX_TEXT {
-                return Err(format!("the library reference {label} is longer than {MAX_TEXT} characters"));
-            }
-        }
-        validate_url(&self.url)
-    }
-
-    pub(crate) fn repair(&mut self) -> usize {
-        let mut repairs = 0;
-        repairs += trim_text(&mut self.library);
-        repairs += trim_text(&mut self.key);
-        repairs += trim_text(&mut self.url);
-        repairs += truncate_text(&mut self.library, MAX_TEXT);
-        repairs += truncate_text(&mut self.key, MAX_TEXT);
-        repairs += truncate_text(&mut self.url, MAX_DESCRIPTION);
-        if validate_url(&self.url).is_err() {
-            self.url.clear();
-            repairs += 1;
-        }
-        repairs
-    }
-}
-
-fn validate_url(url: &str) -> Result<(), String> {
-    let url = url.trim();
-    if url.is_empty() {
-        return Ok(());
-    }
-    if url.chars().count() > MAX_DESCRIPTION {
-        return Err(format!("the url is longer than {MAX_DESCRIPTION} characters"));
-    }
-    if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err("the url contains whitespace or control characters".into());
-    }
-    if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("urn:")) {
-        return Err("the url must start with http://, https:// or urn:".into());
-    }
-    Ok(())
-}
-
 /// One material layer of a finish build-up, substrate first.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -416,8 +357,11 @@ pub struct FinishLayer {
     pub name: String,
     pub role: FinishLayerRole,
     pub thickness: Option<f64>,
+    /// Name of a project material, like a compound type's `Layer.material`;
+    /// empty for a layer that has no material of its own.
+    #[serde(default)]
     pub material: String,
-    pub product_ref: Option<LibraryRef>,
+    #[serde(default)]
     pub note: String,
 }
 
@@ -440,9 +384,6 @@ impl FinishLayer {
         {
             return Err(format!("the layer thickness must be greater than 0 and at most {MAX_LAYER_THICKNESS} m"));
         }
-        if let Some(r) = &self.product_ref {
-            r.validate()?;
-        }
         Ok(())
     }
 
@@ -458,13 +399,6 @@ impl FinishLayer {
         {
             self.thickness = if t.is_finite() && t > MAX_LAYER_THICKNESS { Some(MAX_LAYER_THICKNESS) } else { None };
             repairs += 1;
-        }
-        if let Some(r) = &mut self.product_ref {
-            repairs += r.repair();
-            if r.library.trim().is_empty() || r.key.trim().is_empty() {
-                self.product_ref = None;
-                repairs += 1;
-            }
         }
         repairs
     }
@@ -495,62 +429,6 @@ impl FinishBuildUp {
     }
 }
 
-/// A classification code from a classification system.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Classification {
-    pub system: String,
-    pub code: String,
-}
-
-impl Classification {
-    pub fn validate(&self) -> Result<(), String> {
-        for (label, text) in [("system", &self.system), ("code", &self.code)] {
-            if text.trim().is_empty() {
-                return Err(format!("the classification {label} is empty"));
-            }
-            if text.chars().count() > MAX_TEXT {
-                return Err(format!("the classification {label} is longer than {MAX_TEXT} characters"));
-            }
-        }
-        Ok(())
-    }
-
-    pub(crate) fn repair(&mut self) -> usize {
-        trim_text(&mut self.system)
-            + trim_text(&mut self.code)
-            + truncate_text(&mut self.system, MAX_TEXT)
-            + truncate_text(&mut self.code, MAX_TEXT)
-    }
-}
-
-/// An external identifier (data dictionary or library key).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ExternalId {
-    pub system: String,
-    pub key: String,
-}
-
-impl ExternalId {
-    pub fn validate(&self) -> Result<(), String> {
-        for (label, text) in [("system", &self.system), ("key", &self.key)] {
-            if text.trim().is_empty() {
-                return Err(format!("the external identifier {label} is empty"));
-            }
-            if text.chars().count() > MAX_TEXT {
-                return Err(format!("the external identifier {label} is longer than {MAX_TEXT} characters"));
-            }
-        }
-        Ok(())
-    }
-
-    pub(crate) fn repair(&mut self) -> usize {
-        trim_text(&mut self.system)
-            + trim_text(&mut self.key)
-            + truncate_text(&mut self.system, MAX_TEXT)
-            + truncate_text(&mut self.key, MAX_TEXT)
-    }
-}
-
 /// A finish definition of the project catalogue.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FinishDef {
@@ -563,12 +441,11 @@ pub struct FinishDef {
     pub description: String,
     pub surface: SurfaceKind,
     pub unit: FinishUnit,
-    #[serde(default)]
-    pub classifications: Vec<Classification>,
-    #[serde(default)]
-    pub external_ids: Vec<ExternalId>,
-    #[serde(default)]
-    pub product_ref: Option<LibraryRef>,
+    /// The project material that represents the finish product, by name;
+    /// its class, appearance finish and identity fields are the finish's
+    /// material data. `None` for a finish designated by its build-up alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<String>,
     #[serde(default)]
     pub attributes: Vec<FinishAttribute>,
     #[serde(default)]
@@ -596,20 +473,13 @@ impl FinishDef {
         if self.description.chars().count() > MAX_DESCRIPTION {
             return Err(format!("the finish description is longer than {MAX_DESCRIPTION} characters"));
         }
-        if self.classifications.len() > MAX_CLASSIFICATIONS {
-            return Err(format!("a finish has at most {MAX_CLASSIFICATIONS} classifications"));
-        }
-        for c in &self.classifications {
-            c.validate()?;
-        }
-        if self.external_ids.len() > MAX_EXTERNAL_IDS {
-            return Err(format!("a finish has at most {MAX_EXTERNAL_IDS} external identifiers"));
-        }
-        for x in &self.external_ids {
-            x.validate()?;
-        }
-        if let Some(r) = &self.product_ref {
-            r.validate()?;
+        if let Some(name) = &self.material {
+            if name.trim().is_empty() {
+                return Err("the finish material name is empty".into());
+            }
+            if name.chars().count() > MAX_TEXT {
+                return Err(format!("the finish material name is longer than {MAX_TEXT} characters"));
+            }
         }
         if self.attributes.len() > MAX_ATTRIBUTES {
             return Err(format!("a finish has at most {MAX_ATTRIBUTES} attributes"));
@@ -628,6 +498,48 @@ impl FinishDef {
         Ok(())
     }
 
+    /// Validate the definition and its material references against `project`.
+    pub fn validate_against(&self, project: &Project) -> Result<(), String> {
+        self.validate()?;
+        if let Some(name) = &self.material
+            && project.material(name.trim()).is_none()
+        {
+            return Err(format!("the project has no material '{name}'"));
+        }
+        if let Some(b) = &self.build_up {
+            for layer in &b.layers {
+                let name = layer.material.trim();
+                if !name.is_empty() && project.material(name).is_none() {
+                    return Err(format!("the project has no material '{name}' for the layer '{}'", layer.name));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Clear material references that no longer name a project material;
+    /// returns how many were cleared.
+    pub(crate) fn repair_material_refs(&mut self, materials: &BTreeSet<String>) -> usize {
+        let mut repairs = 0;
+        if let Some(name) = &self.material {
+            let name = name.trim();
+            if name.is_empty() || !materials.contains(name) {
+                self.material = None;
+                repairs += 1;
+            }
+        }
+        if let Some(b) = &mut self.build_up {
+            for layer in &mut b.layers {
+                let name = layer.material.trim();
+                if !name.is_empty() && !materials.contains(name) {
+                    layer.material.clear();
+                    repairs += 1;
+                }
+            }
+        }
+        repairs
+    }
+
     pub(crate) fn repair(&mut self) -> usize {
         let mut repairs = 0;
         if self.uid.is_nil() {
@@ -639,24 +551,11 @@ impl FinishDef {
         repairs += truncate_text(&mut self.code, MAX_TEXT);
         repairs += truncate_text(&mut self.name, MAX_TEXT);
         repairs += truncate_text(&mut self.description, MAX_DESCRIPTION);
-        let before = self.classifications.len();
-        self.classifications.retain(|c| c.validate().is_ok());
-        self.classifications.truncate(MAX_CLASSIFICATIONS);
-        repairs += before - self.classifications.len();
-        for c in &mut self.classifications {
-            repairs += c.repair();
-        }
-        let before = self.external_ids.len();
-        self.external_ids.retain(|x| x.validate().is_ok());
-        self.external_ids.truncate(MAX_EXTERNAL_IDS);
-        repairs += before - self.external_ids.len();
-        for x in &mut self.external_ids {
-            repairs += x.repair();
-        }
-        if let Some(r) = &mut self.product_ref {
-            repairs += r.repair();
-            if r.library.trim().is_empty() || r.key.trim().is_empty() {
-                self.product_ref = None;
+        if let Some(name) = &mut self.material {
+            repairs += trim_text(name);
+            repairs += truncate_text(name, MAX_TEXT);
+            if name.is_empty() {
+                self.material = None;
                 repairs += 1;
             }
         }
@@ -925,6 +824,18 @@ impl Project {
     pub fn room_finish(&self, room: &Room, surface: &SurfaceKind) -> Option<(FinishId, FinishSource)> {
         room.finishes.resolved(self, surface)
     }
+
+    /// Finishes whose main material or a build-up layer uses project material `name`.
+    pub fn finish_material_users(&self, name: &str) -> Vec<FinishId> {
+        self.finish_types
+            .values()
+            .filter(|d| {
+                d.material.as_deref() == Some(name)
+                    || d.build_up.as_ref().is_some_and(|b| b.layers.iter().any(|l| l.material == name))
+            })
+            .map(|d| d.id)
+            .collect()
+    }
 }
 
 /// Repair finish catalogue, packages, room assignments and surface list of a
@@ -936,15 +847,19 @@ pub(crate) fn repair_finishes(project: &mut Project) -> usize {
     project.finish_surfaces.retain(surface_slug_ok);
     repairs += before - project.finish_surfaces.len();
 
-    // Definitions: valid fields, unique ids/codes, limits.
+    // Definitions: valid fields, unique ids/codes, limits; material references
+    // must name project materials.
+    let material_names: BTreeSet<String> = project.materials.iter().map(|m| m.name.clone()).collect();
     let mut seen_codes = BTreeSet::new();
+    let mut material_fixes = 0usize;
     let before = project.finish_types.len();
     project.finish_types.retain(|id, def| {
         def.id = *id;
         def.repair();
+        material_fixes += def.repair_material_refs(&material_names);
         def.validate().is_ok() && seen_codes.insert(def.code.to_lowercase())
     });
-    repairs += before - project.finish_types.len();
+    repairs += before - project.finish_types.len() + material_fixes;
     if project.finish_types.len() > MAX_FINISHES {
         let excess: Vec<FinishId> = project.finish_types.keys().skip(MAX_FINISHES).copied().collect();
         for id in excess {
@@ -1079,9 +994,7 @@ mod tests {
             description: String::new(),
             surface: SurfaceKind::parse(surface).unwrap_or_else(SurfaceKind::floor),
             unit: FinishUnit::SquareMetre,
-            classifications: Vec::new(),
-            external_ids: Vec::new(),
-            product_ref: None,
+            material: None,
             attributes: Vec::new(),
             build_up: None,
         }
@@ -1146,7 +1059,6 @@ mod tests {
             role: FinishLayerRole::Finish,
             thickness: Some(0.008),
             material: "Ceramic".into(),
-            product_ref: Some(LibraryRef { library: "ZA".into(), key: "T1".into(), url: "https://example.com".into() }),
             note: String::new(),
         };
         assert!(layer.validate().is_ok());
@@ -1197,6 +1109,7 @@ mod tests {
         let mut p = Project::empty();
         let mut a = def(" T1 ", "floor");
         a.id = FinishId(10);
+        a.material = Some("Gone".into());
         a.build_up = Some(FinishBuildUp {
             id: BuildUpId(0),
             uid: Uid::default(),
@@ -1204,8 +1117,7 @@ mod tests {
                 name: " Tile ".into(),
                 role: FinishLayerRole::Finish,
                 thickness: Some(2.0),
-                material: String::new(),
-                product_ref: None,
+                material: "Tile material".into(),
                 note: String::new(),
             }],
         });
@@ -1244,6 +1156,8 @@ mod tests {
         assert!(!build.uid.is_nil());
         assert_eq!(build.layers[0].name, "Tile");
         assert_eq!(build.layers[0].thickness, Some(1.0));
+        assert!(kept.material.is_none(), "the missing main material is cleared");
+        assert!(build.layers[0].material.is_empty(), "the missing layer material is cleared");
         assert!(p.finish_packages.contains_key(&FinishPackageId(1)));
         assert!(!p.finish_packages.contains_key(&FinishPackageId(2)));
         assert!(p.finish_surfaces.is_empty());
@@ -1281,6 +1195,39 @@ mod tests {
     }
 
     #[test]
+    fn finish_material_references_validate_and_list_users() {
+        let mut p = Project::empty();
+        let mut tile = def("T1", "floor");
+        p.materials.push(crate::Material::new("Porcelain", [200, 200, 200]));
+        tile.material = Some("Porcelain".into());
+        tile.build_up = Some(FinishBuildUp {
+            id: BuildUpId(1),
+            uid: Uid::generate(),
+            layers: vec![FinishLayer {
+                name: "Adhesive".into(),
+                role: FinishLayerRole::Adhesive,
+                thickness: Some(0.005),
+                material: "Porcelain".into(),
+                note: String::new(),
+            }],
+        });
+        assert!(tile.validate_against(&p).is_ok());
+        assert_eq!(p.finish_material_users("Porcelain").len(), 0);
+        p.finish_types.insert(FinishId(1), tile.clone());
+        assert_eq!(p.finish_material_users("Porcelain"), vec![FinishId(1)]);
+        let mut missing = tile.clone();
+        missing.material = Some("Gone".into());
+        assert!(missing.validate_against(&p).is_err());
+        let mut missing_layer = tile;
+        if let Some(b) = &mut missing_layer.build_up {
+            b.layers[0].material = "Gone".into();
+        }
+        assert!(missing_layer.validate_against(&p).is_err());
+        missing_layer.repair_material_refs(&BTreeSet::from(["Porcelain".to_string()]));
+        assert!(missing_layer.build_up.as_ref().is_some_and(|b| b.layers[0].material.is_empty()));
+    }
+
+    #[test]
     fn serialization_round_trips() {
         let mut d = def("T1", "floor");
         d.attributes.push(FinishAttribute {
@@ -1300,7 +1247,6 @@ mod tests {
                 role: FinishLayerRole::Finish,
                 thickness: Some(0.008),
                 material: "Ceramic".into(),
-                product_ref: None,
                 note: String::new(),
             }],
         });

@@ -2240,7 +2240,7 @@ No parameters.
 
 ### `finish_get`
 
-*query* — One finish definition in full (code, name, description, surface, unit, classifications, external_ids, product_ref, attributes, build_up with its layers), plus the `used_by` rooms and packages that refer to it.
+*query* — One finish definition in full (code, name, description, surface, unit, optional project material name, attributes, build_up with its layers and their project material names), plus the `used_by` rooms and packages that refer to it.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2248,7 +2248,7 @@ No parameters.
 
 ### `finish_create`
 
-*edit* — Create a finish definition. Required: unique non-empty `code`, non-empty `name`, valid `surface` slug, and `unit`. Optional: `description`, `classifications` (`[{system, code}]`), `external_ids` (`[{system, key}]`), `product_ref` (`{library, key, url?}`), typed `attributes` (`[{name, value: {type, value, unit?}, definition?, source?, allowed?, min?, max?}]`), and `build_up` (`{layers: [{name, role?, thickness?, material?, product_ref?, note?}]}`, substrate first). Returns the new `id`.
+*edit* — Create a finish definition. Required: unique non-empty `code`, non-empty `name`, valid `surface` slug, and `unit`. Optional: `material` (a project material name or index for the finish product), `description`, typed `attributes` (`[{name, value: {type, value, unit?}, definition?, source?, allowed?, min?, max?}]`), and `build_up` (`{layers: [{name, role?, thickness?, material?, note?}]}`, substrate first, where each layer's `material` names a project material). Returns the new `id`.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2258,26 +2258,22 @@ No parameters.
 | `unit` | string | required | Unit argument of `finish_create` and `finish_set`. |
 | `attributes` | JSON | optional | Optional typed attributes. |
 | `build_up` | JSON | optional | Optional build-up layers. |
-| `classifications` | JSON | optional | Optional classifications. |
 | `description` | string | optional | Optional description. |
-| `external_ids` | JSON | optional | Optional external identifiers. |
-| `product_ref` | JSON | optional | Optional product/library reference (`null` or omitted: none). |
+| `material` | id or name | optional | Optional project material name or index for the finish product. |
 
 ### `finish_set`
 
-*edit* — Change one finish definition; omitted fields stay as they are, an empty string clears `description`, an empty list clears a list, and `null` clears `product_ref` or `build_up`. Changing `surface` is refused while rooms or packages use the finish. Returns the finish id.
+*edit* — Change one finish definition; omitted fields stay as they are, an empty string clears `description`, an empty list clears a list, and `null` clears `material` or `build_up`. Changing `surface` is refused while rooms or packages use the finish. Returns the finish id.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `finish` | integer | required | Finish id. |
 | `attributes` | JSON | optional | New attributes list (`[]` clears). |
 | `build_up` | JSON | optional | New build-up (`null` clears). |
-| `classifications` | JSON | optional | New classifications list (`[]` clears). |
 | `code` | string | optional | New unique code. |
 | `description` | string | optional | New description (`""` clears). |
-| `external_ids` | JSON | optional | New external identifiers list (`[]` clears). |
+| `material` | id or name | optional | New project material name or index for the finish product (`null` clears). |
 | `name` | string | optional | New name. |
-| `product_ref` | JSON | optional | New product/library reference (`null` clears). |
 | `surface` | string | optional | New surface kind slug (refused while in use). |
 | `unit` | string | optional | New unit. |
 
