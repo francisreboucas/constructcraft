@@ -26,6 +26,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     project_info(ctx, state);
     crate::site_ui::show(ctx, state);
     crate::units_dialog::show(ctx, state);
+    crate::measurements_dialog::show(ctx, state);
     levels(ctx, state);
     crate::material_browser::show(ctx, state);
     crate::type_dialog::show(ctx, state);
@@ -47,6 +48,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     crate::profiles_dialog::show(ctx, state);
     // After type properties, which opens it over itself.
     crate::pipe_catalog_dialog::show(ctx, state);
+    crate::finish_manager::show(ctx, state);
     crate::material_library_dialog::show(ctx, state);
     crate::grid_frame_ui::show(ctx, state);
     crate::property_line_ui::show(ctx, state);

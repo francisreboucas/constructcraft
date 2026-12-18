@@ -195,6 +195,30 @@ pub fn tr_args(key: &str, args: &[(&str, String)]) -> String {
     s
 }
 
+/// The room-finish measurement convention as a schedule note in the active
+/// language, with its opening threshold in `units` and their decimals.
+pub fn finish_measurement_note(m: &cc_core::finish::FinishMeasurement, units: &cc_core::Units, comma: bool) -> String {
+    let basis = tr(match m.area_basis {
+        cc_core::finish::AreaBasis::Net => "schedule-finish-basis-net",
+        cc_core::finish::AreaBasis::Gross => "schedule-finish-basis-gross",
+    });
+    let threshold = cc_views::format::area_with(units, comma, m.opening_threshold);
+    let walls = if m.deduct_openings_from_walls {
+        tr_args("schedule-finish-walls", &[("threshold", threshold)])
+    } else {
+        tr("schedule-finish-walls-none")
+    };
+    let base = tr(if m.deduct_doors_from_base { "schedule-finish-base" } else { "schedule-finish-base-none" });
+    tr_args("schedule-finish-note", &[("basis", basis), ("walls", walls), ("base", base)])
+}
+
+/// Render a structured schedule note in the active language and project units.
+pub fn table_note_text(note: &cc_views::TableNote, units: &cc_core::Units, comma: bool) -> String {
+    match note {
+        cc_views::TableNote::FinishMeasurement(m) => finish_measurement_note(m, units, comma),
+    }
+}
+
 /// A date written the way the current language writes it.
 pub fn format_date(y: i32, m: u32, d: u32) -> String {
     match language() {

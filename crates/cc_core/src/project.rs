@@ -122,6 +122,10 @@ pub struct Project {
     /// kinds need no entry).
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
+    /// Room finish measurement convention (see [`crate::finish::FinishMeasurement`];
+    /// tracked as settings).
+    #[serde(default, skip_serializing_if = "crate::finish::FinishMeasurement::is_default")]
+    pub finish_measurement: crate::finish::FinishMeasurement,
     /// Design option sets (see [`crate::design_option`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub option_sets: Vec<crate::OptionSet>,
@@ -194,6 +198,7 @@ impl Project {
             finish_types: BTreeMap::new(),
             finish_schemes: BTreeMap::new(),
             finish_surfaces: Default::default(),
+            finish_measurement: Default::default(),
             option_sets: Vec::new(),
             browser: Default::default(),
             bar_marking: Default::default(),
@@ -1155,6 +1160,7 @@ impl Project {
             finish_types,
             finish_schemes,
             finish_surfaces,
+            finish_measurement,
             sun_presets,
             plugin_data,
             active_option,
@@ -1188,6 +1194,7 @@ impl Project {
             finish_types: finish_types.clone(),
             finish_schemes: finish_schemes.clone(),
             finish_surfaces: finish_surfaces.clone(),
+            finish_measurement: finish_measurement.clone(),
             sun_presets: sun_presets.clone(),
             plugin_data: plugin_data.clone(),
             active_option: *active_option,
