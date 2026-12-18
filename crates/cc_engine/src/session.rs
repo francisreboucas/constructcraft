@@ -377,7 +377,10 @@ impl Session {
         let v = self.doc.project.view(view)?;
         let temporary = self.temporary.get(&view);
         let geom = self.geom_of(key);
-        let d = Rc::new(cc_views::generate_temporary(&self.doc.project, geom, v, &crate::i18n::tr, temporary)?);
+        let units = self.doc.project.units.clone();
+        let comma = cc_views::format::current().1;
+        let note = |n: &cc_views::TableNote| crate::i18n::table_note_text(n, &units, comma);
+        let d = Rc::new(cc_views::generate_temporary(&self.doc.project, geom, v, &crate::i18n::tr, &note, temporary)?);
         self.drawings.insert(view, (rev, d.clone()));
         Some(d)
     }
@@ -390,7 +393,10 @@ impl Session {
             self.sync_units();
             let key = self.sync_view(view);
             let v = self.doc.project.view(view)?;
-            Rc::new(cc_views::generate_labeled(&self.doc.project, self.geom_of(key), v, &crate::i18n::tr)?)
+            let units = self.doc.project.units.clone();
+            let comma = cc_views::format::current().1;
+            let note = |n: &cc_views::TableNote| crate::i18n::table_note_text(n, &units, comma);
+            Rc::new(cc_views::generate_labeled(&self.doc.project, self.geom_of(key), v, &crate::i18n::tr, &note)?)
         } else {
             self.drawing(view)?
         };
@@ -540,7 +546,10 @@ impl Session {
             cc_views::format::set_units(&project.units);
             let drawing = cc_views::with_stop(stop.clone(), || {
                 let v = project.view(view)?;
-                cc_views::generate_temporary(&project, &geom, v, &crate::i18n::tr, temporary.as_ref())
+                let units = project.units.clone();
+                let comma = cc_views::format::current().1;
+                let note = |n: &cc_views::TableNote| crate::i18n::table_note_text(n, &units, comma);
+                cc_views::generate_temporary(&project, &geom, v, &crate::i18n::tr, &note, temporary.as_ref())
             });
             // A stopped drawing is incomplete.
             let _ = send.send(drawing.filter(|_| !stop.load(Ordering::Relaxed)));
@@ -589,7 +598,10 @@ impl Session {
         let key = self.sync_view(vp.view);
         let v = self.doc.project.view(vp.view)?;
         let geom = self.geom_of(key);
-        Some(Rc::new(cc_views::schedule_on_sheet(&self.doc.project, geom, v, split, &crate::i18n::tr)?))
+        let units = self.doc.project.units.clone();
+        let comma = cc_views::format::current().1;
+        let note = |n: &cc_views::TableNote| crate::i18n::table_note_text(n, &units, comma);
+        Some(Rc::new(cc_views::schedule_on_sheet(&self.doc.project, geom, v, split, &crate::i18n::tr, &note)?))
     }
 
     /// Composition of a sheet in paper millimeters (cached per revision).

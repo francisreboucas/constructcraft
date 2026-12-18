@@ -365,6 +365,21 @@ pub fn slope_with(units: &Units, comma: bool, slope: f64) -> String {
     if f.symbol { format!("{text}{symbol}") } else { text }
 }
 
+/// Parse an area typed in `units`: a number in the project's area unit, or
+/// with an area symbol (`m²`, `cm²`, `ft²`, `in²`) overriding it. Returns
+/// square metres.
+pub fn parse_area_with(units: &Units, text: &str) -> Option<f64> {
+    let t = text.trim();
+    for unit in cc_core::AreaUnit::ALL {
+        let symbol = unit.symbol();
+        let russian = russian_symbol(symbol);
+        if let Some(v) = t.strip_suffix(symbol).or_else(|| t.strip_suffix(russian)).and_then(parse_number) {
+            return Some(v / unit.per_square_meter());
+        }
+    }
+    parse_number(t).map(|v| v / units.area.unit.per_square_meter())
+}
+
 /// Parse a slope as rise over run: a number in the slope unit (percent,
 /// degrees, or the rise per 12 of run), or with its unit typed: `8.3 %`,
 /// `5°`, a ratio `6:12` or `6/12` (`1 1/2:12` too). `None` for anything
@@ -1200,5 +1215,17 @@ mod tests {
                 assert!(back.is_some_and(|b| (b - mm).abs() <= tolerance), "{text}: {back:?} vs {mm}");
             }
         }
+    }
+
+    #[test]
+    fn area_units_parse_and_override_the_project_unit() {
+        let metric = Units::default();
+        assert!((parse_area_with(&metric, "2,5 m²").unwrap() - 2.5).abs() < 1e-9);
+        assert!((parse_area_with(&metric, "25000 cm²").unwrap() - 2.5).abs() < 1e-9);
+        assert!((parse_area_with(&metric, "3.5").unwrap() - 3.5).abs() < 1e-9);
+        let imperial = Units::imperial();
+        assert!((parse_area_with(&imperial, "1 m²").unwrap() - 1.0).abs() < 1e-9);
+        assert!((parse_area_with(&imperial, "10.7639104").unwrap() - 1.0).abs() < 1e-6);
+        assert!((parse_area_with(&imperial, "1 ft²").unwrap() - 0.09290304).abs() < 1e-9);
     }
 }

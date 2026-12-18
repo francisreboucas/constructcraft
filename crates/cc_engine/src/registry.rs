@@ -390,6 +390,9 @@ registry![
         finishes::FinishSchemeDelete,
         finishes::RoomFinishSet,
         finishes::RoomFinishClear,
+        finishes::FinishMeasurementGet,
+        finishes::FinishMeasurementSet,
+        finishes::FinishIndex,
     ],
     "Modifying elements" => [
         modify::ElementsDelete,
