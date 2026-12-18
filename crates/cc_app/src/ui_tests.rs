@@ -11469,7 +11469,7 @@ fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog()
         h.run();
         h.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
         h.run();
-        assert_eq!(h.state().project().finish_schemes.len(), 1, "New creates the scheme at once");
+        assert_eq!(h.state().project().finish_schemes.len(), 0, "New starts an unsaved scheme draft");
         let combo = h
             .query_all_by_role(Role::ComboBox)
             .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
@@ -11795,13 +11795,19 @@ fn the_finish_manager_names_new_and_duplicated_items_uniquely() {
     assert!(names.contains(&format!("{} 2 2", t!("finish-new-name"))), "{names:?}");
     harness.get_by_label(&t!("fm-page-schemes")).click();
     harness.run();
-    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
-    harness.run();
-    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
-    harness.run();
-    let mut schemes: Vec<String> = harness.state().project().finish_schemes.values().map(|f| f.name.clone()).collect();
-    schemes.sort();
-    assert_eq!(schemes, vec![t!("finish-scheme-new-name"), format!("{} 2", t!("finish-scheme-new-name"))]);
+    for expected in [t!("finish-scheme-new-name"), format!("{} 2", t!("finish-scheme-new-name"))] {
+        harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+        harness.run();
+        let combo = harness
+            .query_all_by_role(Role::ComboBox)
+            .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
+            .expect("surface finish combo");
+        combo.click();
+        harness.run();
+        harness.get_by_label(&t!("finish-new-name")).click();
+        harness.run();
+        assert!(harness.state().project().finish_schemes.values().any(|s| s.name == expected), "{expected}");
+    }
     harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
     harness.run();
 }

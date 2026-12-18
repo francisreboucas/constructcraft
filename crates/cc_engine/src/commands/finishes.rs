@@ -718,9 +718,8 @@ impl Command for FinishSchemeList {
 
 /// Create a finish scheme from `surfaces`, an object mapping surface kind
 /// slugs to finish ids (e.g. `{"floor": 3, "wall": 4}`); every finish must
-/// exist and match the surface kind. The mapping may be empty. `name` is
-/// optional (default: the localized "New scheme" name, made unique). Returns
-/// the new scheme `id`.
+/// exist and match the surface kind. `name` is optional (default: the
+/// localized "New scheme" name, made unique). Returns the new scheme `id`.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishSchemeCreate {
