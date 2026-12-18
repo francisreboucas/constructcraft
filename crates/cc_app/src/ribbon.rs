@@ -1623,11 +1623,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
         command_buttons(ui, state, &[UiCommand::Legend, UiCommand::DraftingView]);
         let r = command_menu(ui, state, UiCommand::Schedule);
         egui::Popup::menu(&r).show(|ui| {
-            for c in Category::SCHEDULABLE {
-                if ui.button(actions::t_category(c)).clicked() {
-                    actions::new_schedule(state, c);
-                }
-            }
+            actions::schedule_menu(ui, state);
         });
         command_button(ui, state, UiCommand::Sheet);
     });
@@ -1668,10 +1664,10 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
 
 fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::*;
-    group(ui, t!("group-project"), |ui| command_buttons(ui, state, &[ProjectInfo, Units, Levels]));
+    group(ui, t!("group-project"), |ui| command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels]));
     // The project's definitions; line styles, tag types and the pipe catalog also open from launchers.
     group(ui, t!("group-standards"), |ui| {
-        command_buttons(ui, state, &[Materials, FillPatterns, LineStyles, TagTypes, Profiles, PipeCatalog])
+        command_buttons(ui, state, &[Materials, FillPatterns, LineStyles, TagTypes, Profiles, PipeCatalog, Finishes])
     });
     // View templates and filters live in View, the site's location in Massing & Site.
     group(ui, t!("group-browser"), |ui| command_button(ui, state, BrowserOrganization));

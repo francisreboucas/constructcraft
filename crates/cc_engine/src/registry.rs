@@ -283,6 +283,7 @@ registry![
         bar_marks::BarMarkingSet,
         bar_marks::BarLengthCheck,
         bar_marks::BendingScheduleCreate,
+        schedule::RoomFinishingScheduleCreate,
         bar_marks::BarTagCreate,
         connection::ConnectionsCreate,
         analytical::AnalyticalModelGet,
@@ -390,6 +391,9 @@ registry![
         finishes::FinishSchemeDelete,
         finishes::RoomFinishSet,
         finishes::RoomFinishClear,
+        finishes::FinishMeasurementGet,
+        finishes::FinishMeasurementSet,
+        finishes::FinishIndex,
     ],
     "Modifying elements" => [
         modify::ElementsDelete,

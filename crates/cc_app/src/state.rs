@@ -50,6 +50,8 @@ pub enum PendingAction {
 pub struct Dialogs {
     pub project_info: bool,
     pub units: bool,
+    /// The project's Measurements & Quantities dialog.
+    pub measurements: Option<crate::measurements_dialog::MeasurementsDialog>,
     pub material_browser: crate::material_browser::Browser,
     pub levels: bool,
     pub materials: bool,
@@ -125,6 +127,8 @@ pub struct Dialogs {
     pub profiles: Option<crate::profiles_dialog::ProfilesDialog>,
     /// The Pipe Catalog.
     pub pipe_catalog: Option<crate::pipe_catalog_dialog::PipeCatalogDialog>,
+    /// The Finish Manager.
+    pub finishes: Option<crate::finish_manager::FinishManagerDialog>,
     /// The Material Libraries dialog, over the Material Browser.
     pub material_library: Option<crate::material_library_dialog::MaterialLibraryDialog>,
     /// *Structure → Grid Frame*.

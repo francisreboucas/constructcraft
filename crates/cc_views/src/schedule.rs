@@ -2,6 +2,7 @@
 //! schedule definition, with filtering, sorting and totals.
 
 use crate::format;
+use cc_core::finish::{FinishDef, FinishUnit, SurfaceKind};
 use cc_core::{Category, Element, ElementKind, Project, ScheduleDef, ScheduleField, TypeData};
 use cc_geom::{ModelGeometry, polygon};
 use std::cmp::Ordering;
@@ -23,6 +24,23 @@ impl Cell {
     }
 }
 
+/// A structured note printed under a schedule table, rendered in the active
+/// language and project units when drawn or exported.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TableNote {
+    /// The room-finish measurement convention.
+    FinishMeasurement(cc_core::finish::FinishMeasurement),
+}
+
+impl TableNote {
+    /// The translation key describing this note for unlabeled drawings.
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::FinishMeasurement(_) => "schedule-finish-note",
+        }
+    }
+}
+
 /// A computed schedule. Headers are translation keys.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Table {
@@ -33,6 +51,8 @@ pub struct Table {
     pub totals: Vec<String>,
     /// A table under this one (a bending schedule's summary per diameter).
     pub summary: Option<Box<Table>>,
+    /// A note printed under the table (e.g. the finish quantity basis).
+    pub note: Option<TableNote>,
     /// The title of a table drawn under another (a translation key).
     pub caption: Option<&'static str>,
     /// A column's own heading, where the schedule gives one instead of the
@@ -45,6 +65,9 @@ pub struct Table {
     /// Height of every row with a sketch on paper, millimeters (none: each
     /// as its sketch needs, [`crate::bending::sketch_row_height`]).
     pub sketch_row: Option<f64>,
+    /// The field each shown column holds (aligned with `headers`; empty when
+    /// the table is not a field schedule, as a bending summary).
+    pub fields: Vec<cc_core::ScheduleField>,
 }
 
 impl Table {
@@ -233,6 +256,10 @@ fn summable(field: ScheduleField) -> bool {
             | ScheduleField::Cost
             | ScheduleField::PileCount
             | ScheduleField::Count
+            | ScheduleField::FloorFinishArea
+            | ScheduleField::WallFinishArea
+            | ScheduleField::CeilingFinishArea
+            | ScheduleField::BaseFinishLength
     )
 }
 
@@ -707,6 +734,14 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             ElementKind::PropertyLine(l) => Value::Length(l.closure(0.0).distance),
             _ => Value::Missing,
         },
+        F::FloorFinishName
+        | F::WallFinishName
+        | F::CeilingFinishName
+        | F::BaseFinishName
+        | F::FloorFinishArea
+        | F::WallFinishArea
+        | F::CeilingFinishArea
+        | F::BaseFinishLength => finish_value(project, geom, e, field),
         F::Number => match &e.kind {
             ElementKind::Room(r) => text(&r.number),
             _ => Value::Missing,
@@ -727,6 +762,70 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             }
             _ => Value::Missing,
         },
+    }
+}
+
+/// Whether a schedule field shows room finishes (and so its table states the
+/// measurement convention).
+fn is_finish_field(field: ScheduleField) -> bool {
+    use ScheduleField as F;
+    matches!(
+        field,
+        F::FloorFinishName
+            | F::WallFinishName
+            | F::CeilingFinishName
+            | F::BaseFinishName
+            | F::FloorFinishArea
+            | F::WallFinishArea
+            | F::CeilingFinishArea
+            | F::BaseFinishLength
+    )
+}
+
+/// The finish definition resolved on `surface` of room element `e`.
+fn resolved_finish<'a>(project: &'a Project, e: &Element, surface: &SurfaceKind) -> Option<&'a FinishDef> {
+    let ElementKind::Room(room) = &e.kind else { return None };
+    let (id, _) = room.finishes.resolved(project, surface)?;
+    project.finish_by_id(id)
+}
+
+/// Finish name and measured quantity cells of a room.
+fn finish_value(project: &Project, geom: &ModelGeometry, e: &Element, field: ScheduleField) -> Value {
+    use ScheduleField as F;
+    let floor = SurfaceKind::floor();
+    let wall = SurfaceKind::wall();
+    let ceiling = SurfaceKind::ceiling();
+    let base = SurfaceKind::base();
+    let (surface, kind) = match field {
+        F::FloorFinishName | F::FloorFinishArea => (&floor, 0u8),
+        F::WallFinishName | F::WallFinishArea => (&wall, 1),
+        F::CeilingFinishName | F::CeilingFinishArea => (&ceiling, 2),
+        F::BaseFinishName | F::BaseFinishLength => (&base, 3),
+        _ => return Value::Missing,
+    };
+    let Some(def) = resolved_finish(project, e, surface) else { return Value::Missing };
+    match field {
+        F::FloorFinishName | F::WallFinishName | F::CeilingFinishName | F::BaseFinishName => {
+            if def.name.is_empty() {
+                Value::Missing
+            } else {
+                Value::Text(def.name.clone())
+            }
+        }
+        _ => {
+            let ElementKind::Room(room) = &e.kind else { return Value::Missing };
+            let Some(q) = cc_geom::finish::room_finish_quantities(project, geom, e, room) else {
+                return Value::Missing;
+            };
+            let (expected_unit, value) = match (kind, field) {
+                (0, F::FloorFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.floor)),
+                (1, F::WallFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.wall)),
+                (2, F::CeilingFinishArea) => (FinishUnit::SquareMetre, Value::Area(q.ceiling)),
+                (3, F::BaseFinishLength) => (FinishUnit::Metre, Value::Length(q.base_length)),
+                _ => return Value::Missing,
+            };
+            if def.unit != expected_unit { Value::Missing } else { value }
+        }
     }
 }
 
@@ -1000,11 +1099,14 @@ pub fn schedule_where(
     };
 
     let system = project.measurement_system();
+    let note = (category == Category::Room && fields.iter().any(|f| is_finish_field(*f)))
+        .then(|| TableNote::FinishMeasurement(project.finish_measurement.clone()));
     Table {
         headers: shown.iter().filter_map(|&i| fields.get(i)).map(|f| f.key_in(system)).collect(),
         rows: out,
         totals,
         summary: None,
+        note,
         caption: None,
         titles: shown
             .iter()
@@ -1013,6 +1115,7 @@ pub fn schedule_where(
         align: shown.iter().map(|&i| formats.get(i).map(|f| f.align).unwrap_or_default()).collect(),
         appearance: def.appearance.clone(),
         sketch_row: None,
+        fields: shown.iter().filter_map(|&i| fields.get(i)).copied().collect(),
     }
 }
 
@@ -1054,11 +1157,14 @@ impl Default for Group {
 /// A total of `field` as the totals row writes it.
 fn format_total(field: ScheduleField, sum: f64) -> String {
     match field {
-        ScheduleField::Length | ScheduleField::CutLength => format::meters(sum),
+        ScheduleField::Length | ScheduleField::CutLength | ScheduleField::BaseFinishLength => format::meters(sum),
         ScheduleField::BarCount | ScheduleField::Count => format::number(sum, 0),
         ScheduleField::Weight => format::quantity(format::Quantity::Mass, sum, 2),
         ScheduleField::Volume | ScheduleField::CutVolume | ScheduleField::FillVolume => format::volume(sum),
-        ScheduleField::Area => format::area(sum),
+        ScheduleField::Area
+        | ScheduleField::FloorFinishArea
+        | ScheduleField::WallFinishArea
+        | ScheduleField::CeilingFinishArea => format::area(sum),
         ScheduleField::Cost => format::money(sum),
         _ => format::number(sum, 2),
     }
@@ -1085,7 +1191,12 @@ pub fn csv_line(cells: &[String]) -> String {
 /// The table as CSV: `;`-separated when the decimal separator is a comma, so
 /// spreadsheets in those locales open it directly. `header` and `cell`
 /// translate keys.
-pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cell) -> String) -> String {
+pub fn to_csv(
+    table: &Table,
+    header: impl Fn(&str) -> String,
+    cell: impl Fn(&Cell) -> String,
+    note: impl Fn(&TableNote) -> String,
+) -> String {
     let header = |key: &str| header(key);
     let mut out = String::new();
     let mut line = |cells: Vec<String>| out.push_str(&csv_line(&cells));
@@ -1105,6 +1216,12 @@ pub fn to_csv(table: &Table, header: impl Fn(&str) -> String, cell: impl Fn(&Cel
         }
         if !t.totals.is_empty() {
             line(t.totals.clone());
+        }
+    }
+    if let Some(n) = &table.note {
+        let text = note(n);
+        if !text.trim().is_empty() {
+            line(vec![text]);
         }
     }
     out
@@ -1199,6 +1316,7 @@ pub fn drawing_split(
     title: &str,
     scale: u32,
     label: &dyn Fn(&str) -> String,
+    note: &dyn Fn(&TableNote) -> String,
     split: Split,
 ) -> crate::Drawing2D {
     let mut d = crate::Drawing2D::default();
@@ -1214,11 +1332,28 @@ pub fn drawing_split(
     let mut x = 0.0;
     let last = chunks.len().saturating_sub(1);
     for (i, range) in chunks.into_iter().enumerate() {
-        let bottom = main.draw(&mut d, table, range, i == last, glam::DVec2::new(x, 0.0), k);
+        let mut bottom = main.draw(&mut d, table, range, i == last, glam::DVec2::new(x, 0.0), k);
         if i == last
             && let (Some(u), Some(under_table)) = (&under, &table.summary)
         {
-            u.draw(&mut d, under_table, 0..u.rows.len(), true, glam::DVec2::new(x, bottom - TABLE_GAP), k);
+            bottom = u.draw(&mut d, under_table, 0..u.rows.len(), true, glam::DVec2::new(x, bottom - TABLE_GAP), k);
+        }
+        if i == last
+            && let Some(n) = &table.note
+        {
+            let text = note(n);
+            if !text.trim().is_empty() {
+                let size = main.look.text_size;
+                let baseline = bottom - TABLE_GAP - size;
+                d.styled_text(
+                    glam::DVec2::new(x, baseline) * k,
+                    text,
+                    size,
+                    (crate::Anchor::LeftBottom, 0.0),
+                    None,
+                    (None, &main.look.font),
+                );
+            }
         }
         x += main.width() + SPLIT_GAP;
     }
@@ -1635,13 +1770,28 @@ mod tests {
             totals: vec!["1".into(), String::new()],
             ..Default::default()
         };
-        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string());
+        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string(), |_| String::new());
         assert_eq!(csv, "A;B\r\n\"x;y\";k\r\n1;\r\n");
         // A table under it follows a blank line and its caption.
         let under = Table { headers: vec!["c"], totals: vec!["2".into()], caption: Some("cap"), ..Default::default() };
         let both = Table { summary: Some(Box::new(under)), ..table };
-        let csv = to_csv(&both, |h| h.to_uppercase(), |c| c.raw().to_string());
+        let csv = to_csv(&both, |h| h.to_uppercase(), |c| c.raw().to_string(), |_| String::new());
         assert!(csv.ends_with("1;\r\n\r\nCAP\r\nC\r\n2\r\n"), "{csv:?}");
+    }
+
+    #[test]
+    fn structured_notes_draw_and_export_through_the_callback() {
+        let table = Table {
+            headers: vec!["a"],
+            rows: vec![Row::new(cc_core::ElementId(1), vec![Cell::Text("x".into())])],
+            note: Some(TableNote::FinishMeasurement(Default::default())),
+            ..Default::default()
+        };
+        assert_eq!(table.note.as_ref().map(TableNote::key), Some("schedule-finish-note"));
+        let csv = to_csv(&table, |h| h.to_string(), |c| c.raw().to_string(), |_| "NOTA".into());
+        assert!(csv.ends_with("NOTA\r\n"), "{csv:?}");
+        let d = drawing_split(&table, "T", 1000, &|k| k.to_string(), &|_| "NOTA".into(), Split::default());
+        assert!(texts(&d).iter().any(|(t, _)| t == "NOTA"));
     }
 
     #[test]
@@ -1676,7 +1826,7 @@ mod tests {
             totals: vec!["-12".into()],
             ..Default::default()
         };
-        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string());
+        let csv = to_csv(&table, |h| h.to_uppercase(), |c| c.raw().to_string(), |_| String::new());
         let row = csv.lines().nth(1).unwrap();
         let cells: Vec<&str> = row.split(';').collect();
         assert_eq!(cells[0], "\"'=1+1\"");
@@ -1720,7 +1870,7 @@ mod tests {
     }
 
     fn drawing(table: &Table, title: &str, scale: u32, label: &dyn Fn(&str) -> String) -> crate::Drawing2D {
-        drawing_split(table, title, scale, label, Split::default())
+        drawing_split(table, title, scale, label, &|_| String::new(), Split::default())
     }
 
     fn plain_table(rows: usize) -> Table {
@@ -1801,7 +1951,7 @@ mod tests {
         let chunks = layout.chunks(split, tail);
         assert_eq!(chunks, [0..per, per..2 * per, 2 * per..2 * per + 9]);
         let (r1, r2) = (format!("r{per}"), format!("r{}", 2 * per));
-        let d = drawing_split(&table, "Title", 1000, &label, split);
+        let d = drawing_split(&table, "Title", 1000, &label, &|_| String::new(), split);
         let all = texts(&d);
         let count = |t: &str| all.iter().filter(|(x, _)| x == t).count();
         assert_eq!(
@@ -1854,7 +2004,14 @@ mod tests {
         let chunks = layout.chunks(Split { max_height: None, columns: Some(50) }, 0.0);
         assert!(chunks.len() <= 12 && chunks.iter().all(|c| !c.is_empty()), "{chunks:?}");
         // An empty schedule draws its header once.
-        let d = drawing_split(&plain_table(0), "T", 100, &label, Split { max_height: Some(1.0), columns: Some(4) });
+        let d = drawing_split(
+            &plain_table(0),
+            "T",
+            100,
+            &label,
+            &|_| String::new(),
+            Split { max_height: Some(1.0), columns: Some(4) },
+        );
         assert_eq!(texts(&d).iter().filter(|(x, _)| x == "T").count(), 1);
     }
 }

@@ -327,13 +327,184 @@ fn persistence_round_trip_and_repair() {
     let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
     let r = add_room(&mut s, "Room");
     run(&mut s, "room_finish_set", json!({"rooms": [r], "surface": "floor", "finish": tile}));
+    run(&mut s, "finish_measurement_set", json!({"opening_threshold": 0.5, "area_basis": "gross"}));
     let text = cc_core::to_ron(s.project()).unwrap();
     assert!(text.contains("finish_types"));
     let back = cc_core::from_ron(&text).unwrap();
     assert_eq!(back.finish_types.len(), 1);
+    assert_eq!(back.finish_measurement.opening_threshold, 0.5);
+    assert_eq!(back.finish_measurement.area_basis.code(), "gross");
     let room = back.elements.get(&ElementId(r)).unwrap();
     let ElementKind::Room(room) = &room.kind else { panic!("room") };
     assert_eq!(room.finishes.resolved(&back, &cc_core::finish::SurfaceKind::floor()).map(|(f, _)| f.0), Some(tile));
+}
+
+/// A 4 x 3 m walled room on the first level, 2.8 m high; returns the room
+/// and the ids of its south, east, north and west walls.
+fn boxed_room(s: &mut Session) -> (u64, [u64; 4]) {
+    let south = id(&run(s, "wall_create", json!({"start": [0, 0], "end": [4, 0], "height": 3.0})));
+    let east = id(&run(s, "wall_create", json!({"start": [4, 0], "end": [4, 3], "height": 3.0})));
+    let north = id(&run(s, "wall_create", json!({"start": [4, 3], "end": [0, 3], "height": 3.0})));
+    let west = id(&run(s, "wall_create", json!({"start": [0, 3], "end": [0, 0], "height": 3.0})));
+    let room = id(&run(s, "room_create", json!({"point": [2.0, 1.5], "height": 2.8, "name": "Room"})));
+    (room, [south, east, north, west])
+}
+
+fn close(a: f64, b: f64, what: &str) {
+    assert!((a - b).abs() < 1e-6, "{what}: {a} != {b}");
+}
+
+#[test]
+fn derived_quantities_measurement_schedule_and_index() {
+    cc_engine::i18n::set_language(cc_engine::i18n::Language::En);
+    let mut s = Session::default();
+    let (room, [south, ..]) = boxed_room(&mut s);
+    let door = id(&run(&mut s, "door_create", json!({"wall": south, "offset": 1.0})));
+    let (door_w, door_h) = {
+        let p = s.project();
+        let e = p.element(cc_core::ElementId(door)).unwrap();
+        p.element_type(e.type_id).unwrap().opening_size().unwrap()
+    };
+
+    // Finishes with different units, and a scheme assigned to the room.
+    let tile = id(&run(
+        &mut s,
+        "finish_create",
+        json!({ "name": "Tile", "description": "Ceramic tile", "surface": "floor", "unit": "square_metre"}),
+    ));
+    let ceiling =
+        id(&run(&mut s, "finish_create", json!({ "name": "Gypsum", "surface": "ceiling", "unit": "square_metre"})));
+    let paint = id(&run(&mut s, "finish_create", json!({ "name": "Paint", "surface": "wall", "unit": "square_metre"})));
+    let skirting = id(&run(&mut s, "finish_create", json!({ "name": "Skirting", "surface": "base", "unit": "metre"})));
+    let scheme = id(&run(
+        &mut s,
+        "finish_scheme_create",
+        json!({ "name": "Standard", "surfaces": {"floor": tile, "ceiling": ceiling, "wall": paint, "base": skirting}}),
+    ));
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "scheme": scheme}));
+
+    // Net room geometry as built.
+    let boundary = {
+        let geom = s.geometry();
+        geom.rooms.get(&cc_core::ElementId(room)).cloned().unwrap()
+    };
+    let net_area = cc_geom::polygon::area(&boundary);
+    let perimeter = cc_geom::polygon::perimeter(&boundary);
+    let height = 2.8;
+    let wall_net = perimeter * height - door_w * door_h.min(height);
+    let base_net = perimeter - door_w;
+
+    // Measurement convention defaults: net, all openings deducted, doors deducted from base.
+    let m = run(&mut s, "finish_measurement_get", json!({}));
+    assert_eq!(m["area_basis"], "net");
+    assert_eq!(m["opening_threshold"], 0.0);
+    assert!(m.get("base_height").is_none() && m.get("wet_area_height").is_none(), "{m}");
+
+    let index = run(&mut s, "finish_index", json!({}));
+    let total_of = |name: &str| {
+        index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == name).unwrap()["total"].as_f64().unwrap()
+    };
+    close(total_of("Tile"), net_area, "floor");
+    close(total_of("Gypsum"), net_area, "ceiling");
+    close(total_of("Paint"), wall_net, "wall");
+    close(total_of("Skirting"), base_net, "base");
+    let t1 = index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Tile").unwrap();
+    assert_eq!(t1["rooms"][0]["room"], room);
+    assert_eq!(t1["rooms"][0]["surface"], "floor");
+
+    // The room schedule shows finish names, quantified cells and the basis note.
+    let view = id(&run(&mut s, "view_create", json!({"kind": "schedule", "category": "room"})));
+    run(
+        &mut s,
+        "schedule_set",
+        json!({"view": view, "fields": [
+            "Number", "FloorFinishName", "WallFinishName", "CeilingFinishName", "BaseFinishName",
+            "FloorFinishArea", "WallFinishArea", "CeilingFinishArea", "BaseFinishLength"
+        ]}),
+    );
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert!(table["note"].as_str().unwrap().contains("area basis net"), "{table}");
+    let cells: Vec<String> =
+        table["rows"][0]["cells"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+    assert_eq!(&cells[1..5], &["Tile", "Paint", "Gypsum", "Skirting"]);
+    assert_eq!(cells[5], cc_views::format::area(net_area));
+    assert_eq!(cells[6], cc_views::format::area(wall_net));
+    assert_eq!(cells[7], cc_views::format::area(net_area));
+    assert_eq!(cells[8], cc_views::format::meters(base_net));
+    // Base length follows the project's length unit (feet and inches here).
+    run(&mut s, "units_set", json!({"preset": "imperial"}));
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    let cells: Vec<String> =
+        table["rows"][0]["cells"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+    let base = cc_views::format::length_with(&s.project().units, cc_views::format::current().1, base_net);
+    assert_eq!(cells[8], base);
+    assert!(base.contains('\''), "{base}");
+    run(&mut s, "units_set", json!({"preset": "metric"}));
+    // Grouping by the wall finish gives a footer subtotal equal to the measured wall area.
+    run(
+        &mut s,
+        "schedule_set",
+        json!({"view": view, "sorting": [{"field": "WallFinishName", "header": true, "footer": true}], "totals": true}),
+    );
+    let grouped = run(&mut s, "schedule_table", json!({"view": view}));
+    let footer = grouped["rows"].as_array().unwrap().iter().find(|r| r["footer"] == json!(true)).unwrap();
+    assert_eq!(footer["cells"][6], cc_views::format::area(wall_net));
+
+    // Raising the opening threshold above the door stops its deduction.
+    run(&mut s, "finish_measurement_set", json!({"opening_threshold": 100.0}));
+    let index = run(&mut s, "finish_index", json!({}));
+    let wall_total =
+        index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Paint").unwrap()["total"].as_f64().unwrap();
+    close(wall_total, perimeter * height, "wall without deductions");
+    // Gross area basis enlarges floor and ceiling.
+    run(&mut s, "finish_measurement_set", json!({"area_basis": "gross", "opening_threshold": 0.0}));
+    let index = run(&mut s, "finish_index", json!({}));
+    let floor_total =
+        index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Tile").unwrap()["total"].as_f64().unwrap();
+    assert!(floor_total > net_area + 1e-6, "{floor_total} <= {net_area}");
+    // Assignment changes do not change quantities of other surfaces; measurement edits undo atomically.
+    let depth = s.doc.undo_depth();
+    run(&mut s, "finish_measurement_set", json!({"deduct_doors_from_base": false}));
+    assert_eq!(s.doc.undo_depth(), depth + 1);
+    run(&mut s, "undo", json!({}));
+    assert_eq!(run(&mut s, "finish_measurement_get", json!({}))["deduct_doors_from_base"], true);
+
+    // The schedule note follows the project's area unit and decimals.
+    run(&mut s, "units_set", json!({"values": {"area": {"unit": "SquareFoot", "decimals": 3}}}));
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    let note = table["note"].as_str().unwrap().to_string();
+    let area = cc_views::format::area_with(&s.project().units, cc_views::format::current().1, 0.0);
+    assert!(area.ends_with("ft²"), "{area}");
+    assert!(note.contains(&format!("openings over {area} deducted from walls")), "{note}");
+}
+
+#[test]
+fn measurement_validation_and_unmeasured_room() {
+    let mut s = Session::default();
+    assert!(
+        fails(&mut s, "finish_measurement_set", json!({"opening_threshold": -1.0}))
+            .message
+            .contains("invalid_measurement")
+    );
+    assert!(fails(&mut s, "finish_measurement_set", json!({"base_height": 0.1})).message.contains("base_height"));
+    assert!(
+        fails(&mut s, "finish_measurement_set", json!({"wet_area_height": 2.4})).message.contains("wet_area_height")
+    );
+
+    // A room without a boundary is unmeasured (no quantity, never zero).
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let room = add_room(&mut s, "Open");
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "floor", "finish": tile}));
+    let index = run(&mut s, "finish_index", json!({}));
+    let t1 = &index["finishes"][0];
+    assert!(t1["total"].is_null(), "{t1}");
+    assert_eq!(t1["rooms"][0]["unmeasured"], true);
+    assert!(t1["rooms"][0]["quantity"].is_null());
+    let view = id(&run(&mut s, "view_create", json!({"kind": "schedule", "category": "room"})));
+    run(&mut s, "schedule_set", json!({"view": view, "fields": ["Number", "FloorFinishName", "FloorFinishArea"]}));
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    let row = table["rows"].as_array().unwrap().iter().find(|r| r["cells"][1] == "Tile").unwrap();
+    assert_eq!(row["cells"][2], "");
 }
 
 #[test]
@@ -781,4 +952,133 @@ fn scheme_errors_name_the_problem() {
     assert!(err.message.contains("invalid_scheme"), "{}", err.message);
     let err = fails(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {"wall": tile}}));
     assert!(err.message.contains("wrong_surface"), "{}", err.message);
+}
+
+#[test]
+fn finish_measurement_note_is_localized_in_tables_csv_and_drawings() {
+    use cc_engine::i18n::{Language, finish_measurement_note, set_language};
+    let mut s = Session::default();
+    let view = id(&run(&mut s, "view_create", json!({"kind": "schedule", "category": "room"})));
+    run(&mut s, "schedule_set", json!({"view": view, "fields": ["Number", "FloorFinishName"]}));
+    run(
+        &mut s,
+        "finish_measurement_set",
+        json!({
+            "area_basis": "gross",
+            "opening_threshold": 0.5,
+            "deduct_openings_from_walls": true,
+            "deduct_doors_from_base": false,
+        }),
+    );
+    run(&mut s, "units_set", json!({"values": {"area": {"unit": "SquareFoot", "decimals": 3}}}));
+
+    set_language(Language::En);
+    let comma = cc_views::format::current().1;
+    let expected = finish_measurement_note(&s.project().finish_measurement, &s.project().units, comma);
+    assert_eq!(
+        expected,
+        "Finish quantities: area basis gross; openings over 5.382 ft² deducted from walls; no door deductions from base"
+    );
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert_eq!(table["note"], expected);
+
+    set_language(Language::PtBr);
+    let comma = cc_views::format::current().1;
+    let expected_pt = finish_measurement_note(&s.project().finish_measurement, &s.project().units, comma);
+    assert!(expected_pt.contains("base de área bruta"), "{expected_pt}");
+    assert!(expected_pt.contains("vãos acima de 5,382 ft² descontados das paredes"), "{expected_pt}");
+    assert!(expected_pt.contains("sem desconto de portas do rodapé"), "{expected_pt}");
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert_eq!(table["note"], expected_pt);
+
+    // CSV export writes the localized note line.
+    let path = std::env::temp_dir().join(format!("ccad-finishes-note-{}.csv", std::process::id()));
+    run(&mut s, "schedule_export_csv", json!({"view": view, "path": path}));
+    let csv = std::fs::read_to_string(&path).unwrap_or_default();
+    let _ = std::fs::remove_file(&path);
+    assert!(csv.contains(&expected_pt), "{csv}");
+
+    // Drawn schedules (views, sheets and exports) draw the localized note too.
+    let drawing = s.drawing(cc_core::ViewId(view)).expect("schedule drawing");
+    let texts: Vec<&str> = drawing
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            cc_views::Prim::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(texts.contains(&expected_pt.as_str()), "{texts:?}");
+    set_language(Language::En);
+}
+
+#[test]
+fn a_scheme_needs_a_surface() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let err = fails(&mut s, "finish_scheme_create", json!({ "name": "Empty", "surfaces": {}}));
+    assert!(err.message.contains("invalid_scheme"), "{}", err.message);
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({ "name": "Standard", "surfaces": {"floor": tile}})));
+    let err = fails(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {}}));
+    assert!(err.message.contains("invalid_scheme"), "{}", err.message);
+    let listed = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(listed["schemes"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["schemes"][0]["surfaces"]["floor"]["name"], "Tile");
+}
+
+#[test]
+fn finish_replacement_updates_schemes_and_following_rooms() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let vinyl =
+        id(&run(&mut s, "finish_create", json!({ "name": "Vinyl", "surface": "floor", "unit": "square_metre"})));
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({ "name": "Standard", "surfaces": {"floor": tile}})));
+    let r = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [r], "scheme": scheme}));
+    let replaced = run(&mut s, "finish_delete", json!({"finish": tile, "replace_with": vinyl}));
+    assert_eq!(replaced["replaced_with"], vinyl);
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(list["schemes"][0]["surfaces"]["floor"]["id"], vinyl);
+    let get = run(&mut s, "element_get", json!({"id": r}));
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"], vinyl);
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["source"], "scheme");
+}
+
+#[test]
+fn room_finishing_schedule_template_lists_finish_fields() {
+    let mut s = Session::default();
+    let out = run(&mut s, "room_finishing_schedule_create", json!({}));
+    let view = id(&out);
+    let view = cc_core::ViewId(view);
+    let v = s.project().view(view).unwrap();
+    assert_eq!(v.name, cc_engine::i18n::tr("default-room-finishing-schedule-name"));
+    let cc_core::ViewKind::Schedule { category, def } = &v.kind else { panic!("a schedule") };
+    assert_eq!(*category, Category::Room);
+    assert_eq!(
+        def.fields,
+        vec![
+            cc_core::ScheduleField::Number,
+            cc_core::ScheduleField::Name,
+            cc_core::ScheduleField::Level,
+            cc_core::ScheduleField::FloorFinishName,
+            cc_core::ScheduleField::FloorFinishArea,
+            cc_core::ScheduleField::WallFinishName,
+            cc_core::ScheduleField::WallFinishArea,
+            cc_core::ScheduleField::CeilingFinishName,
+            cc_core::ScheduleField::CeilingFinishArea,
+            cc_core::ScheduleField::BaseFinishName,
+            cc_core::ScheduleField::BaseFinishLength,
+        ]
+    );
+    let get = run(&mut s, "schedule_get", json!({"view": view.0}));
+    assert_eq!(get["fields"][3], "FloorFinishName");
+    assert_eq!(get["fields"][10], "BaseFinishLength");
+    let named = run(&mut s, "room_finishing_schedule_create", json!({"name": "Finishes"}));
+    let Some(cc_core::ViewKind::Schedule { category, def }) =
+        s.project().view(cc_core::ViewId(id(&named))).map(|v| &v.kind)
+    else {
+        panic!("a schedule");
+    };
+    assert_eq!(*category, Category::Room);
+    assert_eq!(def.fields.len(), 11);
 }

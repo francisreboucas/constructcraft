@@ -61,8 +61,8 @@ pub use legend::legend;
 pub use plan::{is_structural, plan, plan_of, section_far_line, section_pieces};
 pub use projected::{Frame, Look, axonometric, elevation, section, view_frame, with_stop};
 pub use schedule::{
-    Cell, Row, SPLIT_GAP, Split as ScheduleSplit, Table, csv_line, field_value, schedule, schedule_where, to_csv,
-    totaled_by_default,
+    Cell, Row, SPLIT_GAP, Split as ScheduleSplit, Table, TableNote, csv_line, field_value, schedule, schedule_where,
+    to_csv, totaled_by_default,
 };
 pub use shadow::{Catch as ShadowCatch, Indoors, Shadows, Skip as ShadowSkip, Storey};
 /// A schedule view's table drawn for a sheet (the elements its phase and
@@ -74,6 +74,7 @@ pub fn schedule_on_sheet(
     view: &View,
     split: schedule::Split,
     label: &dyn Fn(&str) -> String,
+    note: &dyn Fn(&TableNote) -> String,
 ) -> Option<Drawing2D> {
     let ViewKind::Schedule { category, def } = &view.kind else { return None };
     let phase = graphics::PhaseView::of(project, view);
@@ -81,7 +82,7 @@ pub fn schedule_on_sheet(
     let table = schedule::schedule_where(project, geom, *category, def, &mut |e| {
         project.option_shows(e, &options) && phase.as_ref().is_none_or(|ph| ph.shows(project, e))
     });
-    Some(schedule::drawing_split(&table, &view.name, view.scale, label, split))
+    Some(schedule::drawing_split(&table, &view.name, view.scale, label, note, split))
 }
 
 pub use sheet::{
@@ -95,7 +96,7 @@ use cc_geom::ModelGeometry;
 /// Drawing for any graphical view (`None` for schedules and sheets), with
 /// the headings of diagrams left as their translation keys.
 pub fn generate(project: &Project, geom: &ModelGeometry, view: &View) -> Option<Drawing2D> {
-    generate_labeled(project, geom, view, &|key| key.to_string())
+    generate_labeled(project, geom, view, &|key| key.to_string(), &|note| note.key().to_string())
 }
 
 /// Drawing for any graphical view, with the view's graphics applied;
@@ -105,8 +106,9 @@ pub fn generate_labeled(
     geom: &ModelGeometry,
     view: &View,
     label: &dyn Fn(&str) -> String,
+    note: &dyn Fn(&TableNote) -> String,
 ) -> Option<Drawing2D> {
-    generate_temporary(project, geom, view, label, None)
+    generate_temporary(project, geom, view, label, note, None)
 }
 
 /// Reveal Hidden's color on what the view's graphics leave as it is: the
@@ -139,6 +141,7 @@ pub fn generate_temporary(
     geom: &ModelGeometry,
     view: &View,
     label: &dyn Fn(&str) -> String,
+    note: &dyn Fn(&TableNote) -> String,
     temporary: Option<&cc_core::TemporaryVisibility>,
 ) -> Option<Drawing2D> {
     // Reveal Hidden draws the marks hidden in the view too, in its color.
@@ -276,7 +279,7 @@ pub fn generate_temporary(
         ViewKind::Drafting { .. } => Drawing2D::default(),
         ViewKind::Diagram { panel } => diagram::panel_diagram(project, geom, *panel, view.scale, label),
         // A schedule draws as a table, for sheets: the elements its phase shows.
-        ViewKind::Schedule { .. } => schedule_on_sheet(project, geom, view, schedule::Split::default(), label)?,
+        ViewKind::Schedule { .. } => schedule_on_sheet(project, geom, view, schedule::Split::default(), label, note)?,
         ViewKind::Sheet { .. } => return None,
     };
     // Imported CAD drawings, under everything (not in 3D views or diagrams).

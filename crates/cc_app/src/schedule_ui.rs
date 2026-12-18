@@ -1,15 +1,19 @@
 //! Schedule (table) view, its definition dialog (fields, filter, sorting and
 //! grouping, formatting, appearance) and CSV export.
 
+use crate::actions;
 use crate::dialog::{Dialog, session};
 use crate::i18n::tr;
 use crate::state::AppState;
 use crate::t;
 use crate::theme::{self, PALETTE};
+use cc_core::finish::SurfaceKind;
 use cc_core::graphics::FilterOp;
 use cc_core::{
-    Category, ColumnAlign, ColumnFormat, ScheduleDef, ScheduleField, ScheduleFilter, SortLevel, ViewId, ViewKind,
+    Category, ColumnAlign, ColumnFormat, ElementId, ElementKind, ScheduleDef, ScheduleField, ScheduleFilter, SortLevel,
+    ViewId, ViewKind,
 };
+use cc_engine::commands::finishes as finish_cmd;
 use cc_views::Cell;
 use egui::{Context, RichText, Ui};
 use std::collections::BTreeSet;
@@ -71,9 +75,10 @@ fn cell_text(cell: &Cell) -> String {
 
 pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
     let Some(view) = state.project().view(view_id).cloned() else { return };
-    if !matches!(view.kind, ViewKind::Schedule { .. }) {
-        return;
-    }
+    let editable = match &view.kind {
+        ViewKind::Schedule { category, def } => *category == Category::Room && !def.collapse,
+        _ => return,
+    };
     // The elements the schedule's phase and phase filter show.
     let table = state.session.schedule(view_id).unwrap_or_default();
 
@@ -162,6 +167,13 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
                     row_cells(ui, &widths, row_height, stripe, |ui, i| {
                         let Some(cell) = row.cells.get(i) else { return };
                         let text = cell_text(cell);
+                        if editable
+                            && let Some(field) = table.fields.get(i).copied()
+                            && let Some(surface) = finish_field_surface(field)
+                            && finish_cell(ui, state, view_id, row.element, surface, field, &text, selected)
+                        {
+                            return;
+                        }
                         let text = if text.is_empty() && i == 0 { "—".to_string() } else { text };
                         clicked |= ui.selectable_label(selected, text).clicked();
                     });
@@ -171,7 +183,115 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
                 }
             });
         });
+        if let Some(note) = &table.note {
+            let text =
+                crate::i18n::table_note_text(note, &state.project().units, crate::i18n::language().decimal_comma());
+            if !text.trim().is_empty() {
+                ui.add_space(6.0);
+                ui.label(RichText::new(text).size(11.5).color(PALETTE.text_muted));
+            }
+        }
     });
+}
+
+/// The surface whose finish name column `field` shows.
+fn finish_field_surface(field: ScheduleField) -> Option<SurfaceKind> {
+    match field {
+        ScheduleField::FloorFinishName => Some(SurfaceKind::floor()),
+        ScheduleField::WallFinishName => Some(SurfaceKind::wall()),
+        ScheduleField::CeilingFinishName => Some(SurfaceKind::ceiling()),
+        ScheduleField::BaseFinishName => Some(SurfaceKind::base()),
+        _ => None,
+    }
+}
+
+/// A room schedule's finish name cell: the searchable picker filtered to
+/// `surface`. Picking a finish runs `room_finish_set` (an override under a
+/// scheme); clearing runs `room_finish_clear`. Returns false when the row is
+/// not a room, so the caller draws the plain cell.
+#[allow(clippy::too_many_arguments)]
+fn finish_cell(
+    ui: &mut Ui,
+    state: &mut AppState,
+    view_id: ViewId,
+    room_id: ElementId,
+    surface: SurfaceKind,
+    field: ScheduleField,
+    text: &str,
+    selected: bool,
+) -> bool {
+    let (shown, options, clear, current, has_direct, hover) = {
+        let p = state.project();
+        let Some(ElementKind::Room(room)) = p.element(room_id).map(|e| &e.kind) else {
+            return false;
+        };
+        let resolved = room.finishes.resolved(p, &surface);
+        let def = resolved.and_then(|(id, _)| p.finish_by_id(id));
+        let shown = match def {
+            Some(_) if text.is_empty() => "—".to_string(),
+            Some(_) => text.to_string(),
+            None => t!("fm-not-set"),
+        };
+        let hover = def.map(|d| d.description.clone()).unwrap_or_default();
+        let has_direct = room.finishes.surfaces.contains_key(&surface);
+        let clear = has_direct.then(|| {
+            let label = if room.finishes.scheme.is_some() { t!("fm-palette-use-scheme") } else { t!("fm-not-set") };
+            (label, false)
+        });
+        let options = crate::finish_picker::finish_options(p, &surface);
+        let current = resolved.map(|(id, _)| id);
+        (shown, options, clear, current, has_direct, hover)
+    };
+    let combo_id = egui::Id::new(("schedule-finish-combo", view_id.0, room_id.0, surface.as_str(), field));
+    let search_id = egui::Id::new(("schedule-finish-search", view_id.0, room_id.0, surface.as_str(), field));
+    let clear_ref = clear.as_ref().map(|(label, selected)| (label.as_str(), *selected));
+    let label = crate::properties::field_label(field);
+    let outcome = ui
+        .scope(|ui| {
+            crate::finish_picker::flat_cell(ui, selected);
+            ui.spacing_mut().button_padding = egui::vec2(4.0, 1.0);
+            crate::finish_picker::picker(
+                ui,
+                combo_id,
+                search_id,
+                &label,
+                &shown,
+                clear_ref,
+                &options,
+                current,
+                &hover,
+                "fm-palette-no-finishes",
+            )
+        })
+        .inner;
+    if outcome.clicked || outcome.choice.is_some() {
+        state.selection = BTreeSet::from([room_id]);
+    }
+    let Some(choice) = outcome.choice else { return true };
+    match choice {
+        Some(id) => {
+            if current != Some(id) {
+                actions::run_command(
+                    state,
+                    finish_cmd::RoomFinishSet {
+                        rooms: vec![room_id.0],
+                        surface: Some(surface.as_str().to_string()),
+                        finish: Some(id.0),
+                        scheme: None,
+                    },
+                );
+            }
+        }
+        None => {
+            if has_direct {
+                actions::run_command(
+                    state,
+                    finish_cmd::RoomFinishClear { rooms: vec![room_id.0], surface: Some(surface.as_str().to_string()) },
+                );
+            }
+        }
+    }
+    true
 }
 
 /// Space between columns and between rows of the table.

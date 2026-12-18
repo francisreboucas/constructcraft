@@ -9,7 +9,8 @@ use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use crate::t;
 use cc_core::{
-    Category, ColumnFormat, ScheduleAppearance, ScheduleDef, ScheduleField, ScheduleFilter, SortLevel, ViewId, ViewKind,
+    Category, ColumnFormat, ScheduleAppearance, ScheduleDef, ScheduleField, ScheduleFilter, SortLevel, View, ViewId,
+    ViewKind,
 };
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -254,5 +255,48 @@ impl Command for ScheduleSet {
         let mut out = def_json(category, &def);
         out["view"] = json!(id.0);
         Ok(out)
+    }
+}
+
+/// Create the ready-made Room Finishing Schedule: a Room schedule with the
+/// room number, name and level, then each surface's finish name and measured
+/// quantity (floor, wall, ceiling areas and base length), with the finish
+/// measurement note. Like any schedule it is placed on sheets, exported and
+/// written to CSV; `schedule_set` changes its fields, grouping, sorting,
+/// totals and formatting later. Returns the new view.
+#[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
+pub struct RoomFinishingScheduleCreate {
+    /// View name (default: the language's).
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+impl Command for RoomFinishingScheduleCreate {
+    const NAME: &'static str = "room_finishing_schedule_create";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        use ScheduleField as F;
+        let fields = vec![
+            F::Number,
+            F::Name,
+            F::Level,
+            F::FloorFinishName,
+            F::FloorFinishArea,
+            F::WallFinishName,
+            F::WallFinishArea,
+            F::CeilingFinishName,
+            F::CeilingFinishArea,
+            F::BaseFinishName,
+            F::BaseFinishLength,
+        ];
+        let def = ScheduleDef { fields, ..Default::default() };
+        let name =
+            self.name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| t!("default-room-finishing-schedule-name"));
+        let id = edit(s, t!("tx-new-view"), |e| {
+            let id = ViewId(e.alloc_id());
+            Ok(e.add_view(View::new(id, name, 1, ViewKind::Schedule { category: Category::Room, def })))
+        })?;
+        Ok(super::views::view_out(s, id))
     }
 }
