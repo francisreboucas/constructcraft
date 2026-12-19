@@ -1143,16 +1143,18 @@ impl Command for FinishIndex {
                         continue;
                     }
                     let quantities = *quantities;
-                    let quantity = quantities.and_then(|q| match (def.unit, surface.as_str()) {
-                        (FinishUnit::SquareMetre, SurfaceKind::FLOOR) => Some(q.floor),
-                        (FinishUnit::SquareMetre, SurfaceKind::WALL) => Some(q.wall),
-                        (FinishUnit::SquareMetre, SurfaceKind::CEILING) => Some(q.ceiling),
-                        (FinishUnit::Metre, SurfaceKind::BASE) => Some(q.base_length),
-                        (FinishUnit::Each, _) => Some(1.0),
-                        _ => None,
-                    });
+                    let quantity = quantities
+                        .and_then(|q| match (def.unit, surface.as_str()) {
+                            (FinishUnit::SquareMetre, SurfaceKind::FLOOR) => Some(q.floor),
+                            (FinishUnit::SquareMetre, SurfaceKind::WALL) => Some(q.wall),
+                            (FinishUnit::SquareMetre, SurfaceKind::CEILING) => Some(q.ceiling),
+                            (FinishUnit::Metre, SurfaceKind::BASE) => Some(q.base_length),
+                            (FinishUnit::Each, _) => Some(1.0),
+                            _ => None,
+                        })
+                        .filter(|q| q.is_finite());
                     let unmeasured = quantity.is_none();
-                    if let Some(q) = quantity.filter(|q| q.is_finite()) {
+                    if let Some(q) = quantity {
                         total += q;
                         measured += 1;
                     }

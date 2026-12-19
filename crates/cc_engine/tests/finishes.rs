@@ -1130,3 +1130,23 @@ fn finish_index_counts_custom_surfaces_without_calling_them_unmeasured() {
     assert_eq!(finish["rooms"][0]["unmeasured"], false, "{finish}");
     assert_eq!(finish["unmeasured"], 0, "{finish}");
 }
+
+#[test]
+fn finish_index_treats_non_finite_quantities_as_unmeasured() {
+    let mut s = Session::default();
+    let (room, _) = boxed_room(&mut s);
+    paint_and_skirting(&mut s, room);
+    // A huge finite height overflows the wall area to infinity (hostile-file case).
+    s.doc.edit("overflowing room height", |e| {
+        if let Some(ElementKind::Room(room)) = e.element_mut(ElementId(room)).map(|el| &mut el.kind) {
+            room.height = f64::MAX;
+        }
+    });
+    let index = run(&mut s, "finish_index", json!({}));
+    let paint = index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == "Paint").unwrap();
+    let usage = &paint["rooms"][0];
+    assert!(usage["quantity"].is_null(), "{paint}");
+    assert_eq!(usage["unmeasured"], true, "{paint}");
+    assert!(paint["total"].is_null(), "{paint}");
+    assert_eq!(paint["unmeasured"], 1, "{paint}");
+}
