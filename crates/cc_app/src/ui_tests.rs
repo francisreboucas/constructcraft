@@ -3453,6 +3453,7 @@ fn several_walls_share_constraints_and_identity_data() {
             params: Some(top),
             mark: None,
             comments: None,
+            parameters: None,
         })
         .unwrap();
     let free = serde_json::json!({ "top": "Unconnected", "height": 2.5 });
@@ -3464,6 +3465,7 @@ fn several_walls_share_constraints_and_identity_data() {
             params: Some(free),
             mark: None,
             comments: None,
+            parameters: None,
         })
         .unwrap();
     let heights: Vec<f64> = walls

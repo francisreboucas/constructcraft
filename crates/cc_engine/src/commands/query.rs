@@ -127,12 +127,18 @@ pub(crate) fn type_json(s: &Session, id: cc_core::ElementTypeId) -> Option<Value
         o.insert("series".into(), json!(code));
     }
     super::pipes::type_derived(s.project(), t, &mut derived);
+    // Project parameters show by name in `parameters`, not by id in `info`.
+    let mut info = to_json(&t.info);
+    if let Some(o) = info.as_object_mut() {
+        o.remove("params");
+    }
     let mut out = json!({
         "id": t.id.0,
         "name": t.name,
         "category": refs::category_name(t.category()),
         "params": params,
-        "info": to_json(&t.info),
+        "info": info,
+        "parameters": super::parameters::values_json(s.project(), t.category(), true, &t.info.params),
     });
     if let (false, Some(o)) = (derived.is_empty(), out.as_object_mut()) {
         o.insert("derived".into(), Value::Object(derived));
@@ -433,6 +439,7 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
         }
     }
     let pinned = p.is_pinned(id);
+    let parameters = super::parameters::values_json(p, e.category(), false, &e.params);
     let (phase_created, phase_demolished) = super::phases::element_phases_json(p, &e);
     let design_option = super::design_options::option_ref_json(p, e.design_option);
     let joined_with: Vec<u64> = p.joined_with(id).map(|j| j.0).collect();
@@ -630,6 +637,7 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
         "joined_with": joined_with,
         "group": group,
         "params": params,
+        "parameters": parameters,
         "derived": derived,
     }))
 }

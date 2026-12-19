@@ -28,6 +28,22 @@ fn json<T: serde::Serialize>(v: &T) -> serde_json::Value {
     serde_json::to_value(v).unwrap_or_default()
 }
 
+/// The project parameter values that differ from `old` to `new`, by
+/// parameter id: the new value, or null for one taken away.
+fn params_diff(
+    old: &cc_core::parameter::ParamValues,
+    new: &cc_core::parameter::ParamValues,
+) -> serde_json::Map<String, serde_json::Value> {
+    let ids: std::collections::BTreeSet<_> = old.keys().chain(new.keys()).copied().collect();
+    ids.into_iter()
+        .filter(|id| old.get(id) != new.get(id))
+        .map(|id| {
+            let v = new.get(&id).map_or(serde_json::Value::Null, cc_engine::commands::parameters::value_json);
+            (id.0.to_string(), v)
+        })
+        .collect()
+}
+
 /// Change elements `ids` at once (`elements_set`): a new `level` and the
 /// same `params` merged into each, in one undo step per `key`.
 pub fn elements(
@@ -43,6 +59,7 @@ pub fn elements(
         params,
         mark: None,
         comments: None,
+        parameters: None,
     };
     run(state, key, command)
 }
@@ -56,8 +73,14 @@ pub fn elements_identity(
     mark: Option<String>,
     comments: Option<String>,
 ) -> bool {
-    let command =
-        edit::ElementsSet { ids: ids.iter().map(|id| id.0).collect(), level: None, params: None, mark, comments };
+    let command = edit::ElementsSet {
+        ids: ids.iter().map(|id| id.0).collect(),
+        level: None,
+        params: None,
+        mark,
+        comments,
+        parameters: None,
+    };
     run(state, key, command)
 }
 
@@ -76,6 +99,7 @@ pub fn element(state: &mut AppState, id: ElementId, key: Option<u64>, f: impl Fn
         mark: (new.mark != old.mark).then_some(new.mark),
         comments: (new.comments != old.comments).then_some(new.comments),
         params: (new.kind != old.kind).then(|| cc_engine::element_params_patch(&old.kind, &new.kind)),
+        parameters: (new.params != old.params).then(|| params_diff(&old.params, &new.params)),
     };
     run(state, key, command)
 }
@@ -97,16 +121,21 @@ pub fn element_type(
         type_ref: Ref::Id(id.0),
         name: (new.name != old.name).then_some(new.name),
         params: (new.data != old.data).then(|| cc_engine::params_patch(&old.data, &new.data)),
-        info: (new.info != old.info).then(|| {
+        // Project parameter values go by `parameters`, not in `info`.
+        info: (cc_core::TypeInfo { params: Default::default(), ..new.info.clone() }
+            != cc_core::TypeInfo { params: Default::default(), ..old.info.clone() })
+        .then(|| {
             let mut info = json(&new.info);
             // An empty coarse fill is left out of the type's data: sent anyway, so clearing it clears it.
             if let Some(o) = info.as_object_mut() {
                 o.insert("coarse_fill".into(), json(&new.info.coarse_fill));
+                o.remove("params");
             }
             info
         }),
         renames: Vec::new(),
         coarse_fill: None,
+        parameters: (new.info.params != old.info.params).then(|| params_diff(&old.info.params, &new.info.params)),
     };
     run(state, key, command)
 }

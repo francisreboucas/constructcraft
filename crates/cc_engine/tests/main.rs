@@ -83,6 +83,7 @@ mod plan_view_depth;
 mod plugin_data;
 mod plugin_scope;
 mod profiles;
+mod project_parameters;
 mod project_templates;
 mod property_lines;
 mod rebar_3d_view;
