@@ -604,6 +604,17 @@ impl Command for ViewSet {
                 cc_core::MAX_VIEW_DEPTH
             )));
         }
+        // A 3D view's section box within its limits.
+        if let Some(ViewKind::ThreeD { section_box: Some(b), .. }) = &kind
+            && !b.is_valid()
+        {
+            return Err(EngineError::invalid(format!(
+                "a section_box's half sizes are {} to {} m, its center within {} m of the origin and its rotation -180 to 180 degrees",
+                cc_core::section_box::MIN_HALF,
+                cc_core::section_box::MAX_EXTENT,
+                cc_core::section_box::MAX_EXTENT
+            )));
+        }
         // A schedule's definition within its limits.
         if let Some(ViewKind::Schedule { def, .. }) = &kind
             && let Some(message) = def.check()

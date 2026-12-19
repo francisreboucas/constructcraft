@@ -3118,6 +3118,7 @@ why-select-cad = ເລືອກແບບແຕ້ມນຳເຂົ້າໜຶ
 default-callout-name = ລາຍລະອຽດ { $n }
 tx-create-callout = ສ້າງເຄື່ອງໝາຍລາຍລະອຽດ
 tx-remove-callout = ລຶບເຄື່ອງໝາຍລາຍລະອຽດ
+tx-section-box = ກ່ອງຕັດ
 msg-callout-parent = ເຄື່ອງໝາຍລາຍລະອຽດໃສ່ໃນແຜນຜັງ, ແຜນຜັງເພດານ, ຮູບຕັດ ແລະ ຮູບດ້ານ.
 msg-callout-taken = ມຸມມອງແບບຮ່າງນີ້ມີເຄື່ອງໝາຍລາຍລະອຽດແລ້ວ.
 msg-callout-needs-rect = ເຄື່ອງໝາຍລາຍລະອຽດຕ້ອງມີສີ່ຫຼ່ຽມຂອງມັນ.

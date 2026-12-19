@@ -3117,6 +3117,7 @@ why-select-cad = Виберіть одне імпортоване креслен
 default-callout-name = Деталь { $n }
 tx-create-callout = Створити виноску деталі
 tx-remove-callout = Видалити виноску деталі
+tx-section-box = Рамка перерізу
 msg-callout-parent = Виноски деталей розміщують на планах, планах стелі, розрізах і фасадах.
 msg-callout-taken = Цей креслярський вид уже має виноску деталі.
 msg-callout-needs-rect = Виносці деталі потрібен її прямокутник.

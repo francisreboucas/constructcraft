@@ -3116,6 +3116,7 @@ why-select-cad = 読み込み図面を 1 つ選択してください。
 default-callout-name = 詳細 { $n }
 tx-create-callout = 詳細コールアウトを作成
 tx-remove-callout = 詳細コールアウトを削除
+tx-section-box = 切断ボックス
 msg-callout-parent = 詳細コールアウトは平面図、天井伏図、断面図、立面図に配置します。
 msg-callout-taken = この製図ビューには既に詳細コールアウトがあります。
 msg-callout-needs-rect = 詳細コールアウトには矩形が必要です。

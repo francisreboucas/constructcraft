@@ -3116,6 +3116,7 @@ why-select-cad = Wählen Sie eine importierte Zeichnung aus.
 default-callout-name = Detail { $n }
 tx-create-callout = Detailverweis erstellen
 tx-remove-callout = Detailverweis entfernen
+tx-section-box = Schnittbereich
 msg-callout-parent = Detailverweise gehören in Grundrisse, Deckenpläne, Schnitte und Ansichten.
 msg-callout-taken = Diese Zeichenansicht hat bereits einen Detailverweis.
 msg-callout-needs-rect = Ein Detailverweis braucht sein Rechteck.

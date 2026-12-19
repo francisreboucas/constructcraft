@@ -3116,6 +3116,7 @@ why-select-cad = 請選取一個匯入圖面。
 default-callout-name = 詳圖 { $n }
 tx-create-callout = 建立詳圖索引
 tx-remove-callout = 移除詳圖索引
+tx-section-box = 剖面框
 msg-callout-parent = 詳圖索引可放在平面圖、天花板平面圖、剖面圖和立面圖中。
 msg-callout-taken = 此繪圖視圖已有詳圖索引。
 msg-callout-needs-rect = 詳圖索引需要其矩形。

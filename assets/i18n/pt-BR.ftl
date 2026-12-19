@@ -3116,6 +3116,7 @@ why-select-cad = Selecione um desenho importado.
 default-callout-name = Detalhe { $n }
 tx-create-callout = Criar chamada de detalhe
 tx-remove-callout = Remover chamada de detalhe
+tx-section-box = Caixa de corte
 msg-callout-parent = Chamadas de detalhe vão em plantas, plantas de forro, cortes e elevações.
 msg-callout-taken = Esta vista de desenho já tem uma chamada de detalhe.
 msg-callout-needs-rect = Uma chamada de detalhe precisa do seu retângulo.

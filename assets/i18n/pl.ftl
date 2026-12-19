@@ -3116,6 +3116,7 @@ why-select-cad = Zaznacz jeden zaimportowany rysunek.
 default-callout-name = Detal { $n }
 tx-create-callout = Utwórz odnośnik detalu
 tx-remove-callout = Usuń odnośnik detalu
+tx-section-box = Ramka przekroju
 msg-callout-parent = Odnośniki detali umieszcza się w rzutach, rzutach sufitu, przekrojach i elewacjach.
 msg-callout-taken = Ten widok rysunkowy ma już odnośnik detalu.
 msg-callout-needs-rect = Odnośnik detalu wymaga prostokąta.

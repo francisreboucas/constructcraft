@@ -3116,6 +3116,7 @@ why-select-cad = Select one imported drawing.
 default-callout-name = Detail { $n }
 tx-create-callout = Create Callout
 tx-remove-callout = Remove Callout
+tx-section-box = Section Box
 msg-callout-parent = Callouts go in plans, ceiling plans, sections and elevations.
 msg-callout-taken = This drafting view already has a callout.
 msg-callout-needs-rect = A callout needs its rectangle.

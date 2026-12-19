@@ -3116,6 +3116,7 @@ why-select-cad = Seleziona un disegno importato.
 default-callout-name = Dettaglio { $n }
 tx-create-callout = Crea richiamo di dettaglio
 tx-remove-callout = Rimuovi richiamo di dettaglio
+tx-section-box = Box di sezione
 msg-callout-parent = I richiami di dettaglio vanno in piante, piante del controsoffitto, sezioni e prospetti.
 msg-callout-taken = Questa vista di disegno ha già un richiamo di dettaglio.
 msg-callout-needs-rect = Un richiamo di dettaglio ha bisogno del suo rettangolo.

@@ -1292,6 +1292,16 @@ impl Underlay {
     }
 }
 
+impl ViewKind {
+    /// A 3D view's section box, whether on or off (see [`crate::section_box`]).
+    pub fn section_box(&self) -> Option<&crate::section_box::SectionBox> {
+        match self {
+            ViewKind::ThreeD { section_box, .. } => section_box.as_ref(),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod paper_tests {
     use super::*;

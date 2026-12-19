@@ -3116,6 +3116,7 @@ why-select-cad = Sélectionnez un dessin importé.
 default-callout-name = Détail { $n }
 tx-create-callout = Créer un renvoi de détail
 tx-remove-callout = Supprimer le renvoi de détail
+tx-section-box = Zone de coupe
 msg-callout-parent = Les renvois de détail se placent dans les plans, plans de plafond, coupes et élévations.
 msg-callout-taken = Cette vue de dessin a déjà un renvoi de détail.
 msg-callout-needs-rect = Un renvoi de détail a besoin de son rectangle.
