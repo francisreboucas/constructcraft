@@ -31,6 +31,7 @@ struct Settings {
     finish_types: BTreeMap<crate::FinishId, crate::finish::FinishDef>,
     finish_schemes: BTreeMap<crate::FinishSchemeId, crate::finish::FinishScheme>,
     finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
+    finish_measurement: crate::finish::FinishMeasurement,
     option_sets: Vec<crate::OptionSet>,
     browser: crate::browser::BrowserOrganization,
     bar_marking: crate::bar_marks::BarMarking,
@@ -62,6 +63,7 @@ impl Settings {
             finish_types: p.finish_types.clone(),
             finish_schemes: p.finish_schemes.clone(),
             finish_surfaces: p.finish_surfaces.clone(),
+            finish_measurement: p.finish_measurement.clone(),
             option_sets: p.option_sets.clone(),
             browser: p.browser.clone(),
             bar_marking: p.bar_marking.clone(),
@@ -92,6 +94,7 @@ impl Settings {
         p.finish_types = self.finish_types;
         p.finish_schemes = self.finish_schemes;
         p.finish_surfaces = self.finish_surfaces;
+        p.finish_measurement = self.finish_measurement;
         p.option_sets = self.option_sets;
         p.browser = self.browser;
         p.bar_marking = self.bar_marking;
@@ -876,6 +879,12 @@ impl<'a> EditCtx<'a> {
     pub fn finish_surfaces_mut(&mut self) -> &mut std::collections::BTreeSet<crate::finish::SurfaceKind> {
         self.touch_settings();
         &mut self.project.finish_surfaces
+    }
+
+    /// The project's room finish measurement convention.
+    pub fn finish_measurement_mut(&mut self) -> &mut crate::finish::FinishMeasurement {
+        self.touch_settings();
+        &mut self.project.finish_measurement
     }
 
     /// Construction phases, in time order.
