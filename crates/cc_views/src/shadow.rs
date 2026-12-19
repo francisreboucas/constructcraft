@@ -58,6 +58,24 @@ pub const MAX_CASTERS: usize = 200_000;
 pub const MAX_UNION_POINTS: usize = 60_000;
 /// Most points of the casters over all the faces of one view.
 pub const MAX_POINTS: usize = 600_000;
+
+#[cfg(test)]
+thread_local! {
+    /// [`MAX_UNION_POINTS`] in tests, which lower it to pass it with a few casters.
+    static UNION_LIMIT: std::cell::Cell<usize> = const { std::cell::Cell::new(MAX_UNION_POINTS) };
+}
+
+/// The most points of one union: [`MAX_UNION_POINTS`].
+#[cfg(not(test))]
+fn union_limit() -> usize {
+    MAX_UNION_POINTS
+}
+
+/// The most points of one union: [`MAX_UNION_POINTS`], unless the test lowered it.
+#[cfg(test)]
+fn union_limit() -> usize {
+    UNION_LIMIT.with(std::cell::Cell::get)
+}
 /// Most casters looked at over all the faces of one view.
 pub const MAX_LOOKS: usize = 15_000_000;
 /// Most cells along a side of the grid over the casters.
@@ -385,8 +403,12 @@ pub(crate) struct Scene<'a> {
     /// Points given to unions, and casters looked at over faces, so far.
     points: usize,
     looks: usize,
-    /// A limit was passed: no shadows.
+    /// A limit over the whole view was passed: no more shadows (those
+    /// already found stay).
     failed: bool,
+    /// Faces (and the ground) left without the shadows they catch, past a
+    /// limit or where their union failed.
+    left_out: usize,
 }
 
 /// Two unit vectors square to unit `n` and to each other, `n` their cross product.
@@ -649,6 +671,7 @@ impl<'a> Scene<'a> {
             points: 0,
             looks: 0,
             failed: false,
+            left_out: 0,
         };
         for i in 0..scene.units.len() {
             let (a, z) = scene.span(scene.units[i].lo, scene.units[i].hi);
@@ -681,9 +704,16 @@ impl<'a> Scene<'a> {
         Self::new(geom, DVec3::Z, skip, &|s| covers(s.category) && shown(s), cut)
     }
 
-    /// Whether a limit was passed: the view then draws no shadows.
+    /// Whether a limit over the whole view was passed: the faces after it
+    /// catch no shadows, those before keep theirs.
     pub fn failed(&self) -> bool {
         self.failed
+    }
+
+    /// How many faces (and the ground) were left without the shadows they
+    /// catch: past a limit, or where their union failed.
+    pub fn left_out(&self) -> usize {
+        self.left_out
     }
 
     /// The cells from the one holding `lo` to the one holding `hi` (within the grid).
@@ -721,11 +751,21 @@ impl<'a> Scene<'a> {
         out
     }
 
-    /// Count `points` given to a union; `false` (and no more shadows) past a limit.
+    /// Count `points` given to a union; `false` past a limit, and the face
+    /// is left out: a union past [`MAX_UNION_POINTS`] leaves out that face
+    /// alone, past [`MAX_POINTS`] over the view no more shadows are found.
     fn spend(&mut self, points: usize) -> bool {
+        if self.failed {
+            return false;
+        }
+        if points > union_limit() {
+            self.left_out += 1;
+            return false;
+        }
         self.points = self.points.saturating_add(points);
-        if points > MAX_UNION_POINTS || self.points > MAX_POINTS {
+        if self.points > MAX_POINTS {
             self.failed = true;
+            self.left_out += 1;
         }
         !self.failed
     }
@@ -834,7 +874,8 @@ impl<'a> Scene<'a> {
     /// one another, with nothing to leave out, are their own rings; the
     /// others are united ([`region::covered_except`]; a union that fails
     /// leaves no shadow here), many of them a few at a time
-    /// ([`UNION_GROUP`]), which costs less than all at once.
+    /// ([`UNION_GROUP`]), which costs less than all at once; a union that
+    /// fails leaves out this face alone.
     fn rings(&mut self, polys: Vec<Polygon>, less: Vec<Polygon>, clip: Option<&[DVec2]>) -> Vec<Vec<DVec2>> {
         if polys.is_empty() {
             return Vec::new();
@@ -879,7 +920,10 @@ impl<'a> Scene<'a> {
             }
         }
         let polys: Vec<Vec<DVec2>> = polys.into_iter().map(|p| p.1).collect();
-        region::covered_except(&polys, &less, clip, MAX_UNION_POINTS).unwrap_or_default()
+        region::covered_except(&polys, &less, clip, MAX_UNION_POINTS).unwrap_or_else(|| {
+            self.left_out += 1;
+            Vec::new()
+        })
     }
 
     /// What the casters lay on the face `flat` (with corners `verts`, the
@@ -888,7 +932,11 @@ impl<'a> Scene<'a> {
     /// to it, or once a limit is passed.
     fn over(&mut self, verts: &[DVec3], flat: &Flat, own: (usize, usize), apart_from: Option<ElementId>) -> Cast {
         let facing = flat.normal.dot(self.sun);
-        if self.failed || facing.is_nan() || facing < MIN_FACING {
+        if facing.is_nan() || facing < MIN_FACING {
+            return Cast::Polygons(Vec::new());
+        }
+        if self.failed {
+            self.left_out += 1;
             return Cast::Polygons(Vec::new());
         }
         let (e1, e2) = self.axes;
@@ -898,6 +946,7 @@ impl<'a> Scene<'a> {
         self.looks = self.looks.saturating_add(around.len());
         if self.looks > MAX_LOOKS {
             self.failed = true;
+            self.left_out += 1;
             return Cast::Polygons(Vec::new());
         }
         let plane = (flat.p0, flat.normal, facing);
@@ -985,7 +1034,11 @@ impl<'a> Scene<'a> {
             if !self.spend(cover.iter().map(Vec::len).sum::<usize>() + space.len()) {
                 return None;
             }
-            for pts in region::covered(&cover, Some(&space), MAX_UNION_POINTS)? {
+            let Some(rings) = region::covered(&cover, Some(&space), MAX_UNION_POINTS) else {
+                self.left_out += 1;
+                return None;
+            };
+            for pts in rings {
                 let (lo, hi) = box2(pts.iter().copied());
                 parts.push(Polygon { pts, convex: false, lo, hi });
             }
@@ -1011,19 +1064,32 @@ impl<'a> Scene<'a> {
         indoors: Option<(&mut Scene<'_>, &Indoors, ElementId)>,
     ) -> Vec<Vec<DVec3>> {
         let facing = normal.dot(self.sun);
-        if self.failed || facing.is_nan() || facing < MIN_FACING {
+        if facing.is_nan() || facing < MIN_FACING {
+            return Vec::new();
+        }
+        if self.failed {
+            self.left_out += 1;
             return Vec::new();
         }
         let Some(flat) = Flat::of(verts, normal) else { return Vec::new() };
         let mut inside = Vec::new();
         if let Some((cover, indoors, element)) = indoors {
+            let before = cover.left_out;
             let parts = cover.indoors_on(verts, &flat, (own, element), indoors);
+            // What is indoors could not be found: this face catches none, and
+            // past the cover's limits no face after it either.
+            let lost = cover.failed || cover.left_out > before;
             if cover.failed {
                 self.failed = true;
             }
-            match parts.filter(|_| !self.failed) {
+            match parts.filter(|_| !lost) {
                 Some(parts) => inside = parts,
-                None => return Vec::new(),
+                None => {
+                    if lost {
+                        self.left_out += 1;
+                    }
+                    return Vec::new();
+                }
             }
         }
         let polys = match self.over(verts, &flat, own, None) {
@@ -1051,7 +1117,11 @@ impl<'a> Scene<'a> {
     ) -> Vec<Vec<DVec3>> {
         let height = bounds.1.z - z;
         let finite = z.is_finite() && bounds.0.is_finite() && bounds.1.is_finite();
-        if self.failed || !finite || self.sun.z < MIN_FACING || height <= LIFT {
+        if !finite || self.sun.z < MIN_FACING || height <= LIFT {
+            return Vec::new();
+        }
+        if self.failed {
+            self.left_out += 1;
             return Vec::new();
         }
         let reach = (height / MIN_GROUND_ALTITUDE_DEG.to_radians().tan()).min(MAX_GROUND_REACH);
@@ -1077,6 +1147,7 @@ impl<'a> Scene<'a> {
                 // What is indoors could not be found: no shadow on the ground.
                 let Some(rings) = region::covered(&covered, Some(space), MAX_UNION_POINTS).filter(|_| spent) else {
                     self.failed |= cover.failed;
+                    self.left_out += 1;
                     return Vec::new();
                 };
                 inside.extend(rings.into_iter().map(|pts| {
@@ -1086,6 +1157,7 @@ impl<'a> Scene<'a> {
             }
             if cover.failed {
                 self.failed = true;
+                self.left_out += 1;
                 return Vec::new();
             }
         }
@@ -1171,7 +1243,7 @@ mod tests {
 
     /// A floor plan's underlay: it takes the plan's own rule ([`Catch::Uncovered`]).
     fn plan(geom: &ModelGeometry, cut_z: f64, look: Look<'_>) -> Vec<Prim> {
-        crate::plan::style_underlay(geom, cut_z, false, look, &Default::default())
+        crate::plan::style_underlay(geom, cut_z, false, look, &Default::default()).0
     }
 
     /// Looking north from the line y = `y`, the model in front of it cut away.
@@ -1385,7 +1457,7 @@ mod tests {
         assert!(rings.len() == 2 && (area - 2.04).abs() < 1e-6, "{area}");
         assert!((veils_of(&prims, ground_veil(&ShadingSettings::default())).1 - 49.28).abs() < 1e-2);
         // A ceiling plan draws no shadows.
-        let up = crate::plan::style_underlay(&geom, 1.2, true, site(sun, house, None), &Default::default());
+        let (up, _) = crate::plan::style_underlay(&geom, 1.2, true, site(sun, house, None), &Default::default());
         assert!(!up.is_empty() && veils(&up).is_empty());
     }
 
@@ -1729,10 +1801,44 @@ mod tests {
         assert!(veils(&south(&model(vec![wall, glass]), look(sun, Some(0.0)))).is_empty());
     }
 
-    /// Past a limit there are no shadows at all, and nothing panics: too
-    /// many faces make no scene, too many points stop it.
+    /// Issue #731: a face whose shadows pass a limit is left without them,
+    /// the other faces keep theirs and the drawing says some were left out
+    /// (it used to drop every shadow of the view, silently).
     #[test]
-    fn past_a_limit_there_are_no_shadows() {
+    fn a_face_past_a_limit_leaves_the_others_their_shadows() {
+        let sun = DVec3::new(-1.0, -1.0, 1.0);
+        // A wall with a box before it, and another far to the east with
+        // overlapping boxes before it, of more points than one union takes
+        // (the limit lowered for the test).
+        let west = solid(1, DVec3::new(0.0, 1.0, 0.0), DVec3::new(10.0, 1.2, 5.0));
+        let post = solid(2, DVec3::new(4.0, -1.0, 0.0), DVec3::new(5.0, 0.0, 3.0));
+        let east = solid(3, DVec3::new(40.0, 1.0, 0.0), DVec3::new(50.0, 1.2, 5.0));
+        let mut fence = Solid::new(ElementId(4), Category::Wall, [200; 3]);
+        for i in 0..8 {
+            let x = 42.0 + i as f64 * 0.5;
+            fence.add_box(DVec2::ZERO, DVec2::X, DVec2::Y, x, x + 0.8, 0.0, 0.3, 1.0 + 0.1 * i as f64, 2.5);
+        }
+        UNION_LIMIT.with(|l| l.set(20));
+        let geom = model(vec![west, post, east, fence]);
+        let frame = Frame::looking(DVec3::ZERO, DVec3::Y);
+        let d = crate::projected::render(&geom, &frame, None, look(sun, None), &Default::default());
+        UNION_LIMIT.with(|l| l.set(MAX_UNION_POINTS));
+        let found = veils(&d.prims);
+        assert!(d.shadows_left_out);
+        // The post's shadow on the west wall stays.
+        assert!(found.iter().any(|(r, _)| bounds(r).1.x.abs() < 10.0 + 1e-6), "{}", found.len());
+        // Without the fence nothing is left out.
+        let plain = model(vec![geom.solids[0].clone(), geom.solids[1].clone(), geom.solids[2].clone()]);
+        let d = crate::projected::render(&plain, &frame, None, look(sun, None), &Default::default());
+        assert!(!d.shadows_left_out && !veils(&d.prims).is_empty());
+    }
+
+    /// Past a limit, and nothing panics: too many faces make no scene; a
+    /// union too large leaves out its face alone (issue #731); too many
+    /// points or looks over the view leave out the faces after them, and
+    /// what was found before stays.
+    #[test]
+    fn past_a_limit_faces_are_left_out() {
         let mut many = Solid::new(ElementId(1), Category::Wall, [200; 3]);
         let face = cc_geom::Face::new(vec![DVec3::ZERO, DVec3::X, DVec3::Y], DVec3::Z);
         many.faces = vec![face; MAX_CASTERS + 1];
@@ -1746,15 +1852,28 @@ mod tests {
         let top: Vec<DVec3> = geom.solids[0].faces[0].verts.clone();
         let mut scene = Scene::new(&geom, DVec3::new(-1.0, 0.0, 1.0), None, &|_| true, None).unwrap();
         assert_eq!(scene.on_face(&top, DVec3::Z, (0, 0), None).len(), 1);
-        assert!(!scene.failed());
+        assert!(!scene.failed() && scene.left_out() == 0);
+        // One union too large: that face alone, the scene goes on.
         assert!(!scene.spend(MAX_UNION_POINTS + 1));
-        assert!(scene.failed());
+        assert!(!scene.failed() && scene.left_out() == 1);
+        assert_eq!(scene.on_face(&top, DVec3::Z, (0, 0), None).len(), 1);
+        assert!(!scene.on_ground(-0.2, geom.bounds().unwrap(), None).is_empty());
+        // Too many points over the view: no more shadows, each face counted.
+        scene.points = MAX_POINTS;
+        assert!(!scene.spend(1) && scene.failed());
+        let before = scene.left_out();
         assert!(scene.on_face(&top, DVec3::Z, (0, 0), None).is_empty());
         assert!(scene.on_ground(-0.2, geom.bounds().unwrap(), None).is_empty());
+        assert_eq!(scene.left_out(), before + 2);
         // Too many casters looked at over the faces of a view.
         let mut scene = Scene::new(&geom, DVec3::new(-1.0, 0.0, 1.0), None, &|_| true, None).unwrap();
+        assert_eq!(scene.on_face(&top, DVec3::Z, (0, 0), None).len(), 1, "found before the limit");
         scene.looks = MAX_LOOKS;
         assert!(scene.on_face(&top, DVec3::Z, (0, 0), None).is_empty() && scene.failed());
+        assert_eq!(scene.left_out(), 1);
+        // A face turned away from the sun catches none and is not left out.
+        let bottom: Vec<DVec3> = top.iter().rev().copied().collect();
+        assert!(scene.on_face(&bottom, -DVec3::Z, (0, 0), None).is_empty() && scene.left_out() == 1);
         // Faces that are no polygons, and an empty model, catch and cast nothing.
         let mut scene = Scene::new(&geom, DVec3::new(-1.0, 0.0, 1.0), None, &|_| true, None).unwrap();
         assert!(scene.on_face(&top[..2], DVec3::Z, (0, 0), None).is_empty());
@@ -1798,7 +1917,7 @@ mod tests {
         assert!(!scene.failed() && !cover.failed());
         cover.looks = MAX_LOOKS;
         assert!(scene.on_face(&top, DVec3::Z, (0, 0), Some((&mut cover, &west, ElementId(1)))).is_empty());
-        assert!(scene.failed() && cover.failed());
+        assert!(scene.failed() && cover.failed() && scene.left_out() == 1);
         let (mut scene, mut cover) = (sunny(), sky());
         cover.failed = true;
         assert!(scene.on_ground(-0.2, geom.bounds().unwrap(), Some((&mut cover, &west))).is_empty() && scene.failed());

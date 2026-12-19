@@ -2014,6 +2014,7 @@ group-graphics = ກຣາຟິກ
 group-temporary = ເຊື່ອງ/ແຍກສະແດງ
 why-no-graphics-view = ກະລຸນາເປີດແຜນຜັງ, ຮູບດ້ານ, ຮູບຕັດ ຫຼື ມຸມມອງ 3D.
 temporary-active = ລະບົບເຊື່ອງ/ແຍກສະແດງຊົ່ວຄາວພວມເຮັດວຽກ
+view-shadows-left-out = ບາງເງົາຖືກລະເວັ້ນ: ຕ້ອງຄິດໄລ່ຫຼາຍເກີນໄປສຳລັບມຸມມອງນີ້.
 temporary-reset = ຄືນຄ່າເດີມ
 temporary-permanent = ຕັ້ງໃຫ້ມີຜົນຖາວອນ
 vg-edit-filters = ແກ້ໄຂຕົວກັ່ນຕອງ…

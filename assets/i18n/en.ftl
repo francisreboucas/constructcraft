@@ -2056,6 +2056,7 @@ group-graphics = Graphics
 group-temporary = Hide/Isolate
 why-no-graphics-view = Open a plan, elevation, section or 3D view.
 temporary-active = Temporary Hide/Isolate
+view-shadows-left-out = Some shadows were left out: too much to compute in this view.
 temporary-reset = Reset
 temporary-permanent = Make Permanent
 vg-edit-filters = Edit Filters…

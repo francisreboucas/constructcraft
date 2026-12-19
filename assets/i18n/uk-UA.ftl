@@ -2057,6 +2057,7 @@ group-graphics = Графіка
 group-temporary = Сховати/ізолювати
 why-no-graphics-view = Відкрийте план, фасад, розріз або 3D-вид.
 temporary-active = Тимчасово сховано/ізольовано
+view-shadows-left-out = Деякі тіні пропущено: забагато обчислень для цього виду.
 temporary-reset = Скинути
 temporary-permanent = Зробити постійним
 vg-edit-filters = Змінити фільтри…

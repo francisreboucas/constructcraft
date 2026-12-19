@@ -2056,6 +2056,7 @@ group-graphics = Gráficos
 group-temporary = Ocultar/aislar
 why-no-graphics-view = Abra una planta, alzado, sección o vista 3D.
 temporary-active = Ocultar/aislar temporal
+view-shadows-left-out = Se omitieron algunas sombras: demasiado cálculo para esta vista.
 temporary-reset = Restablecer
 temporary-permanent = Hacer permanente
 vg-edit-filters = Editar filtros…

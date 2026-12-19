@@ -1241,6 +1241,7 @@ fn layout_on_paper(
             pick_areas: Vec::new(),
             underlay: drawing.underlay,
             overlay: drawing.overlay,
+            shadows_left_out: drawing.shadows_left_out,
             index: Default::default(),
         },
         hi - lo + DVec2::splat(2.0 * margin),

@@ -189,8 +189,9 @@ pub fn generate_temporary(
                 plan::strip_fills(&mut d);
             } else if style.colored() {
                 let cut_z = project.level_elevation(*level) + cut_height;
-                let under = plan::style_underlay(geom, cut_z, ceiling, look, &project.fill_patterns);
+                let (under, left_out) = plan::style_underlay(geom, cut_z, ceiling, look, &project.fill_patterns);
                 d.prims.splice(0..0, under);
+                d.shadows_left_out |= left_out;
             }
             // The bars over the cut concrete, under the plan's marks and tags.
             rebar_view::draw_all(&mut d, project, geom, view);
