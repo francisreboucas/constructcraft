@@ -1109,7 +1109,8 @@ impl Command for FinishMeasurementSet {
 /// The Finishes Index: every definition with unit, total measured quantity
 /// across the rooms that use it (derived from room assignments and geometry
 /// under the project measurement convention) and the rooms/surfaces using
-/// it. Unclosed rooms appear with `unmeasured: true` and no quantity.
+/// it. A use with no quantity (an unclosed room, or a unit its surface is
+/// not measured in) has `unmeasured: true` and adds nothing to the total.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct FinishIndex {}
@@ -1121,19 +1122,27 @@ impl Command for FinishIndex {
         let (p, g) = s.project_and_geometry();
         let mut defs: Vec<&FinishDef> = p.finish_types.values().collect();
         defs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
+        // Each room is measured once, whatever the number of its finishes.
+        let rooms: Vec<_> = p
+            .elements
+            .values()
+            .filter_map(|e| match &e.kind {
+                ElementKind::Room(room) => Some((e, room, cc_geom::finish::room_finish_quantities(p, g, e, room))),
+                _ => None,
+            })
+            .collect();
         let mut out = Vec::new();
         for def in defs {
             let mut total = 0.0_f64;
             let mut measured = 0usize;
             let mut usages = Vec::new();
-            for e in p.elements.values() {
-                let ElementKind::Room(room) = &e.kind else { continue };
+            for (e, room, quantities) in &rooms {
                 for surface in room.finishes.surfaces_used(p) {
                     let Some((fid, _)) = room.finishes.resolved(p, &surface) else { continue };
                     if fid != def.id {
                         continue;
                     }
-                    let quantities = cc_geom::finish::room_finish_quantities(p, g, e, room);
+                    let quantities = *quantities;
                     let quantity = quantities.and_then(|q| match (def.unit, surface.as_str()) {
                         (FinishUnit::SquareMetre, SurfaceKind::FLOOR) => Some(q.floor),
                         (FinishUnit::SquareMetre, SurfaceKind::WALL) => Some(q.wall),
@@ -1142,7 +1151,7 @@ impl Command for FinishIndex {
                         (FinishUnit::Each, _) => Some(1.0),
                         _ => None,
                     });
-                    let unmeasured = quantities.is_none() || !surface.is_builtin() || quantity.is_none();
+                    let unmeasured = quantity.is_none();
                     if let Some(q) = quantity.filter(|q| q.is_finite()) {
                         total += q;
                         measured += 1;

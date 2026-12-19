@@ -9,7 +9,7 @@ use cc_core::{Category, Element, ElementKind, Project, Room};
 use glam::DVec2;
 
 /// Measured quantities of one room's surfaces. `None` from
-/// [`room_finish_quantities`] means the room has no valid boundary
+/// [`room_finish_quantities`] means the room cannot be measured
 /// (unmeasured, never zero).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct RoomFinishQuantities {
@@ -17,14 +17,19 @@ pub struct RoomFinishQuantities {
     pub floor: f64,
     /// Ceiling plan area, m².
     pub ceiling: f64,
-    /// Wall face area (perimeter × clear height less qualifying openings), m².
+    /// Wall face area (length of the wall-backed edges × clear height less
+    /// qualifying openings), m².
     pub wall: f64,
-    /// Base/skirting run length (perimeter less qualifying door openings), m.
+    /// Base/skirting run length (length of the wall-backed edges less
+    /// floor-level doors), m.
     pub base_length: f64,
 }
 
 /// Measure the room element `e` from its own boundary, edges, walls and
-/// hosted openings. `None` when the room is not enclosed (unmeasured).
+/// hosted openings. Edges without a wall (room separation lines) carry no
+/// wall or base finish, and only openings standing at the end of the room's
+/// phase are deducted. `None` when the room is not enclosed, or when its
+/// gross outline cannot be built under the gross area basis (unmeasured).
 pub fn room_finish_quantities(
     project: &Project,
     geom: &ModelGeometry,
@@ -32,35 +37,30 @@ pub fn room_finish_quantities(
     room: &Room,
 ) -> Option<RoomFinishQuantities> {
     let boundary = geom.rooms.get(&e.id)?;
-    let phase = if project.phases.is_empty() {
-        None
-    } else {
-        let idx = project.created_index(e);
-        project.phases.get(idx).map(|p| p.id)
-    };
+    let phase_index = (!project.phases.is_empty()).then(|| project.created_index(e));
+    let phase = phase_index.and_then(|i| project.phases.get(i)).map(|p| p.id);
     let edges = geom.room_edges_at(project, e.level, room.position, phase)?;
     let convention = &project.finish_measurement;
     let net = polygon::area(boundary);
     let plan = match convention.area_basis {
         AreaBasis::Net => net,
-        AreaBasis::Gross => {
-            expanded_area(boundary, &edges, &|id| geom.walls.get(&id).map_or(0.0, |w| w.half)).unwrap_or(net)
-        }
+        AreaBasis::Gross => expanded_area(boundary, &edges, &|id| geom.walls.get(&id).map_or(0.0, |w| w.half))?,
     };
     let height = room.height.max(0.0);
     let floor_z = project.level_elevation(e.level);
     let threshold = if convention.opening_threshold.is_finite() { convention.opening_threshold.max(0.0) } else { 0.0 };
-    let perimeter = polygon::perimeter(boundary);
     let mut wall = 0.0;
+    let mut base = 0.0;
     let mut base_deduct = 0.0;
     for edge in &edges {
         let length = edge.a.distance(edge.b);
         if !length.is_finite() || length <= 0.0 {
             continue;
         }
-        wall += length * height;
         let Some(wall_id) = edge.wall else { continue };
         let Some(w) = geom.walls.get(&wall_id) else { continue };
+        wall += length * height;
+        base += length;
         let ua = w.local(edge.a).0;
         let ub = w.local(edge.b).0;
         let (u0, u1) = if ua.is_finite() && ub.is_finite() {
@@ -73,6 +73,15 @@ pub fn room_finish_quantities(
             if overlap <= 0.0 {
                 continue;
             }
+            let Some(opening) = project.element(o.element) else { continue };
+            if phase_index.is_some_and(|ph| !project.stands_after(opening, ph)) {
+                continue;
+            }
+            let is_door = matches!(opening.kind, ElementKind::Door(_)) || opening.category() == Category::Door;
+            // Every floor-level door interrupts the base, whatever its size.
+            if convention.deduct_doors_from_base && is_door && (o.z0 - floor_z) <= 0.01 && o.z1 - floor_z > 0.0 {
+                base_deduct += overlap.min(length);
+            }
             let full_area = (o.u1 - o.u0).max(0.0) * (o.z1 - o.z0).max(0.0);
             if threshold > 0.0 && full_area <= threshold {
                 continue;
@@ -83,18 +92,9 @@ pub fn room_finish_quantities(
             if convention.deduct_openings_from_walls && zh > 0.0 {
                 wall -= overlap.min(length) * zh;
             }
-            if convention.deduct_doors_from_base
-                && zh > 0.0
-                && (o.z0 - floor_z) <= 0.01
-                && project
-                    .element(o.element)
-                    .is_some_and(|el| matches!(el.kind, ElementKind::Door(_)) || el.category() == Category::Door)
-            {
-                base_deduct += overlap.min(length);
-            }
         }
     }
-    let base_length = (perimeter - base_deduct).max(0.0);
+    let base_length = (base - base_deduct).max(0.0);
     Some(RoomFinishQuantities { floor: plan.max(0.0), ceiling: plan.max(0.0), wall: wall.max(0.0), base_length })
 }
 

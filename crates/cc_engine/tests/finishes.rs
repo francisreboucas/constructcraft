@@ -1003,3 +1003,86 @@ fn finish_measurement_note_is_localized_in_tables_csv_and_drawings() {
     assert!(texts.contains(&expected_pt.as_str()), "{texts:?}");
     set_language(Language::En);
 }
+
+/// The total of the finish named `name` in `finish_index`.
+fn index_total(s: &mut Session, name: &str) -> Option<f64> {
+    let index = run(s, "finish_index", json!({}));
+    let finish = index["finishes"].as_array().unwrap().iter().find(|f| f["name"] == name).cloned().unwrap();
+    finish["total"].as_f64()
+}
+
+/// Paint on the walls and skirting on the base of `room`.
+fn paint_and_skirting(s: &mut Session, room: u64) {
+    let paint = id(&run(s, "finish_create", json!({ "name": "Paint", "surface": "wall", "unit": "square_metre"})));
+    let skirting = id(&run(s, "finish_create", json!({ "name": "Skirting", "surface": "base", "unit": "metre"})));
+    run(s, "room_finish_set", json!({"rooms": [room], "surface": "wall", "finish": paint}));
+    run(s, "room_finish_set", json!({"rooms": [room], "surface": "base", "finish": skirting}));
+}
+
+#[test]
+fn separation_lines_carry_no_wall_or_base_finish() {
+    let mut s = Session::default();
+    // Three walls, and a separation line closing the west side.
+    for (a, b) in [([0, 0], [4, 0]), ([4, 0], [4, 3]), ([4, 3], [0, 3])] {
+        run(&mut s, "wall_create", json!({"start": a, "end": b, "height": 3.0}));
+    }
+    run(&mut s, "room_separator_create", json!({"start": [0.0, 3.0], "end": [0.0, 0.0]}));
+    let room = id(&run(&mut s, "room_create", json!({"point": [2.0, 1.5], "height": 2.8, "name": "Room"})));
+    paint_and_skirting(&mut s, room);
+    let boundary = s.geometry().rooms.get(&ElementId(room)).cloned().unwrap();
+    let perimeter = cc_geom::polygon::perimeter(&boundary);
+    // The open side is the boundary's run along x = 0.
+    let open: f64 = (0..boundary.len())
+        .map(|i| (boundary[i], boundary[(i + 1) % boundary.len()]))
+        .filter(|(a, b)| a.x.abs() < 1e-6 && b.x.abs() < 1e-6)
+        .map(|(a, b)| a.distance(b))
+        .sum();
+    assert!(open > 2.0, "{open}");
+    close(index_total(&mut s, "Paint").unwrap(), (perimeter - open) * 2.8, "wall");
+    close(index_total(&mut s, "Skirting").unwrap(), perimeter - open, "base");
+}
+
+#[test]
+fn openings_demolished_by_the_room_phase_are_not_deducted() {
+    let mut s = Session::default();
+    let (room, [south, ..]) = boxed_room(&mut s);
+    paint_and_skirting(&mut s, room);
+    let door = id(&run(&mut s, "door_create", json!({"wall": south, "offset": 1.0})));
+    let perimeter = cc_geom::polygon::perimeter(s.geometry().rooms.get(&ElementId(room)).unwrap());
+    assert!(index_total(&mut s, "Skirting").unwrap() < perimeter - 0.5);
+    // The door is gone by the end of the room's phase.
+    let phase = id(&run(&mut s, "phases_list", json!({}))[1]);
+    run(&mut s, "elements_demolish", json!({"ids": [door], "phase": phase}));
+    close(index_total(&mut s, "Paint").unwrap(), perimeter * 2.8, "wall");
+    close(index_total(&mut s, "Skirting").unwrap(), perimeter, "base");
+}
+
+#[test]
+fn the_opening_threshold_does_not_spare_doors_in_the_base() {
+    let mut s = Session::default();
+    let (room, [south, ..]) = boxed_room(&mut s);
+    paint_and_skirting(&mut s, room);
+    let door = id(&run(&mut s, "door_create", json!({"wall": south, "offset": 1.0})));
+    let door_w = {
+        let p = s.project();
+        let e = p.element(ElementId(door)).unwrap();
+        p.element_type(e.type_id).unwrap().opening_size().unwrap().0
+    };
+    let perimeter = cc_geom::polygon::perimeter(s.geometry().rooms.get(&ElementId(room)).unwrap());
+    run(&mut s, "finish_measurement_set", json!({"opening_threshold": 100.0}));
+    close(index_total(&mut s, "Paint").unwrap(), perimeter * 2.8, "wall keeps the small door");
+    close(index_total(&mut s, "Skirting").unwrap(), perimeter - door_w, "base still stops at the door");
+}
+
+#[test]
+fn finish_index_counts_custom_surfaces_without_calling_them_unmeasured() {
+    let mut s = Session::default();
+    let (room, _) = boxed_room(&mut s);
+    let sink = id(&run(&mut s, "finish_create", json!({"name": "Sink", "surface": "worktop", "unit": "each"})));
+    run(&mut s, "room_finish_set", json!({"rooms": [room], "surface": "worktop", "finish": sink}));
+    let index = run(&mut s, "finish_index", json!({}));
+    let finish = &index["finishes"][0];
+    assert_eq!(finish["total"], 1.0, "{finish}");
+    assert_eq!(finish["rooms"][0]["unmeasured"], false, "{finish}");
+    assert_eq!(finish["unmeasured"], 0, "{finish}");
+}

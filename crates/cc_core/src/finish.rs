@@ -513,7 +513,8 @@ pub struct FinishMeasurement {
     /// Floor and ceiling plan area basis.
     pub area_basis: AreaBasis,
     /// Openings with an area at or below this many square metres are not
-    /// deducted from wall or base measurements (`0`: deduct every opening).
+    /// deducted from wall areas (`0`: deduct every opening). Floor-level
+    /// doors interrupt the base whatever their size.
     pub opening_threshold: f64,
     /// Deduct qualifying openings hosted on bounding walls from wall areas.
     pub deduct_openings_from_walls: bool,

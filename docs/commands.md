@@ -2374,7 +2374,7 @@ No parameters.
 
 ### `finish_index`
 
-*query* — The Finishes Index: every definition with unit, total measured quantity across the rooms that use it (derived from room assignments and geometry under the project measurement convention) and the rooms/surfaces using it. Unclosed rooms appear with `unmeasured: true` and no quantity.
+*query* — The Finishes Index: every definition with unit, total measured quantity across the rooms that use it (derived from room assignments and geometry under the project measurement convention) and the rooms/surfaces using it. A use with no quantity (an unclosed room, or a unit its surface is not measured in) has `unmeasured: true` and adds nothing to the total.
 
 No parameters.
 

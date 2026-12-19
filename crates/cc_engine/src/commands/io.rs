@@ -467,7 +467,7 @@ impl Command for ScheduleExportCsv {
         let comma = cc_views::format::current().1;
         let note = |n: &cc_views::TableNote| crate::i18n::table_note_text(n, &units, comma);
         // A BOM so spreadsheets read UTF-8 (accents) correctly.
-        let csv = format!("\u{feff}{}", cc_views::to_csv(&table, crate::i18n::tr, cell, &note));
+        let csv = format!("\u{feff}{}", cc_views::to_csv(&table, crate::i18n::tr, cell, note));
         write(&self.path, csv.as_bytes())?;
         Ok(json!({ "path": self.path, "rows": table.rows.len() }))
     }
