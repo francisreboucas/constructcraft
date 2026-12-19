@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A distance typed while placing a door, window, niche or wall opening, and its temporary dimensions, run from the **face** of the wall beside the pointer: at a corner they ended at the wall's centerline, half the other wall's thickness off the faces (#733).
 - Text in PDF, SVG and PNG exports stands where the views show it: centered text was drawn above its point, text standing on its point ran down over it, and right-aligned text was centered in SVG (#693). Text in the default font also stands on the same baseline in the views, so a number centered in a tag head sits as high on screen as in the export.
+- Beams below a plan's cut plane are drawn **dashed where something lies over them** (#735): under a slab that is itself below the cut (a water tank's base on the beams that carry it), or under a higher beam, their lines were drawn solid across it, as if the slab were not there. They stay solid beyond it, and under a slab level with their top. The wireframe style still sees through.
 
 ## [0.17.0] - 2026-12-11
 
