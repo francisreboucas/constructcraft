@@ -1002,6 +1002,26 @@ fn finish_measurement_note_is_localized_in_tables_csv_and_drawings() {
         .collect();
     assert!(texts.contains(&expected_pt.as_str()), "{texts:?}");
     set_language(Language::En);
+
+    // With base door deductions on, the note states them and keeps the threshold on walls only.
+    run(&mut s, "finish_measurement_set", json!({"deduct_doors_from_base": true}));
+    let comma = cc_views::format::current().1;
+    let expected = finish_measurement_note(&s.project().finish_measurement, &s.project().units, comma);
+    assert_eq!(
+        expected,
+        "Finish quantities: area basis gross; openings over 5.382 ft² deducted from walls; floor-level doors deducted from base"
+    );
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert_eq!(table["note"], expected);
+
+    set_language(Language::PtBr);
+    let comma = cc_views::format::current().1;
+    let expected_pt = finish_measurement_note(&s.project().finish_measurement, &s.project().units, comma);
+    assert!(expected_pt.contains("vãos acima de 5,382 ft² descontados das paredes"), "{expected_pt}");
+    assert!(expected_pt.contains("portas no nível do piso descontadas do rodapé"), "{expected_pt}");
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert_eq!(table["note"], expected_pt);
+    set_language(Language::En);
 }
 
 /// The total of the finish named `name` in `finish_index`.
@@ -1055,6 +1075,30 @@ fn openings_demolished_by_the_room_phase_are_not_deducted() {
     run(&mut s, "elements_demolish", json!({"ids": [door], "phase": phase}));
     close(index_total(&mut s, "Paint").unwrap(), perimeter * 2.8, "wall");
     close(index_total(&mut s, "Skirting").unwrap(), perimeter, "base");
+}
+
+#[test]
+fn openings_before_or_after_the_room_phase_are_not_deducted() {
+    let mut s = Session::default();
+    let existing = id(&run(&mut s, "phases_list", json!({}))[0]);
+    let (room, [south, ..]) = boxed_room(&mut s);
+    paint_and_skirting(&mut s, room);
+    let perimeter = cc_geom::polygon::perimeter(s.geometry().rooms.get(&ElementId(room)).unwrap());
+    let door = id(&run(&mut s, "door_create", json!({"wall": south, "offset": 1.0})));
+    assert!(index_total(&mut s, "Skirting").unwrap() < perimeter - 0.5, "standing door deducts");
+
+    // A door built and demolished in the existing phase is gone before the room's (new) phase.
+    run(&mut s, "elements_phase_set", json!({"ids": [south, door], "created": existing}));
+    run(&mut s, "elements_demolish", json!({"ids": [door], "phase": existing}));
+    close(index_total(&mut s, "Paint").unwrap(), perimeter * 2.8, "wall ignores earlier door");
+    close(index_total(&mut s, "Skirting").unwrap(), perimeter, "base ignores earlier door");
+
+    // A door built in a later phase does not exist yet in the room's phase.
+    let later = id(&run(&mut s, "phase_create", json!({"name": "Later"})));
+    let future_door = id(&run(&mut s, "door_create", json!({"wall": south, "offset": 2.0})));
+    run(&mut s, "elements_phase_set", json!({"ids": [future_door], "created": later}));
+    close(index_total(&mut s, "Paint").unwrap(), perimeter * 2.8, "wall ignores future door");
+    close(index_total(&mut s, "Skirting").unwrap(), perimeter, "base ignores future door");
 }
 
 #[test]

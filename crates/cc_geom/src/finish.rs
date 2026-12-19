@@ -41,11 +41,7 @@ pub fn room_finish_quantities(
     let phase = phase_index.and_then(|i| project.phases.get(i)).map(|p| p.id);
     let edges = geom.room_edges_at(project, e.level, room.position, phase)?;
     let convention = &project.finish_measurement;
-    let net = polygon::area(boundary);
-    let plan = match convention.area_basis {
-        AreaBasis::Net => net,
-        AreaBasis::Gross => expanded_area(boundary, &edges, &|id| geom.walls.get(&id).map_or(0.0, |w| w.half))?,
-    };
+    let plan = plan_area(boundary, &edges, convention.area_basis, &|id| geom.walls.get(&id).map_or(0.0, |w| w.half))?;
     let height = room.height.max(0.0);
     let floor_z = project.level_elevation(e.level);
     let threshold = if convention.opening_threshold.is_finite() { convention.opening_threshold.max(0.0) } else { 0.0 };
@@ -96,6 +92,20 @@ pub fn room_finish_quantities(
     }
     let base_length = (base - base_deduct).max(0.0);
     Some(RoomFinishQuantities { floor: plan.max(0.0), ceiling: plan.max(0.0), wall: wall.max(0.0), base_length })
+}
+
+/// Plan area of the boundary under `basis`; a gross outline that cannot be
+/// built is `None`, never a silent fallback to the net area.
+fn plan_area(
+    boundary: &[DVec2],
+    edges: &[crate::BoundaryEdge],
+    basis: AreaBasis,
+    half_of: &dyn Fn(cc_core::ElementId) -> f64,
+) -> Option<f64> {
+    match basis {
+        AreaBasis::Net => Some(polygon::area(boundary)),
+        AreaBasis::Gross => expanded_area(boundary, edges, half_of),
+    }
 }
 
 /// Plan area of the boundary expanded outward by half the wall thickness on
@@ -185,5 +195,15 @@ mod tests {
         open[1].wall = None;
         let area = expanded_area(&boundary, &open, &half).expect("area");
         assert!(area < 4.2 * 3.2 && area > 4.0 * 3.0, "{area}");
+    }
+
+    #[test]
+    fn gross_outline_failure_is_unmeasured_not_net() {
+        let boundary = vec![DVec2::new(0.0, 0.0), DVec2::new(4.0, 0.0), DVec2::new(4.0, 3.0), DVec2::new(0.0, 3.0)];
+        let half = |_id: ElementId| 0.1;
+        let net = plan_area(&boundary, &[], AreaBasis::Net, &half).expect("net area");
+        assert!((net - 12.0).abs() < 1e-9, "{net}");
+        // Without edge geometry the gross outline cannot be built: unmeasured, not net.
+        assert_eq!(plan_area(&boundary, &[], AreaBasis::Gross, &half), None);
     }
 }
