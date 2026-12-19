@@ -372,7 +372,9 @@ impl<'a> Exporter<'a> {
         if project.parameters.is_empty() {
             return;
         }
-        let mut sets: BTreeMap<(String, Id, String), Vec<(&str, Value)>> = BTreeMap::new();
+        // By set name, owner and tag: the properties of one set.
+        type Sets<'a> = BTreeMap<(String, Id, String), Vec<(&'a str, Value)>>;
+        let mut sets: Sets = BTreeMap::new();
         let mut add = |owner: Id, tag: String, values: &cc_core::parameter::ParamValues| {
             for (id, v) in values {
                 let Some(p) = project.parameter(*id) else { continue };
