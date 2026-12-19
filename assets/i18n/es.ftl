@@ -1054,6 +1054,10 @@ projection-orthographic = Ortogonal
 prop-projection = Proyección
 action-toggle-projection = Cambiar proyección
 cmd-desc-toggle-projection = Cambia la vista 3D activa entre proyección en perspectiva y ortogonal. El tamaño de lo que está en el centro de la vista se mantiene.
+prop-section-box = Caja de sección
+tip-section-box = Muestra solo lo que está dentro de una caja; con la herramienta Seleccionar, arrastre los pinzamientos de sus caras para moverlas. Activada sin caja, envuelve todo el modelo.
+action-section-box = Caja de sección
+cmd-desc-section-box = Muestra en la vista 3D activa solo lo que está dentro de una caja: alrededor de la selección, si la hay; si no, activa o desactiva la caja de la vista (alrededor de todo el modelo, si no tiene).
 why-projection-3d = Abra una vista 3D para cambiar su proyección.
 
 # Componentes

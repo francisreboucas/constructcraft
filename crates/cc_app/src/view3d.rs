@@ -461,7 +461,11 @@ fn pick_element(session: &cc_engine::Session, view_id: ViewId, ray: cc_geom::Ray
     let picked = match project.view(view_id) {
         Some(view) => {
             let mut resolver = cc_views::graphics::Resolver::new(project, geom, view, session.temporary(view_id));
-            geom.pick_where(ray, &mut |e| resolver.style(e).is_some())
+            let mut shown = |e| resolver.style(e).is_some();
+            match view.kind.section_box().filter(|b| b.active && b.is_valid()) {
+                Some(b) => cc_geom::section_box::pick(geom, ray, b, &mut shown),
+                None => geom.pick_where(ray, &mut shown),
+            }
         }
         None => geom.pick(ray, &[]),
     };
@@ -519,6 +523,37 @@ pub fn toggle_projection(state: &mut AppState, view: ViewId) {
     }
 }
 
+/// Turn the section box of 3D view `view` on (fitting one around the
+/// model when it has none) or off, keeping the box (`section_box_set`).
+pub fn set_section_box(state: &mut AppState, view: ViewId, on: bool) {
+    let has = state.project().view(view).and_then(|v| v.kind.section_box()).is_some();
+    if !on && !has {
+        return;
+    }
+    let command = cc_engine::commands::section_box::SectionBoxSet {
+        view: cc_engine::Ref::Id(view.0),
+        active: has.then_some(on),
+        ..Default::default()
+    };
+    crate::actions::run_command(state, command);
+}
+
+/// The Section Box command of 3D view `view`: a box around the selection
+/// when there is one, else the box turned on or off.
+pub fn section_box_command(state: &mut AppState, view: ViewId) {
+    if state.selection.is_empty() {
+        let on = state.project().view(view).and_then(|v| v.kind.section_box()).is_some_and(|b| b.active);
+        set_section_box(state, view, !on);
+        return;
+    }
+    let command = cc_engine::commands::section_box::SectionBoxSet {
+        view: cc_engine::Ref::Id(view.0),
+        elements: Some(state.selection.iter().map(|e| e.0).collect()),
+        ..Default::default()
+    };
+    crate::actions::run_command(state, command);
+}
+
 /// Save `home` as the camera the home of 3D view `view` goes back to, or
 /// (`None`) go back to the default view (`view_set`, one undo step).
 pub fn set_home(state: &mut AppState, view: ViewId, home: Option<CameraState>) {
@@ -546,7 +581,7 @@ fn arrow_keys(ui: &Ui) -> Option<(f64, f64, bool, f64)> {
 }
 
 pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Option<&egui_wgpu::RenderState>) {
-    let Some(ViewKind::ThreeD { camera, home, analytical, rebar, section_box: _ }) =
+    let Some(ViewKind::ThreeD { camera, home, analytical, rebar, section_box }) =
         state.project().view(view_id).map(|v| v.kind.clone())
     else {
         return;
@@ -618,7 +653,20 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
         Some(v) => crate::crop3d::input(ui, &resp, v, &v3.camera, rect, crop_picked, select_tool),
         None => crate::crop3d::Input::default(),
     };
-    let zooming = zooming || crop_in.taking;
+    // A section box grip being dragged takes the pointer too.
+    let section_box = section_box.filter(|b| b.active && b.is_valid());
+    let box_in = match &section_box {
+        Some(b) => crate::section_box_ui::input(
+            ui,
+            &resp,
+            view_id,
+            b,
+            &crate::modify3d::Frame::new(rect, v3.camera),
+            select_tool,
+        ),
+        None => crate::section_box_ui::Input::default(),
+    };
+    let zooming = zooming || crop_in.taking || box_in.taking;
     if resp.dragged() {
         v3.anim = None;
     }
@@ -746,7 +794,12 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     // pointer is highlighted and named in the status bar (not while a button
     // is down, so orbiting, panning and box selection show none).
     let pointer = resp.hover_pos().filter(|_| {
-        select_tool && !zooming && !crop_in.taking && v3.select_start.is_none() && !ui.input(|i| i.pointer.any_down())
+        select_tool
+            && !zooming
+            && !crop_in.taking
+            && !box_in.taking
+            && v3.select_start.is_none()
+            && !ui.input(|i| i.pointer.any_down())
     });
     let revision = (state.session.doc.revision(), state.session.temporary_revision());
     let hovered = match pointer {
@@ -791,6 +844,8 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     renderer.set_light(light);
     let shading = state.session.doc.project.view(view_id).map(|v| v.shading).unwrap_or_default();
     renderer.set_shading(shading);
+    // The box as dragged, else the view's: the cut follows the drag.
+    renderer.set_section_box(box_in.preview.or(section_box));
     let ppp = ui.ctx().pixels_per_point();
     let size = [(rect.width() * ppp).round() as u32, (rect.height() * ppp).round() as u32];
     v3.pixel_size = Some(size);
@@ -820,6 +875,10 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     if let Some(v) = &crop_view {
         crate::crop3d::paint(&painter, v, &v3.camera, rect, crop_picked, &crop_in);
     }
+    if let Some(b) = &section_box {
+        let frame = crate::modify3d::Frame::new(rect, v3.camera);
+        crate::section_box_ui::paint(&painter, view_id, b, &frame, select_tool, &box_in);
+    }
     if let Some(start) = v3.select_start {
         let cur = resp.interact_pointer_pos().or(resp.hover_pos()).unwrap_or(start);
         crate::tools::select_box(&painter, start, cur);
@@ -837,7 +896,9 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
                 Some(view) => {
                     let mut resolver = cc_views::graphics::Resolver::new(project, geom, view, temporary);
                     let mut shown = |e| resolver.style(e).is_some();
-                    cc_render::elements_in_rect(&geom.solids, &v3.camera, aspect, a, b, window, &mut shown)
+                    // Only what the section box leaves is taken.
+                    let solids = cc_geom::section_box::shown(geom, view.kind.section_box());
+                    cc_render::elements_in_rect(&solids.solids, &v3.camera, aspect, a, b, window, &mut shown)
                 }
                 None => cc_render::elements_in_rect(&geom.solids, &v3.camera, aspect, a, b, window, &mut |_| true),
             };
@@ -941,6 +1002,17 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
         }
         Some(false) => state.crop_selection = None,
         None => {}
+    }
+    if let Some((side, offset)) = box_in.set {
+        crate::actions::run_command(
+            state,
+            cc_engine::commands::section_box::SectionBoxSet {
+                view: cc_engine::Ref::Id(view_id.0),
+                side: Some(crate::section_box_ui::side_name(side).into()),
+                offset: Some(offset),
+                ..Default::default()
+            },
+        );
     }
     if let Some(crop) = crop_in.set {
         crate::engine_edit::view(state, view_id, None, |v| v.crop = Some(crop));

@@ -1054,6 +1054,10 @@ projection-orthographic = 平行投影
 prop-projection = 投影
 action-toggle-projection = 投影を切り替え
 cmd-desc-toggle-projection = アクティブな 3D ビューを透視投影と平行投影で切り替えます。ビュー中央にあるものの大きさは変わりません。
+prop-section-box = 切断ボックス
+tip-section-box = ボックス内にあるものだけを表示します。選択ツールで各面のグリップをドラッグすると面を移動できます。ボックスがないときにオンにすると、モデル全体を囲みます。
+action-section-box = 切断ボックス
+cmd-desc-section-box = アクティブな 3D ビューでボックス内のものだけを表示します。選択があればその周りに、なければビューのボックスをオン・オフします（ボックスがなければモデル全体の周りに）。
 why-projection-3d = 3D ビューを開いて投影を切り替えてください。
 
 # Components

@@ -10347,6 +10347,36 @@ fn switching_the_projection_is_an_edit_of_the_3d_view() {
     assert!(matches!(state.project().view(view).unwrap().kind, cc_core::ViewKind::ThreeD { home: None, .. }));
 }
 
+/// The Section Box command of a 3D view: on (around the model), off
+/// keeping the box, then around the selection, each one undo step; it
+/// waits for a 3D view.
+#[test]
+fn the_section_box_command_toggles_and_fits_the_selection() {
+    let mut state = sample_state();
+    let view = state.project().views_of(cc_core::ViewCategory::ThreeD).next().map(|v| v.id).unwrap();
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id).unwrap();
+    state.active_view = Some(plan);
+    assert!(crate::commands::UiCommand::SectionBox.unavailable(&state).is_some());
+    state.active_view = Some(view);
+    assert!(crate::commands::UiCommand::SectionBox.unavailable(&state).is_none());
+    let section_box = |s: &AppState| s.project().view(view).unwrap().kind.section_box().copied();
+    let depth = state.session.doc.undo_depth();
+    crate::view3d::section_box_command(&mut state, view);
+    let whole = section_box(&state).unwrap();
+    assert!(whole.active);
+    assert_eq!(state.session.doc.undo_depth(), depth + 1);
+    crate::view3d::section_box_command(&mut state, view);
+    assert_eq!(section_box(&state).map(|b| b.active), Some(false));
+    let wall = state.project().elements.values().find(|e| e.category() == cc_core::Category::Wall).unwrap().id;
+    state.selection = std::collections::BTreeSet::from([wall]);
+    crate::view3d::section_box_command(&mut state, view);
+    let fitted = section_box(&state).unwrap();
+    assert!(fitted.active && fitted.half.max_element() <= whole.half.max_element() + 1e-9);
+    // Turning it off from the properties keeps the box.
+    crate::view3d::set_section_box(&mut state, view, false);
+    assert_eq!(section_box(&state), Some(cc_core::section_box::SectionBox { active: false, ..fitted }));
+}
+
 /// A view takes a scale that is not in the list (#562): *Custom…* opens a field, 1:30 typed and
 /// confirmed with Enter sets it, and the list then shows it.
 #[test]

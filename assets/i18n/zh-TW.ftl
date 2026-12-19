@@ -1054,6 +1054,10 @@ projection-orthographic = 正交
 prop-projection = 投影
 action-toggle-projection = 切換投影
 cmd-desc-toggle-projection = 在透視投影與正交投影之間切換目前的 3D 視圖。視圖中心物件的大小保持不變。
+prop-section-box = 剖面框
+tip-section-box = 只顯示框內的內容；使用選取工具拖曳各面的控點來移動它們。沒有框時開啟，會包住整個模型。
+action-section-box = 剖面框
+cmd-desc-section-box = 在作用中的 3D 視圖只顯示框內的內容：有選取時框住選取；否則開啟或關閉視圖的剖面框（若沒有，則框住整個模型）。
 why-projection-3d = 開啟 3D 視圖以切換其投影。
 
 # 元件

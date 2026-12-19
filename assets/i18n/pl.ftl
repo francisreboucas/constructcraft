@@ -1054,6 +1054,10 @@ projection-orthographic = Ortogonalny
 prop-projection = Rzutowanie
 action-toggle-projection = Przełącz rzutowanie
 cmd-desc-toggle-projection = Przełącza aktywny widok 3D między rzutowaniem perspektywicznym a ortogonalnym. Rozmiar tego, co znajduje się w środku widoku, pozostaje taki sam.
+prop-section-box = Ramka przekroju
+tip-section-box = Pokazuje tylko to, co leży wewnątrz ramki; narzędziem Zaznacz przeciągnij uchwyty jej ścian, aby je przesunąć. Włączona bez ramki obejmuje cały model.
+action-section-box = Ramka przekroju
+cmd-desc-section-box = Pokazuje w aktywnym widoku 3D tylko to, co leży wewnątrz ramki: wokół zaznaczenia, jeśli jest; w przeciwnym razie włącza lub wyłącza ramkę widoku (wokół całego modelu, jeśli jej nie ma).
 why-projection-3d = Otwórz widok 3D, aby przełączyć jego rzutowanie.
 
 # Komponenty

@@ -23,6 +23,8 @@ pub(crate) struct Casters<'a> {
     pub vertices: &'a wgpu::Buffer,
     pub indices: &'a wgpu::Buffer,
     pub count: u32,
+    /// The section box that cuts the casters, when one is on.
+    pub section_box: Option<&'a cc_core::section_box::SectionBox>,
 }
 
 pub(crate) struct SunPass {
@@ -246,7 +248,6 @@ impl SunPass {
         light: Light,
         bounds: Option<Bounds>,
         casters: Option<Casters>,
-        section_box: Option<&cc_core::section_box::SectionBox>,
     ) {
         // The full map only for a sun that casts shadows; without it, none.
         let casts = light.shadows && light.direction.z > 0.0 && bounds.is_some();
@@ -255,7 +256,7 @@ impl SunPass {
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&setup.uniforms));
         self.draws_ground = setup.ground;
         let Some(view_proj) = setup.shadow else { return };
-        let (cut, box_planes) = crate::renderer::box_terms(section_box);
+        let (cut, box_planes) = crate::renderer::box_terms(casters.as_ref().and_then(|c| c.section_box));
         let camera = Uniforms {
             view_proj: view_proj.to_cols_array_2d(),
             light_dir: [0.0; 4],

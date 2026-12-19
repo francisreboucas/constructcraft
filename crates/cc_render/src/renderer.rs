@@ -589,8 +589,9 @@ impl Renderer3D {
                         vertices: &b.vertices,
                         indices: &b.indices,
                         count: b.index_count,
+                        section_box: self.section_box.as_ref(),
                     });
-                    sun.update(device, queue, &mut encoder, light, self.bounds, casters, self.section_box.as_ref());
+                    sun.update(device, queue, &mut encoder, light, self.bounds, casters);
                     self.shadows_current = true;
                 }
                 Some(&*sun)

@@ -1054,6 +1054,10 @@ projection-orthographic = Orthogonal
 prop-projection = Projektion
 action-toggle-projection = Projektion wechseln
 cmd-desc-toggle-projection = Wechselt die aktive 3D-Ansicht zwischen perspektivischer und orthogonaler Projektion. Die Größe dessen, was in der Mitte der Ansicht liegt, bleibt gleich.
+prop-section-box = Schnittbereich
+tip-section-box = Zeigt nur, was in einem Quader liegt; mit dem Auswahlwerkzeug die Griffe der Seiten ziehen, um sie zu verschieben. Ohne Quader eingeschaltet, umschließt er das ganze Modell.
+action-section-box = Schnittbereich
+cmd-desc-section-box = Zeigt in der aktiven 3D-Ansicht nur, was in einem Quader liegt: um die Auswahl, falls vorhanden; sonst schaltet es den Quader der Ansicht ein oder aus (um das ganze Modell, falls sie keinen hat).
 why-projection-3d = Öffnen Sie eine 3D-Ansicht, um ihre Projektion zu wechseln.
 
 # Komponenten
