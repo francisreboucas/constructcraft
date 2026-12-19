@@ -50,6 +50,8 @@ pub enum PendingAction {
 pub struct Dialogs {
     pub project_info: bool,
     pub units: bool,
+    /// The project's Measurements & Quantities dialog.
+    pub measurements: Option<crate::measurements_dialog::MeasurementsDialog>,
     pub material_browser: crate::material_browser::Browser,
     pub levels: bool,
     pub materials: bool,
