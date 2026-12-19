@@ -3,6 +3,7 @@ use crate::sun::{self, Bounds, Light};
 use crate::textures::{LAYER_SIZE, TextureSet, mip_count};
 use crate::{Highlight, SceneMesh, Shown, Vertex, view_proj};
 use cc_core::CameraState;
+use cc_core::section_box::SectionBox;
 use std::ops::Range;
 use wgpu::util::DeviceExt;
 
@@ -30,6 +31,20 @@ pub(crate) struct Uniforms {
     /// xyz: where the viewer is (the edges that show only as silhouettes),
     /// w = 1; for an orthographic camera the direction towards it, w = 0.
     pub eye: [f32; 4],
+    /// x: 1 when the section box cuts the model.
+    pub cut: [f32; 4],
+    /// The section box's sides: the outward normal and the offset.
+    pub box_planes: [[f32; 4]; 6],
+}
+
+/// The section box's terms of [`Uniforms`]: `cut` and `box_planes`.
+pub(crate) fn box_terms(section_box: Option<&SectionBox>) -> ([f32; 4], [[f32; 4]; 6]) {
+    match section_box {
+        Some(b) if b.active && b.is_valid() => {
+            ([1.0, 0.0, 0.0, 0.0], b.planes().map(|(n, d)| [n.x as f32, n.y as f32, n.z as f32, d as f32]))
+        }
+        _ => ([0.0; 4], [[0.0; 4]; 6]),
+    }
 }
 
 /// What the unlit styles keep of a color in a cast shadow at the default
@@ -184,6 +199,8 @@ pub struct Renderer3D {
     /// The sun's uniforms and shadow map are those of `light` and the
     /// uploaded mesh (they do not depend on the camera or the size).
     shadows_current: bool,
+    /// The section box that cuts the model, when one is on.
+    section_box: Option<SectionBox>,
 }
 
 impl Renderer3D {
@@ -277,6 +294,7 @@ impl Renderer3D {
             sun: None,
             sun_failed: false,
             shadows_current: false,
+            section_box: None,
         }
     }
 
@@ -286,6 +304,18 @@ impl Renderer3D {
     /// made again, only when the light changes.
     pub fn set_light(&mut self, light: Option<Light>) {
         if sun::replace(&mut self.light, light) {
+            self.drawn = None;
+            self.shadows_current = false;
+        }
+    }
+
+    /// Cut away what lies outside `section_box` (a 3D view's, when on;
+    /// `None`: the whole model). The frame and the shadow map are drawn
+    /// again only when it changes.
+    pub fn set_section_box(&mut self, section_box: Option<SectionBox>) {
+        let section_box = section_box.filter(|b| b.active && b.is_valid());
+        if section_box != self.section_box {
+            self.section_box = section_box;
             self.drawn = None;
             self.shadows_current = false;
         }
@@ -527,6 +557,7 @@ impl Renderer3D {
         let fwd = camera.forward().as_vec3();
         // Sun from behind the viewer's left shoulder, high up.
         let light = (glam::Vec3::new(-fwd.x + 0.4, -fwd.y + 0.3, 1.6)).normalize();
+        let (cut, box_planes) = box_terms(self.section_box.as_ref());
         let u = Uniforms {
             view_proj: view_proj(camera, aspect).to_cols_array_2d(),
             light_dir: [light.x, light.y, light.z, 0.0],
@@ -538,6 +569,8 @@ impl Renderer3D {
             } else {
                 camera.eye().as_vec3().extend(1.0).to_array()
             },
+            cut,
+            box_planes,
         };
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
         if self.light.is_some() && self.sun.is_none() && !self.sun_failed {
@@ -557,7 +590,7 @@ impl Renderer3D {
                         indices: &b.indices,
                         count: b.index_count,
                     });
-                    sun.update(device, queue, &mut encoder, light, self.bounds, casters);
+                    sun.update(device, queue, &mut encoder, light, self.bounds, casters, self.section_box.as_ref());
                     self.shadows_current = true;
                 }
                 Some(&*sun)
@@ -750,8 +783,17 @@ mod shader_tests {
             }
         };
         validate(include_str!("shader.wgsl"), &["vs_main", "vs_edge", "fs_face", "fs_edge"]);
-        let sun_entries =
-            ["vs_main", "vs_edge", "fs_edge", "vs_sun", "fs_sun_face", "vs_shadow", "vs_ground", "fs_ground"];
+        let sun_entries = [
+            "vs_main",
+            "vs_edge",
+            "fs_edge",
+            "vs_sun",
+            "fs_sun_face",
+            "vs_shadow",
+            "fs_shadow",
+            "vs_ground",
+            "fs_ground",
+        ];
         validate(crate::shadow::SUN_SHADER, &sun_entries);
     }
 }

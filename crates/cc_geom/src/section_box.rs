@@ -3,7 +3,7 @@
 //! the views and renderers that work on the solids themselves (the GPU
 //! viewport discards the outside per pixel instead).
 
-use crate::{Face, ModelGeometry, Solid};
+use crate::{Face, ModelGeometry, Ray, Solid};
 use cc_core::section_box::{FIT_MARGIN, SectionBox};
 use glam::DVec3;
 
@@ -84,6 +84,44 @@ pub fn shown<'a>(geom: &'a ModelGeometry, b: Option<&SectionBox>) -> std::borrow
     }
 }
 
+/// Where `ray` runs inside the box: the distances along it (its direction
+/// a unit vector or not) at which it enters and leaves, the entry not
+/// before its origin; `None` when it misses the box.
+pub fn ray_span(b: &SectionBox, ray: Ray) -> Option<(f64, f64)> {
+    let (mut t0, mut t1) = (0.0f64, f64::INFINITY);
+    for (n, d) in b.planes() {
+        let (along, at) = (n.dot(ray.dir), n.dot(ray.origin) - d);
+        if along.abs() < 1e-15 {
+            if at > 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let t = -at / along;
+        if along > 0.0 {
+            t1 = t1.min(t);
+        } else {
+            t0 = t0.max(t);
+        }
+    }
+    (t0 <= t1 && t0.is_finite()).then_some((t0, t1))
+}
+
+/// The nearest element `shown` accepts that `ray` hits inside the box, and
+/// the distance along the ray: what lies outside the box is cut away, so
+/// it neither is hit nor hides what is behind it.
+pub fn pick(
+    geom: &ModelGeometry,
+    ray: Ray,
+    b: &SectionBox,
+    shown: &mut dyn FnMut(cc_core::ElementId) -> bool,
+) -> Option<(cc_core::ElementId, f64)> {
+    let (t0, t1) = ray_span(b, ray)?;
+    let inside = Ray { origin: ray.origin + ray.dir * t0, dir: ray.dir };
+    let (id, t) = geom.pick_where(inside, shown)?;
+    (t <= t1 - t0).then_some((id, t0 + t))
+}
+
 /// An unturned box around the solids of `elements` with [`FIT_MARGIN`]
 /// on every side; `None` when none of them has a solid.
 pub fn fit(geom: &ModelGeometry, elements: impl IntoIterator<Item = cc_core::ElementId>) -> Option<SectionBox> {
@@ -127,6 +165,27 @@ mod tests {
         assert!(clip_solid(&cube(), &far).is_none());
         let around = SectionBox::from_corners(DVec3::splat(-1.0), DVec3::splat(3.0));
         assert_eq!(clip_solid(&cube(), &around).unwrap().faces, cube().faces);
+    }
+
+    #[test]
+    fn picking_skips_what_the_box_cuts_away() {
+        let mut near = cube();
+        near.element = ElementId(2);
+        let mut far = cube();
+        far.faces.iter_mut().for_each(|f| f.verts.iter_mut().for_each(|p| p.y += 5.0));
+        let geom = ModelGeometry { solids: vec![near, far], ..Default::default() };
+        let ray = Ray { origin: DVec3::new(1.0, -10.0, 1.0), dir: DVec3::Y };
+        assert_eq!(geom.pick_where(ray, &mut |_| true).map(|h| h.0), Some(ElementId(2)));
+        // A box around the far cube only: the near one is cut away and hides nothing.
+        let b = SectionBox::from_corners(DVec3::new(-1.0, 4.0, -1.0), DVec3::new(3.0, 8.0, 3.0));
+        let (id, t) = pick(&geom, ray, &b, &mut |_| true).unwrap();
+        assert_eq!(id, ElementId(1));
+        assert!((t - 15.0).abs() < 1e-9, "{t}");
+        // The part of a solid inside the box is hit where the box cuts it.
+        let cut = SectionBox::from_corners(DVec3::new(-1.0, 1.0, -1.0), DVec3::new(3.0, 1.5, 3.0));
+        assert!(pick(&geom, ray, &cut, &mut |_| true).is_none());
+        let miss = Ray { origin: DVec3::new(10.0, -10.0, 1.0), dir: DVec3::Y };
+        assert!(pick(&geom, miss, &b, &mut |_| true).is_none());
     }
 
     #[test]

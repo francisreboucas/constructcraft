@@ -148,7 +148,13 @@ impl SunPass {
                 bias: CASTER_BIAS,
             }),
             multisample: Default::default(),
-            fragment: None,
+            // Depth only: the fragment stage only leaves out what the section box cuts away.
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_shadow"),
+                compilation_options: Default::default(),
+                targets: &[],
+            }),
             multiview_mask: None,
             cache: None,
         });
@@ -240,6 +246,7 @@ impl SunPass {
         light: Light,
         bounds: Option<Bounds>,
         casters: Option<Casters>,
+        section_box: Option<&cc_core::section_box::SectionBox>,
     ) {
         // The full map only for a sun that casts shadows; without it, none.
         let casts = light.shadows && light.direction.z > 0.0 && bounds.is_some();
@@ -248,12 +255,15 @@ impl SunPass {
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&setup.uniforms));
         self.draws_ground = setup.ground;
         let Some(view_proj) = setup.shadow else { return };
+        let (cut, box_planes) = crate::renderer::box_terms(section_box);
         let camera = Uniforms {
             view_proj: view_proj.to_cols_array_2d(),
             light_dir: [0.0; 4],
             style: [0.0; 4],
             shading: [0.0; 4],
             eye: [0.0, 0.0, 0.0, 1.0],
+            cut,
+            box_planes,
         };
         queue.write_buffer(&self.light_uniforms, 0, bytemuck::bytes_of(&camera));
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
