@@ -203,7 +203,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-3d-name", "n" => n),
                     100,
-                    ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: false, rebar: false },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: false,
+                        rebar: false,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -212,7 +218,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-analytical-name", "n" => n),
                     100,
-                    ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: true, rebar: false },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: true,
+                        rebar: false,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -221,7 +233,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-rebar-view-name", "n" => n),
                     50,
-                    ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: false, rebar: true },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: false,
+                        rebar: true,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }

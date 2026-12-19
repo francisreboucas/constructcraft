@@ -546,7 +546,7 @@ fn arrow_keys(ui: &Ui) -> Option<(f64, f64, bool, f64)> {
 }
 
 pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Option<&egui_wgpu::RenderState>) {
-    let Some(ViewKind::ThreeD { camera, home, analytical, rebar }) =
+    let Some(ViewKind::ThreeD { camera, home, analytical, rebar, section_box: _ }) =
         state.project().view(view_id).map(|v| v.kind.clone())
     else {
         return;

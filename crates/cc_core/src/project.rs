@@ -486,7 +486,13 @@ impl Project {
             &mut p,
             "{3D}",
             model_scale,
-            ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: false, rebar: false },
+            ViewKind::ThreeD {
+                camera: CameraState::default(),
+                home: None,
+                analytical: false,
+                rebar: false,
+                section_box: None,
+            },
         );
         for (name, direction) in [
             (&n("tpl-elev-north"), Direction::North),
