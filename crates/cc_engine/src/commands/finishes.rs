@@ -1068,13 +1068,14 @@ pub struct FinishMeasurementSet {
     /// Floor/ceiling plan area basis (`net` or `gross`).
     #[serde(default)]
     pub area_basis: Option<AreaBasisArg>,
-    /// Openings with an area at or below this many square metres are not deducted.
+    /// Wall openings with an area at or below this many square metres are
+    /// not deducted from wall areas; floor-level doors still interrupt the base.
     #[serde(default)]
     pub opening_threshold: Option<f64>,
-    /// Deduct qualifying openings from wall areas.
+    /// Deduct openings over the threshold from wall areas.
     #[serde(default)]
     pub deduct_openings_from_walls: Option<bool>,
-    /// Deduct qualifying floor-level doors from base/skirting runs.
+    /// Deduct floor-level doors from base/skirting runs.
     #[serde(default)]
     pub deduct_doors_from_base: Option<bool>,
 }

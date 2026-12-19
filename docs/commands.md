@@ -2368,9 +2368,9 @@ No parameters.
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `area_basis` | string | optional | Floor/ceiling plan area basis (`net` or `gross`). |
-| `deduct_doors_from_base` | boolean | optional | Deduct qualifying floor-level doors from base/skirting runs. |
-| `deduct_openings_from_walls` | boolean | optional | Deduct qualifying openings from wall areas. |
-| `opening_threshold` | number | optional | Openings with an area at or below this many square metres are not deducted. |
+| `deduct_doors_from_base` | boolean | optional | Deduct floor-level doors from base/skirting runs. |
+| `deduct_openings_from_walls` | boolean | optional | Deduct openings over the threshold from wall areas. |
+| `opening_threshold` | number | optional | Wall openings with an area at or below this many square metres are not deducted from wall areas; floor-level doors still interrupt the base. |
 
 ### `finish_index`
 
