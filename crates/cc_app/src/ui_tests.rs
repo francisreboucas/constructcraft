@@ -2320,7 +2320,7 @@ fn macro_menu_lists_the_macros_folder() {
     let mut state = sample_state();
     state.ribbon_tab = RibbonTab::Manage;
     state.prefs.macro_folder = Some(dir.clone());
-    let mut harness = ribbon_harness_sized(state, egui::vec2(1300.0, 400.0));
+    let mut harness = ribbon_harness_sized(state, egui::vec2(1600.0, 400.0));
     harness.get_by_role_and_label(Role::Button, &t!("action-macro-run")).click();
     harness.run();
     assert!(harness.query_by_label("walls").is_some());
@@ -2331,7 +2331,7 @@ fn macro_menu_lists_the_macros_folder() {
     // Without a folder: a hint and Browse….
     let mut state = sample_state();
     state.ribbon_tab = RibbonTab::Manage;
-    let mut harness = ribbon_harness_sized(state, egui::vec2(1300.0, 400.0));
+    let mut harness = ribbon_harness_sized(state, egui::vec2(1600.0, 400.0));
     harness.get_by_role_and_label(Role::Button, &t!("action-macro-run")).click();
     harness.run();
     assert!(harness.query_by_label(&t!("macro-no-folder")).is_some());
