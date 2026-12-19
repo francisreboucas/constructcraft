@@ -468,6 +468,14 @@ fn derived_quantities_measurement_schedule_and_index() {
     assert_eq!(s.doc.undo_depth(), depth + 1);
     run(&mut s, "undo", json!({}));
     assert_eq!(run(&mut s, "finish_measurement_get", json!({}))["deduct_doors_from_base"], true);
+
+    // The schedule note follows the project's area unit and decimals.
+    run(&mut s, "units_set", json!({"values": {"area": {"unit": "SquareFoot", "decimals": 3}}}));
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    let note = table["note"].as_str().unwrap().to_string();
+    let area = cc_views::format::area_with(&s.project().units, cc_views::format::current().1, 0.0);
+    assert!(area.ends_with("ft²"), "{area}");
+    assert!(note.contains(&format!("openings over {area} deducted from walls")), "{note}");
 }
 
 #[test]

@@ -542,7 +542,7 @@ impl FinishMeasurement {
     /// Check the convention's numbers and limits.
     pub fn validate(&self) -> Result<(), String> {
         if !(self.opening_threshold.is_finite() && (0.0..=100.0).contains(&self.opening_threshold)) {
-            return Err("the opening threshold must be between 0 and 100 m²".into());
+            return Err("the opening threshold is out of range".into());
         }
         Ok(())
     }
@@ -1820,11 +1820,13 @@ mod tests {
     #[test]
     fn measurement_validates_and_repairs() {
         let mut m = FinishMeasurement::default();
+        assert!(m.is_default());
         assert!(m.validate().is_ok());
         m.opening_threshold = -1.0;
         assert!(m.validate().is_err());
         m.opening_threshold = 0.5;
         assert!(m.validate().is_ok());
+        assert!(!m.is_default());
         m.opening_threshold = f64::NAN;
         assert!(m.repair() > 0);
         assert!(m.validate().is_ok());
