@@ -2056,6 +2056,7 @@ group-graphics = 图形
 group-temporary = 隐藏/隔离
 why-no-graphics-view = 请打开平面图、立面图、剖面图或三维视图。
 temporary-active = 临时隐藏/隔离
+view-shadows-left-out = 已省略部分阴影：此视图的计算量过大。
 temporary-reset = 重设
 temporary-permanent = 设为永久
 vg-edit-filters = 编辑过滤器…

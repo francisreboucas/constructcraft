@@ -2056,6 +2056,7 @@ group-graphics = グラフィックス
 group-temporary = 非表示/独立表示
 why-no-graphics-view = 平面図、立面図、断面図、または 3D ビューを開いてください。
 temporary-active = 一時的な非表示/独立表示中
+view-shadows-left-out = 一部の影を省略しました：このビューでは計算量が多すぎます。
 temporary-reset = リセット
 temporary-permanent = 永続化
 vg-edit-filters = フィルターを編集…

@@ -361,10 +361,28 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
     crate::dim_edit::show(ui, state, view_id);
     crate::text_tool::show(ui, state, view_id);
     temporary_frame(ui, state, rect, view_id);
+    if drawing.shadows_left_out {
+        shadows_note(ui, rect);
+    }
     let nav = state.view2d.get(&view_id).map(View2DState::nav).unwrap_or_default();
     if let Some(cmd) = view_toolbar(ui, state, rect, view_id, nav) {
         zoom(state, view_id, cmd, 1000.0 / view.scale.max(1) as f64);
     }
+}
+
+/// A discreet note in the view's bottom-left corner: some of the sun's
+/// shadows were left out, too much work to find them (issue #731).
+fn shadows_note(ui: &Ui, rect: Rect) {
+    let palette = theme::palette(ui.ctx());
+    let painter = ui.painter_at(rect);
+    let font = egui::FontId::proportional(11.5);
+    let text = crate::t!("view-shadows-left-out");
+    let galley = painter.layout_no_wrap(text, font, palette.text);
+    let at = egui::pos2(rect.left() + 10.0, rect.bottom() - 10.0 - galley.size().y - 8.0);
+    let chip = Rect::from_min_size(at, galley.size() + egui::vec2(16.0, 8.0));
+    painter.rect_filled(chip, 6.0, palette.panel.gamma_multiply(0.92));
+    painter.rect_stroke(chip, 6.0, egui::Stroke::new(1.0, palette.warning), egui::StrokeKind::Inside);
+    painter.galley(chip.min + egui::vec2(8.0, 4.0), galley, palette.text);
 }
 
 /// While something is temporarily hidden or isolated in the view: a colored

@@ -262,6 +262,10 @@ pub struct Drawing2D {
     /// through them or in elevations (issue #627). Picked after the lines,
     /// before the fills.
     pub pick_areas: Vec<(Vec<DVec2>, ElementId)>,
+    /// Some of the sun's shadows the view should draw were left out: a
+    /// limit of the work they take was passed ([`crate::shadow`], issue
+    /// #731). The view says so.
+    pub shadows_left_out: bool,
     /// Lookups over `prims`, built the first time they are needed (see
     /// [`DrawingIndex`]); a copy of the drawing starts without them.
     pub index: DrawingIndex,

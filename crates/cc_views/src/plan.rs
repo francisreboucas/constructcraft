@@ -1868,14 +1868,15 @@ fn draw_shafts(d: &mut Drawing2D, project: &Project, level: LevelId, cut_z: f64)
 /// ([`crate::shadow::Catch::Site`]): the whole model casts them, what
 /// stands above the cut plane too, on the faces and on the ground, but for
 /// what is indoors of them (the spaces the look's shadows carry; none
-/// when it carries none). A ceiling plan draws none.
+/// when it carries none). A ceiling plan draws none. With the prims,
+/// whether some shadows were left out ([`Drawing2D::shadows_left_out`]).
 pub fn style_underlay(
     geom: &ModelGeometry,
     cut_z: f64,
     ceiling: bool,
     mut look: crate::Look<'_>,
     patterns: &cc_core::fill_pattern::FillPatterns,
-) -> Vec<crate::Prim> {
+) -> (Vec<crate::Prim>, bool) {
     look.shadows = look.shadows.filter(|_| !ceiling);
     if let Some(shadows) = look.shadows.as_mut() {
         use crate::shadow::{Catch, OPEN_AIR};
@@ -1890,7 +1891,8 @@ pub fn style_underlay(
     let d = crate::projected::render(geom, &frame, None, look, patterns);
     // Looking up, the frame's up is -y: back to plan coordinates.
     let flip = |p: DVec2| if ceiling { DVec2::new(p.x, -p.y) } else { p };
-    d.prims
+    let prims = d
+        .prims
         .into_iter()
         .filter(|p| match p {
             crate::Prim::Fill { cut, .. } => !cut,
@@ -1898,7 +1900,8 @@ pub fn style_underlay(
             _ => false,
         })
         .map(|p| p.mapped(flip))
-        .collect()
+        .collect();
+    (prims, d.shadows_left_out)
 }
 
 /// The wireframe style of a plan: no fills (but the invisible room areas

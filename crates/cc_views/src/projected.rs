@@ -417,7 +417,7 @@ pub fn render(
     // The sun's shadows: what casts them (the model beyond the cut plane;
     // in a floor plan the whole model, which reads the site) and, where
     // the view has spaces indoors, what covers them from the sky. Either
-    // past a limit: no shadows.
+    // past a limit of its own: no shadows (and the drawing says so).
     let sun = look.light.filter(|l| style.colored() && l.length_squared() > 0.5);
     let skip = look.shadows.and_then(|s| s.skip);
     let (site, indoors) = match look.shadows.map_or(Catch::All, |s| s.catch) {
@@ -534,9 +534,12 @@ pub fn render(
             marks,
         });
     }
-    let mut d = Drawing2D::default();
-    // The shadows on each face, and on the ground seen from above: all of
-    // them, or none when a limit was passed.
+    // Shadows to draw, but no scene to find them: a limit was passed.
+    let shadows_left_out = look.shadows.is_some() && sun.is_some() && scene.is_none();
+    let mut d = Drawing2D { shadows_left_out, ..Default::default() };
+    // The shadows on each face, and on the ground seen from above: those
+    // found before a limit was passed (the faces after it, and one whose
+    // shadows alone pass a limit, catch none; the drawing says so).
     let mut shadows: Vec<Vec<Vec<DVec2>>> = Vec::new();
     if let Some(scene) = scene.as_mut() {
         let ground = look.shadows.and_then(|s| s.ground).filter(|_| frame.forward.z < -1e-3);
@@ -575,13 +578,11 @@ pub fn render(
                 rings.into_iter().map(|r| r.into_iter().map(|p| frame.project(p)).collect()).collect()
             })
             .collect();
-        if scene.failed() {
-            shadows.clear();
-        } else {
-            for ring in under {
-                d.fill(ring, [0, 0, 0, shadow::ground_veil(&look.shading)], None);
-            }
+        for ring in under {
+            d.fill(ring, [0, 0, 0, shadow::ground_veil(&look.shading)], None);
         }
+        let cover_lost = cover.as_ref().is_some_and(|c| c.failed() || c.left_out() > 0);
+        d.shadows_left_out |= scene.failed() || scene.left_out() > 0 || cover_lost;
     }
     if style.fills() {
         let order = paint_order(frame, &faces);

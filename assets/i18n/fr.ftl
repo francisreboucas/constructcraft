@@ -2056,6 +2056,7 @@ group-graphics = Graphismes
 group-temporary = Masquer/isoler
 why-no-graphics-view = Ouvrez un plan, une élévation, une coupe ou une vue 3D.
 temporary-active = Masquer/isoler temporaire
+view-shadows-left-out = Certaines ombres ont été omises : trop de calculs pour cette vue.
 temporary-reset = Réinitialiser
 temporary-permanent = Rendre permanent
 vg-edit-filters = Modifier les filtres…
