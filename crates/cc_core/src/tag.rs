@@ -655,6 +655,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             },
         );
         let door_tag = p.tag_types_of(TagTarget::Door).next().unwrap().id;

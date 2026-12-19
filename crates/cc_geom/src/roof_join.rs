@@ -1044,6 +1044,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             self.p.elements.insert(id, e);
             id

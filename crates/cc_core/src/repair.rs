@@ -1025,6 +1025,7 @@ impl Project {
             repairs += before - f.rules.len();
         }
         repairs += self.repair_phases();
+        repairs += self.repair_parameters();
         repairs += self.repair_options();
         for t in self.templates.values_mut() {
             repairs += t.repair(&self.filters, &self.phase_filters, &levels);
@@ -1325,6 +1326,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             ids.push(id);
@@ -1472,6 +1474,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 },
             );
             id
@@ -1543,6 +1546,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 },
             );
             id
@@ -1592,6 +1596,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             ids.push(id);
@@ -1628,6 +1633,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             id
@@ -1689,6 +1695,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             ids.push(id);
@@ -1733,6 +1740,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         p.elements.insert(id, e);
         assert_eq!(p.repair(), 6, "slopes: one too many, a NaN, a negative; overhangs: too many, inf, negative");
@@ -1766,6 +1774,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             id
@@ -1830,6 +1839,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             id
@@ -1903,6 +1913,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 },
             );
         }

@@ -355,6 +355,7 @@ impl crate::EditCtx<'_> {
                 design_option,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             kept.push((role, id));
         }

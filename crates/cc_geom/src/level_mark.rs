@@ -99,6 +99,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         p.elements.insert(id, e);
         let plan = View::new(ViewId(9998), "P", 50, ViewKind::floor_plan(level));

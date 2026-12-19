@@ -800,6 +800,7 @@ impl AppState {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         }
         .category();
         let id = self.session.doc.edit(name, |e| {
@@ -828,6 +829,7 @@ impl AppState {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         self.selection = BTreeSet::from([id]);

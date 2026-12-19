@@ -584,6 +584,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         assert_eq!(expand_line(&ctx, &e, " {Mark} {Comments} {{x}} {Nothing}"), "P1 two words {x}");
         // Two spaces the template writes between words stay two.
