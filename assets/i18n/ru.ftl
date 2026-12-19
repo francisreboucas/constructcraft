@@ -719,6 +719,7 @@ roof-shed = Односкатная
 
 # Schedule columns
 col-mark = Марка
+col-parameter = Параметр
 col-type = Тип
 col-width = Ширина
 col-height = Высота

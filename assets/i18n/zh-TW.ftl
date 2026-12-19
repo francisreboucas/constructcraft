@@ -719,6 +719,7 @@ roof-shed = 單坡屋頂
 
 # 數量計算表欄位
 col-mark = 標記
+col-parameter = 參數
 col-type = 類型
 col-width = 寬度
 col-height = 高度

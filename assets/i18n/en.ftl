@@ -719,6 +719,7 @@ roof-shed = Shed
 
 # Schedule columns
 col-mark = Mark
+col-parameter = Parameter
 col-type = Type
 col-width = Width
 col-height = Height

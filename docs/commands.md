@@ -2403,7 +2403,7 @@ No parameters.
 
 ### `parameter_set`
 
-*edit* — Change a project parameter: its name, categories (values on elements or types of categories taken away are removed), group, property set or description. Its kind and whether it is a type parameter stay: delete it and create another to change them. Returns the parameter.
+*edit* — Change a project parameter: its name, categories (values on elements or types of categories taken away are removed, and their schedules stop showing it), group, property set or description. Its kind and whether it is a type parameter stay: delete it and create another to change them. Returns the parameter.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2416,7 +2416,7 @@ No parameters.
 
 ### `parameter_delete`
 
-*edit* — Delete a project parameter and every value of it. Returns how many elements and types held one.
+*edit* — Delete a project parameter and every value of it; schedules stop showing, filtering and sorting by it. Returns how many elements and types held one.
 
 | Parameter | Type | | Description |
 |---|---|---|---|

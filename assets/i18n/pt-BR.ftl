@@ -719,6 +719,7 @@ roof-shed = Uma água
 
 # Colunas de tabelas
 col-mark = Marca
+col-parameter = Parâmetro
 col-type = Tipo
 col-width = Largura
 col-height = Altura

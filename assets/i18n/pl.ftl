@@ -719,6 +719,7 @@ roof-shed = Jednospadowy
 
 # Kolumny zestawień
 col-mark = Oznaczenie
+col-parameter = Parametr
 col-type = Typ
 col-width = Szerokość
 col-height = Wysokość

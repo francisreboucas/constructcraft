@@ -709,6 +709,7 @@ roof-shed = ຫຼັງຄາເພີງ
 
 # Schedule columns
 col-mark = ໝາຍເລກກຳກັບ
+col-parameter = ພາລາມິເຕີ
 col-type = ປະເພດ
 col-width = ຄວາມກວ້າງ
 col-height = ຄວາມສູງ

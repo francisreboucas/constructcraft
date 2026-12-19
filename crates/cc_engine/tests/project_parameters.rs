@@ -138,3 +138,54 @@ fn parameters_are_shared_through_a_file() {
     assert_eq!(run(&mut other, "parameters_import", json!({"path": path}))["added"], json!([]));
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn schedules_show_filter_and_total_parameters_until_they_are_deleted() {
+    let mut s = house();
+    run(&mut s, "parameter_create", json!({"name": "Zone", "categories": ["wall"]}));
+    run(&mut s, "parameter_create", json!({"name": "Panels", "kind": "integer", "categories": ["wall"]}));
+    let walls: Vec<u64> = run(&mut s, "elements_list", json!({"category": "wall"}))
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w["id"].as_u64().unwrap())
+        .collect();
+    assert!(walls.len() >= 2);
+    run(&mut s, "elements_set", json!({"ids": walls, "parameters": {"Zone": "B", "Panels": 2}}));
+    run(&mut s, "element_set", json!({"id": walls[0], "parameters": {"Zone": "A", "Panels": 5}}));
+    let view = run(&mut s, "view_create", json!({"kind": "schedule", "category": "wall"}))["id"].clone();
+    let got = run(&mut s, "schedule_get", json!({"view": view}));
+    assert!(got["available"].as_array().unwrap().contains(&json!("Zone")), "{got}");
+
+    let def = json!({
+        "view": view,
+        "fields": ["Mark", "Zone", "Panels"],
+        "filters": [{"field": "Zone", "op": "equals", "value": "A"}],
+        "columns": [{"field": "Panels", "total": true}],
+    });
+    run(&mut s, "schedule_set", def);
+    let got = run(&mut s, "schedule_get", json!({"view": view}));
+    assert_eq!(got["fields"], json!(["Mark", "Zone", "Panels"]));
+    assert_eq!(got["filters"][0]["field"], "Zone");
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    assert_eq!(table["headers"][1], "Zone");
+    assert_eq!(table["rows"].as_array().unwrap().len(), 1, "{table}");
+    assert_eq!(table["rows"][0]["cells"][1], "A");
+    assert_eq!(table["totals"][2], "5");
+
+    // Without the filter every wall shows and the panels add up.
+    run(&mut s, "schedule_set", json!({"view": view, "filters": []}));
+    let table = run(&mut s, "schedule_table", json!({"view": view}));
+    let expected = 5 + 2 * (walls.len() - 1);
+    assert_eq!(table["totals"][2], expected.to_string());
+
+    // Deleting a parameter takes its column away; undo brings it back.
+    run(&mut s, "parameter_delete", json!({"parameter": "Panels"}));
+    assert_eq!(run(&mut s, "schedule_get", json!({"view": view}))["fields"], json!(["Mark", "Zone"]));
+    assert!(run(&mut s, "schedule_get", json!({"view": view}))["columns"].as_array().unwrap().len() == 2);
+    run(&mut s, "undo", json!({}));
+    assert_eq!(run(&mut s, "schedule_get", json!({"view": view}))["fields"], json!(["Mark", "Zone", "Panels"]));
+    // A parameter of another category is not a field of wall schedules.
+    run(&mut s, "parameter_create", json!({"name": "Swing", "categories": ["door"]}));
+    assert!(s.execute("schedule_set", json!({"view": view, "fields": ["Mark", "Swing"]})).is_err());
+}

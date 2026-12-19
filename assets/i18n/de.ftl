@@ -719,6 +719,7 @@ roof-shed = Pultdach
 
 # Spalten der Bauteilliste
 col-mark = Kennzeichen
+col-parameter = Parameter
 col-type = Typ
 col-width = Breite
 col-height = Höhe

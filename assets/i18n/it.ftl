@@ -719,6 +719,7 @@ roof-shed = A una falda
 
 # Colonne degli abachi
 col-mark = Contrassegno
+col-parameter = Parametro
 col-type = Tipo
 col-width = Larghezza
 col-height = Altezza

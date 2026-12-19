@@ -719,6 +719,7 @@ roof-shed = 片流れ
 
 # Schedule columns
 col-mark = マーク
+col-parameter = パラメータ
 col-type = タイプ
 col-width = 幅
 col-height = 高さ

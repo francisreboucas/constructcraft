@@ -263,6 +263,13 @@ impl Project {
                 repairs += keep(&mut t.info.params, category, true);
             }
         }
+        // Schedules lose the fields of parameters that are gone or no longer apply to them.
+        for v in self.views.values_mut() {
+            if let crate::ViewKind::Schedule { category, def } = &mut v.kind {
+                let category = *category;
+                repairs += def.drop_parameters(|id| params.get(&id).is_some_and(|p| p.applies_to(category)));
+            }
+        }
         repairs
     }
 }

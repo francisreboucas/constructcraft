@@ -719,6 +719,7 @@ roof-shed = 单坡
 
 # Schedule columns
 col-mark = 标记
+col-parameter = 参数
 col-type = 类型
 col-width = 宽度
 col-height = 高度

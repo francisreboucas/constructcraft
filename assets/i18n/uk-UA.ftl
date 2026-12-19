@@ -719,6 +719,7 @@ roof-shed = Односхилий
 
 # Стовпці відомостей
 col-mark = Марка
+col-parameter = Параметр
 col-type = Тип
 col-width = Ширина
 col-height = Висота

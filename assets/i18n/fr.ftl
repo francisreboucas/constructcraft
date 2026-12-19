@@ -719,6 +719,7 @@ roof-shed = Monopente
 
 # Colonnes de nomenclature
 col-mark = Marque
+col-parameter = Paramètre
 col-type = Type
 col-width = Largeur
 col-height = Hauteur

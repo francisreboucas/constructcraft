@@ -236,7 +236,8 @@ impl Command for ParameterCreate {
 }
 
 /// Change a project parameter: its name, categories (values on elements or
-/// types of categories taken away are removed), group, property set or
+/// types of categories taken away are removed, and their schedules stop
+/// showing it), group, property set or
 /// description. Its kind and whether it is a type parameter stay: delete
 /// it and create another to change them. Returns the parameter.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
@@ -285,8 +286,10 @@ impl Command for ParameterSet {
         }
         checked(p, &x, Some(id))?;
         let dropped = values_of(p, id, |c| !x.categories.contains(&c));
+        let schedules = schedules_using(p, id, |c| !x.categories.contains(&c));
         edit(s, t!("tx-parameter-set"), |e| {
             drop_values(e, id, &dropped);
+            prune_schedules(e, id, &schedules);
             if let Some(slot) = e.parameters_mut().iter_mut().find(|y| y.id == id) {
                 *slot = x;
             }
@@ -332,8 +335,33 @@ fn drop_values(e: &mut cc_core::EditCtx, id: ParameterId, holders: &Holders) {
     }
 }
 
-/// Delete a project parameter and every value of it. Returns how many
-/// elements and types held one.
+/// The schedules that show, filter, sort or format by parameter `id` and
+/// whose category `gone` says loses it.
+fn schedules_using(p: &Project, id: ParameterId, gone: impl Fn(Category) -> bool) -> Vec<cc_core::ViewId> {
+    p.views
+        .values()
+        .filter(|v| match &v.kind {
+            cc_core::ViewKind::Schedule { category, def } => {
+                gone(*category) && def.clone().drop_parameters(|x| x != id) > 0
+            }
+            _ => false,
+        })
+        .map(|v| v.id)
+        .collect()
+}
+
+/// Take parameter `id` out of the schedules `views`.
+fn prune_schedules(e: &mut cc_core::EditCtx, id: ParameterId, views: &[cc_core::ViewId]) {
+    for v in views {
+        if let Some(cc_core::ViewKind::Schedule { def, .. }) = e.view_mut(*v).map(|v| &mut v.kind) {
+            def.drop_parameters(|x| x != id);
+        }
+    }
+}
+
+/// Delete a project parameter and every value of it; schedules stop
+/// showing, filtering and sorting by it. Returns how many elements and
+/// types held one.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ParameterDelete {
@@ -348,9 +376,11 @@ impl Command for ParameterDelete {
         let p = s.project();
         let id = parameter(p, &self.parameter)?;
         let holders = values_of(p, id, |_| true);
+        let schedules = schedules_using(p, id, |_| true);
         let counts = json!({"elements": holders.elements.len(), "types": holders.types.len()});
         edit(s, t!("tx-parameter-delete"), |e| {
             drop_values(e, id, &holders);
+            prune_schedules(e, id, &schedules);
             e.parameters_mut().retain(|x| x.id != id);
             Ok(())
         })?;
