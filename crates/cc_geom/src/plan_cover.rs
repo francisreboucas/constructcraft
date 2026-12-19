@@ -301,8 +301,35 @@ impl PlanCover {
     /// none where a face lies over it (or, of another piece, within the
     /// margin of it all along, see [`Self::with_margin`]).
     pub fn visible(&mut self, a: DVec3, b: DVec3, own: Option<usize>) -> Vec<(DVec2, DVec2)> {
+        let at = point_along(a.truncate(), b.truncate());
+        self.seen(a, b, own).into_iter().map(|(t0, t1)| (at(t0), at(t1))).collect()
+    }
+
+    /// The edge `a..b` of piece `own` in stretches, in order from `a`, each
+    /// with whether it is seen from above (see [`Self::visible`]) or hidden
+    /// under a face.
+    pub fn split(&mut self, a: DVec3, b: DVec3, own: Option<usize>) -> Vec<(DVec2, DVec2, bool)> {
+        let at = point_along(a.truncate(), b.truncate());
+        let mut out = Vec::new();
+        let mut t = 0.0;
+        for (t0, t1) in self.seen(a, b, own) {
+            if t0 > t + 1e-9 {
+                out.push((at(t), at(t0), false));
+            }
+            out.push((at(t0), at(t1), true));
+            t = t1;
+        }
+        if t < 1.0 - 1e-9 {
+            out.push((at(t), at(1.0), false));
+        }
+        out
+    }
+
+    /// The stretches of the edge `a..b` seen from above, as parameters
+    /// along it from 0 at `a` to 1 at `b` (see [`Self::visible`]).
+    fn seen(&mut self, a: DVec3, b: DVec3, own: Option<usize>) -> Vec<(f64, f64)> {
         let (a2, b2) = (a.truncate(), b.truncate());
-        let whole = vec![(a2, b2)];
+        let whole = vec![(0.0, 1.0)];
         if self.faces.is_empty() || !a.is_finite() || !b.is_finite() || a2.distance_squared(b2) < 1e-18 {
             return whole;
         }
@@ -368,7 +395,7 @@ impl PlanCover {
                 over.into_iter().partition(|&i| self.faces.get(i).is_some_and(|f| own == Some(f.piece)));
             shown.retain(|&stretch| !self.hugs((&others, &mine), (a, b), stretch));
         }
-        shown.into_iter().map(|(t0, t1)| (a2.lerp(b2, t0), a2.lerp(b2, t1))).collect()
+        shown
     }
 
     /// Whether the stretch `t0..t1` of the edge `a..b` runs within the
@@ -404,6 +431,15 @@ fn ring(outline: &[DVec2]) -> Vec<(DVec2, DVec2)> {
     outline.iter().copied().zip(outline.iter().copied().cycle().skip(1)).collect()
 }
 
+/// The point the fraction `t` of the way from `a` to `b`: the ends themselves at 0 and 1.
+fn point_along(a: DVec2, b: DVec2) -> impl Fn(f64) -> DVec2 {
+    move |t| match t {
+        t if t <= 0.0 => a,
+        t if t >= 1.0 => b,
+        t => a.lerp(b, t),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -437,6 +473,27 @@ mod tests {
         assert_eq!(cover.visible(v(0.0, 0.0, 0.6), v(2.0, 0.0, 0.6), None).len(), 1);
         assert!((length(&cover.visible(v(0.5, 0.5, 0.6), v(1.5, 0.5, 0.6), None)) - 1.0).abs() < 1e-9);
         assert!((length(&cover.visible(v(0.5, 0.5, 0.9), v(1.5, 0.5, 0.9), None)) - 1.0).abs() < 1e-9);
+    }
+
+    /// An edge split by what lies over it: the stretches seen and hidden in
+    /// order from its start, together the whole edge.
+    #[test]
+    fn split_gives_the_hidden_stretches_too() {
+        let mut cover = PlanCover::new(1.2);
+        cover.add_faces(&boxed((1.0, 2.0), (0.0, 1.0), (0.5, 0.6)));
+        let v = |x: f64| DVec3::new(x, 0.5, 0.3);
+        let parts = cover.split(v(0.0), v(3.0), None);
+        let ends: Vec<(f64, f64, bool)> = parts.iter().map(|(a, b, seen)| (a.x, b.x, *seen)).collect();
+        assert_eq!(ends.len(), 3, "{ends:?}");
+        for ((a, b, seen), (x0, x1, shown)) in
+            ends.into_iter().zip([(0.0, 1.0, true), (1.0, 2.0, false), (2.0, 3.0, true)])
+        {
+            assert!((a - x0).abs() < 1e-9 && (b - x1).abs() < 1e-9 && seen == shown, "{a}..{b} {seen}");
+        }
+        // Wholly under the box: one hidden stretch; with nothing over it: one seen.
+        assert_eq!(cover.split(v(1.2), v(1.8), None), vec![(v(1.2).truncate(), v(1.8).truncate(), false)]);
+        let mut bare = PlanCover::new(1.2);
+        assert_eq!(bare.split(v(0.0), v(3.0), None), vec![(v(0.0).truncate(), v(3.0).truncate(), true)]);
     }
 
     /// An edge rising through a face shows from where it passes over it.

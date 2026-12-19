@@ -13,6 +13,7 @@ mod arc_strip_footings;
 mod auto_dimension;
 mod bar_marks;
 mod beam_anchorage;
+mod beams_under_slabs;
 mod bracing;
 mod browser_org;
 mod cad;

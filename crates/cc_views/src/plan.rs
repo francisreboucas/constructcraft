@@ -191,7 +191,9 @@ pub(crate) fn plan_drawing(
         crate::topography::draw(&mut d, project, geom, level, cut_z, scale);
     }
     if !ceiling {
-        draw_structure(&mut d, project, geom, level, cut_z, spacing, structural);
+        // What lies over the beams below the cut plane (the wireframe sees through it).
+        let mut over_beams = style.fills().then(|| beam_cover(project, geom, level, cut_z, &shown)).flatten();
+        draw_structure(&mut d, project, geom, level, (cut_z, spacing, structural), over_beams.as_mut());
         draw_pieces(&mut d, &connections, cut_z, false, cover.as_mut());
     }
     if !structural {
@@ -808,19 +810,89 @@ fn hide_under_slabs(d: &mut Drawing2D, start: usize, slabs: &[&[&Vec<DVec2>]]) {
     }
 }
 
+/// A face at least this opaque hides what lies under it in a plan, as it
+/// casts a shadow in the 3D view.
+const OPAQUE: f64 = 0.999;
+
+/// What hides the beams of `level` below the cut plane at `cut_z` from
+/// above, to draw them dashed there (issue 735): the faces turned up, under
+/// the cut plane, of the opaque solids of the elements the plan shows
+/// (`shown`), whichever level holds them, that may lie over one of those
+/// beams: a slab a tank stands on over the beams that carry it, a beam over
+/// a lower one. `None` when no beam of the level lies below the cut plane.
+fn beam_cover(
+    project: &Project,
+    geom: &ModelGeometry,
+    level: LevelId,
+    cut_z: f64,
+    shown: &dyn Fn(&cc_core::Element) -> bool,
+) -> Option<PlanCover> {
+    // The extents in plan of the beams below the cut plane and their lowest top.
+    let mut reach: Option<(DVec2, DVec2, f64)> = None;
+    for (id, g) in &geom.beams {
+        let top = g.z_bounds().1;
+        if !project.element(*id).is_some_and(|e| e.level == level && shown(e)) || !top.is_finite() || top >= cut_z {
+            continue;
+        }
+        for p in g.outline().into_iter().filter(|p| p.is_finite()) {
+            let (lo, hi, low) = reach.unwrap_or((p, p, top));
+            reach = Some((lo.min(p), hi.max(p), low.min(top)));
+        }
+    }
+    let (lo, hi, low) = reach?;
+    // A box over that reach, from the lowest top up to the cut plane.
+    let near = |min: DVec3, max: DVec3| {
+        max.x >= lo.x && min.x <= hi.x && max.y >= lo.y && min.y <= hi.y && max.z > low && min.z < cut_z
+    };
+    let mut cover = PlanCover::new(cut_z);
+    for solid in &geom.solids {
+        if !project.element(solid.element).is_some_and(shown) || !solid.bounds().is_some_and(|(a, b)| near(a, b)) {
+            continue;
+        }
+        let opaque = |i: usize| 1.0 - solid.paint_of(i).map_or(solid.transparency, |p| p.transparency) >= OPAQUE;
+        let faces: Vec<Vec<DVec3>> = solid
+            .faces
+            .iter()
+            .enumerate()
+            .filter(|(i, f)| f.normal.z > 0.0 && opaque(*i))
+            .filter(|(_, f)| {
+                let first = f.verts.first().copied().unwrap_or(DVec3::NAN);
+                let (min, max) = f.verts.iter().fold((first, first), |(a, b), v| (a.min(*v), b.max(*v)));
+                near(min, max)
+            })
+            .map(|(_, f)| f.verts.clone())
+            .collect();
+        cover.add_faces(&faces);
+    }
+    Some(cover)
+}
+
+/// A beam below the cut plane: its outline, its top edges, solid where they
+/// are seen from above and dashed where `cover` lies over them.
+fn draw_beam_below(d: &mut Drawing2D, g: &cc_geom::BeamGeom, cover: &mut PlanCover, id: ElementId) {
+    let outline = g.outline();
+    let top = |p: DVec2| p.extend(g.z_at(g.locate(p)).1);
+    for (i, &a) in outline.iter().enumerate() {
+        let Some(&b) = outline.get((i + 1) % outline.len()) else { continue };
+        for (p, q, seen) in cover.split(top(a), top(b), None) {
+            d.line(p, q, if seen { LineStyle::Projection } else { LineStyle::Hidden }, Some(id));
+        }
+    }
+}
+
 /// Foundations, beams, stairs, ramps and railings of `level` as seen from the
 /// cut plane (columns: [`draw_columns`]), and the stairs and ramps of other
 /// levels that rise into its plan (see [`rises_into`]) where no floor above
 /// their base lies over them: through the openings of the floor they arrive
-/// at (issue 603).
+/// at (issue 603). The beams below the cut plane are dashed where `cover`
+/// (see [`beam_cover`]) lies over them.
 fn draw_structure(
     d: &mut Drawing2D,
     project: &Project,
     geom: &ModelGeometry,
     level: LevelId,
-    cut_z: f64,
-    spacing: f64,
-    structural: bool,
+    (cut_z, spacing, structural): (f64, f64, bool),
+    mut cover: Option<&mut PlanCover>,
 ) {
     let level_z = project.level_elevation(level);
     let shown = |e: &&cc_core::Element| {
@@ -892,7 +964,11 @@ fn draw_structure(
                 } else {
                     LineStyle::Projection
                 };
-                d.polyline(&g.outline(), true, style, id);
+                match cover.as_deref_mut().filter(|_| top < cut_z) {
+                    // Below the cut plane, it is hidden where something lies over it (issue 735).
+                    Some(cover) => draw_beam_below(d, g, cover, e.id),
+                    None => d.polyline(&g.outline(), true, style, id),
+                }
             }
             (ElementKind::Stair(st), Some(TypeData::Stair { .. })) => {
                 if let Some(g) = cc_geom::stair_geom(project, e, st) {
