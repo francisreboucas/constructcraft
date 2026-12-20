@@ -1447,7 +1447,11 @@ fn annotate_tab(ui: &mut Ui, state: &mut AppState) {
     // Adding a leader is in Modify, with a text note selected.
     group(ui, t!("group-text"), |ui| command_button(ui, state, UiCommand::Text));
     group(ui, t!("group-level-marks"), |ui| {
-        command_buttons(ui, state, &[UiCommand::LevelMarkPlan, UiCommand::LevelMarkSection]);
+        command_buttons(
+            ui,
+            state,
+            &[UiCommand::LevelMarkPlan, UiCommand::LevelMarkSection, UiCommand::SpotCoordinates, UiCommand::SpotSlope],
+        );
     });
     let tag_types = launcher(state, UiCommand::TagTypes);
     group_with(ui, t!("group-tags"), false, tag_types, |ui| command_button(ui, state, UiCommand::StructureTags));

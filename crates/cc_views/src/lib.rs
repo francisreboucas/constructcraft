@@ -296,7 +296,7 @@ pub fn generate_temporary(
     }
     annotate::dimensions(&mut d, project, view.id, view.scale);
     notes::notes(&mut d, project, view.id, view.scale);
-    level_marks::level_marks(&mut d, project, view);
+    level_marks::level_marks(&mut d, project, geom, view);
     bar_tags::bar_tags(&mut d, project, geom, view);
     callout::marks(&mut d, project, view);
     graphics::apply(&mut d, &mut resolver, view.scale);

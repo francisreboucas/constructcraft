@@ -220,6 +220,46 @@ impl Command for ElementsList {
 }
 
 /// Full description of an element: everything `element_set` can change, plus derived values.
+/// What a level mark (a spot dimension) measures in `view` and writes:
+/// `finished` and `raw` levels, `east` and `north` coordinates, or the
+/// `slope` and its `downhill` direction, with its `texts`.
+fn spot_json(
+    p: &cc_core::Project,
+    g: &cc_geom::ModelGeometry,
+    view: &cc_core::View,
+    m: &cc_core::level_mark::LevelMark,
+    data: &cc_core::TypeData,
+) -> Value {
+    use cc_core::level_mark::SpotKind;
+    let mut out = serde_json::Map::new();
+    out.insert("spot".into(), json!(m.spot.code()));
+    match m.spot {
+        SpotKind::Elevation => {
+            if let Some(levels) = cc_geom::level_mark::levels(p, Some(g), view, m) {
+                out.insert("finished".into(), json!(levels.finished));
+                out.insert("raw".into(), json!(levels.raw));
+            }
+        }
+        SpotKind::Coordinates => {
+            if let cc_core::TypeData::LevelMark { origin, .. } = data {
+                let (east, north) = cc_geom::level_mark::coordinates(p, *origin, m.position);
+                out.insert("east".into(), json!(east));
+                out.insert("north".into(), json!(north));
+            }
+        }
+        SpotKind::Slope => {
+            let surface = cc_geom::level_mark::surface_at(p, g, view.level(), m.position);
+            out.insert("slope".into(), json!(surface.map(|s| s.slope()).filter(|s| s.is_finite())));
+            out.insert("downhill".into(), json!(surface.and_then(|s| s.downhill()).map(|d| d.to_array())));
+            out.insert("surface".into(), json!(surface.map(|s| s.element.0)));
+        }
+    }
+    if let Some(texts) = cc_views::level_marks::texts(p, Some(g), view, m, data) {
+        out.insert("texts".into(), json!(texts));
+    }
+    Value::Object(out)
+}
+
 pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
     let e = s.project().element(id)?.clone();
     let params = super::cad::params(&e.kind);
@@ -248,6 +288,14 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
             let (p, g) = s.project_and_geometry();
             let faces = cc_views::interior::wall_faces(p, g, e.level, m, phase);
             Some(json!(faces.iter().map(|f| json!({ "wall": f.wall.0, "length": f.length })).collect::<Vec<_>>()))
+        }
+        _ => None,
+    };
+    // What a spot dimension measures and writes.
+    let spot = match &e.kind {
+        ElementKind::LevelMark(m) => {
+            let (p, g) = s.project_and_geometry();
+            p.view(m.view).zip(p.element_type(e.type_id)).map(|(view, ty)| spot_json(p, g, view, m, &ty.data))
         }
         _ => None,
     };
@@ -341,15 +389,9 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
                 derived.insert("text".into(), json!(text));
             }
         }
-        ElementKind::LevelMark(m) => {
-            if let (Some(view), Some(ty)) = (p.view(m.view), p.element_type(e.type_id)) {
-                if let Some(levels) = cc_geom::level_mark::levels(p, view, m) {
-                    derived.insert("finished".into(), json!(levels.finished));
-                    derived.insert("raw".into(), json!(levels.raw));
-                }
-                if let Some(texts) = cc_views::level_marks::texts(p, view, m, &ty.data) {
-                    derived.insert("texts".into(), json!(texts));
-                }
+        ElementKind::LevelMark(_) => {
+            if let Some(serde_json::Value::Object(spot)) = &spot {
+                derived.extend(spot.clone());
             }
         }
         ElementKind::Pipe(_)

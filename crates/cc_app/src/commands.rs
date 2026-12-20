@@ -10,6 +10,7 @@ use crate::ribbon::{category_icon, dimension_icon};
 use crate::state::{AppState, PendingAction};
 use crate::t;
 use crate::tools::{ComponentGroup, DimensionMode, Tool};
+use cc_core::level_mark::SpotKind;
 use cc_core::{Category, ViewCategory};
 
 /// The user's keys by command id (empty: no keys), as
@@ -180,6 +181,10 @@ pub enum UiCommand {
     Text,
     LevelMarkPlan,
     LevelMarkSection,
+    /// Spot coordinates in plans (*Annotate → Levels*).
+    SpotCoordinates,
+    /// Spot slopes in plans (*Annotate → Levels*).
+    SpotSlope,
     AddLeader,
     /// The whole length of the selected walls and detail lines.
     DimensionLength,
@@ -469,6 +474,8 @@ impl UiCommand {
             Text,
             LevelMarkPlan,
             LevelMarkSection,
+            SpotCoordinates,
+            SpotSlope,
             AddLeader,
             DimensionLength,
             DimensionSegments,
@@ -719,6 +726,8 @@ impl UiCommand {
             BrowserOrganization => Icon::BrowserOrganization,
             LevelMarkPlan => Icon::LevelMarkPlan,
             LevelMarkSection => Icon::LevelMarkSection,
+            SpotCoordinates => Icon::SpotCoordinates,
+            SpotSlope => Icon::SpotSlope,
             AddLeader => Icon::Leader,
             DimensionLength => Icon::DimLinear,
             DimensionSegments => Icon::DimSegments,
@@ -972,6 +981,8 @@ impl UiCommand {
             BrowserOrganization => t!("action-browser-organization"),
             LevelMarkPlan => t!("tool-level-mark-plan"),
             LevelMarkSection => t!("tool-level-mark-section"),
+            SpotCoordinates => t!("tool-spot-coordinates"),
+            SpotSlope => t!("tool-spot-slope"),
             AddLeader => t!("tool-add-leader"),
             DimensionLength => t!("action-dim-length"),
             DimensionSegments => t!("action-dim-segments"),
@@ -1238,6 +1249,8 @@ impl UiCommand {
             BrowserOrganization => t!("cmd-desc-browser-organization"),
             LevelMarkPlan => t!("cmd-desc-level-mark-plan"),
             LevelMarkSection => t!("cmd-desc-level-mark-section"),
+            SpotCoordinates => t!("cmd-desc-spot-coordinates"),
+            SpotSlope => t!("cmd-desc-spot-slope"),
             AddLeader => t!("hint-add-leader-button"),
             DimensionLength => t!("cmd-desc-dim-length"),
             DimensionSegments => t!("cmd-desc-dim-segments"),
@@ -1591,7 +1604,7 @@ impl UiCommand {
             LineStyles => "line_styles_list",
             TagTypes => "tag_type_create",
             BrowserOrganization => "browser_schemes_list",
-            LevelMarkPlan | LevelMarkSection => "level_mark_create",
+            LevelMarkPlan | LevelMarkSection | SpotCoordinates | SpotSlope => "level_mark_create",
             AddLeader => "text_add_leader",
             DimensionLength | DimensionSegments => "dimension_auto",
             DimensionTextOnly => "dimension_text_only",
@@ -1788,7 +1801,9 @@ impl UiCommand {
             }
             Dimension(_) if Tool::for_category(project, Category::Dimension).is_none() => Some(t!("msg-no-type")),
             Text if Tool::for_category(project, Category::Text).is_none() => Some(t!("msg-no-type")),
-            LevelMarkPlan if !active_view_is(state, cc_core::View::is_plan) => Some(t!("msg-open-plan")),
+            LevelMarkPlan | SpotCoordinates | SpotSlope if !active_view_is(state, cc_core::View::is_plan) => {
+                Some(t!("msg-open-plan"))
+            }
             Callout if !active_view_is(state, |v| v.kind.holds_callouts()) => Some(t!("why-callout-view")),
             InteriorElevation if !active_view_is(state, |v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. })) => {
                 Some(t!("msg-open-plan"))
@@ -1987,7 +2002,11 @@ impl UiCommand {
             DetailComponent => matches!(tool, Tool::DetailComponent { .. }),
             FilledRegion => matches!(tool, Tool::Sketch { category: Category::FilledRegion, .. }),
             MaskingRegion => matches!(tool, Tool::Sketch { category: Category::MaskingRegion, .. }),
-            LevelMarkPlan | LevelMarkSection => matches!(tool, Tool::LevelMark { .. }),
+            LevelMarkPlan | LevelMarkSection => {
+                matches!(tool, Tool::LevelMark { .. }) && state.level_mark_spot == SpotKind::Elevation
+            }
+            SpotCoordinates => matches!(tool, Tool::LevelMark { .. }) && state.level_mark_spot == SpotKind::Coordinates,
+            SpotSlope => matches!(tool, Tool::LevelMark { .. }) && state.level_mark_spot == SpotKind::Slope,
             AddLeader => matches!(tool, Tool::AddLeader { .. }),
             DimensionTextOnly => crate::dim_edit::selected_text_only(state).1,
             Move => *tool == Tool::Move,
@@ -2554,7 +2573,12 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         LineStyles => crate::line_styles_dialog::open(state),
         TagTypes => crate::tag_type_ui::open_list(state),
         BrowserOrganization => crate::browser_org_dialog::open(state),
-        LevelMarkPlan | LevelMarkSection => {
+        LevelMarkPlan | LevelMarkSection | SpotCoordinates | SpotSlope => {
+            state.level_mark_spot = match command {
+                SpotCoordinates => SpotKind::Coordinates,
+                SpotSlope => SpotKind::Slope,
+                _ => SpotKind::Elevation,
+            };
             // A project gets its level mark type with its first mark.
             if Tool::for_category(state.project(), Category::LevelMark).is_none() {
                 let command = cc_engine::commands::level_mark::LevelMarkTypeCreate::default();

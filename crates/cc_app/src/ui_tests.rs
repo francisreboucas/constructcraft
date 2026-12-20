@@ -4135,6 +4135,37 @@ fn pipe_runs(state: &AppState) -> Vec<([i64; 2], [i64; 2], i64, i64)> {
 }
 
 #[test]
+fn the_spot_slope_command_places_slope_marks_on_the_terrain() {
+    let mut state = sample_state();
+    let level = state.project().levels.first().map(|l| l.id).unwrap();
+    let plan = state.project().views.values().find(|v| v.is_plan() && v.level() == Some(level)).unwrap().id;
+    state.active_view = Some(plan);
+    // Terrain away from the house falling 1 m over 10 m toward +x.
+    let points = serde_json::json!([[30, 0, 1], [40, 0, 0], [40, 10, 0], [30, 10, 1]]);
+    let boundary = serde_json::json!([[30, 0], [40, 0], [40, 10], [30, 10]]);
+    state.session.execute("topography_create", serde_json::json!({"points": points, "boundary": boundary})).unwrap();
+    crate::commands::run(&mut state, &egui::Context::default(), crate::commands::UiCommand::SpotSlope);
+    assert!(matches!(state.tool, crate::tools::Tool::LevelMark { .. }));
+    let mut harness = pick_harness(state);
+    harness.run();
+    click_plan(&mut harness, [35.0, 5.0]);
+    let marks: Vec<_> = harness
+        .state()
+        .project()
+        .elements
+        .values()
+        .filter_map(|e| match &e.kind {
+            cc_core::ElementKind::LevelMark(m) => Some((e.id, m.spot)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    assert_eq!(marks[0].1, cc_core::level_mark::SpotKind::Slope);
+    let got = harness.state_mut().session.execute("element_get", serde_json::json!({"id": marks[0].0 .0})).unwrap();
+    assert!(got["derived"]["slope"].as_f64().is_some_and(|v| (v - 0.1).abs() < 1e-6), "{got}");
+}
+
+#[test]
 fn the_pipe_tool_joins_runs_at_other_elevations_with_vertical_runs() {
     let mut state = sample_state();
     let level = state.project().levels.first().map(|l| l.id).unwrap();

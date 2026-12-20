@@ -109,6 +109,7 @@ mod slab_rebar;
 mod slanted_walls;
 mod spline_walls;
 mod splines;
+mod spot_dimensions;
 mod staggered_splices;
 mod stair_plans;
 mod steel_building;

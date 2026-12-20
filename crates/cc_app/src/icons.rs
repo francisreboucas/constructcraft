@@ -90,6 +90,8 @@ pub enum Icon {
     BrowserOrganization,
     LevelMarkPlan,
     LevelMarkSection,
+    SpotCoordinates,
+    SpotSlope,
     Leader,
     ChevronDown,
     ChevronUp,
@@ -244,7 +246,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 224] = [
+    pub const ALL: [Icon; 226] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -319,6 +321,8 @@ impl Icon {
         Icon::BrowserOrganization,
         Icon::LevelMarkPlan,
         Icon::LevelMarkSection,
+        Icon::SpotCoordinates,
+        Icon::SpotSlope,
         Icon::Leader,
         Icon::ChevronDown,
         Icon::ChevronUp,
@@ -548,6 +552,8 @@ impl Icon {
             Icon::BrowserOrganization => include_str!("../../../assets/icons/ui/browser-organization.svg"),
             Icon::LevelMarkPlan => include_str!("../../../assets/icons/ui/level-mark-plan.svg"),
             Icon::LevelMarkSection => include_str!("../../../assets/icons/ui/level-mark-section.svg"),
+            Icon::SpotCoordinates => include_str!("../../../assets/icons/ui/spot-coordinates.svg"),
+            Icon::SpotSlope => include_str!("../../../assets/icons/ui/spot-slope.svg"),
             Icon::Leader => include_str!("../../../assets/icons/ui/leader.svg"),
             Icon::ChevronDown => include_str!("../../../assets/icons/ui/chevron-down.svg"),
             Icon::ChevronUp => include_str!("../../../assets/icons/ui/chevron-up.svg"),
