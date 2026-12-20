@@ -236,6 +236,12 @@ With the Select tool, a click picks the element under the pointer (Ctrl adds or 
 - **Home**: the cube's home button (and *Home view* in its menu) goes back to the view's home: the default angles framing the whole model, or the camera saved with *Save current view as home*; *Restore default home* forgets it (`view_set` `params.home`, `null` to forget).
 - **Orient to**: the cube's menu also turns the camera to look from the top, bottom, front, back, left, right or the isometric corner between the front, the right and the top.
 
+## Section box
+
+- **Section box**: *View → Graphics → Section Box* shows only what lies inside a box in the active 3D view: around the selected elements when there are some (0.3 m past them on every side), otherwise it turns the view's box on or off (a new one wraps the whole model). The *Section Box* row in the view's properties turns it on and off too; off, the box is kept for later.
+- **Moving its sides**: the box's edges are drawn over the view. With the Select tool, each side has a grip in its middle: drag it to move that side in or out (the opposite side stays, and the cut follows the drag); the new size shows by the pointer, and letting go sets it, one undo step.
+- **What it cuts**: what lies outside the box is not drawn, is not picked by a click or a window, and casts no sun shadow; where it cuts through a wall, slab or other closed solid, the cut is closed by a face in that element's color (while a side is dragged the cut shows open, and closes when it is let go). The view's renders, its exports (PDF, SVG, PNG, DXF, glTF) and the view on sheets show the same. `section_box_set` does all of this from the command line (`corners`, `elements`, `side` and `offset`, `rotation`, `active`, `remove`).
+
 ## Sun settings
 
 *View → Graphics → Sun Settings* (or the *Sun* button in a view's properties) gives the active plan, ceiling plan, 3D view, elevation or section a sun; a view without one gets the default sun when the dialog opens (an elevation or a section the conventional sun, casting shadows), and Cancel takes it away again.

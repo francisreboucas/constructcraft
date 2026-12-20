@@ -1054,6 +1054,10 @@ projection-orthographic = Orthogonale
 prop-projection = Projection
 action-toggle-projection = Changer de projection
 cmd-desc-toggle-projection = Bascule la vue 3D active entre projection en perspective et orthogonale. La taille de ce qui est au centre de la vue reste la même.
+prop-section-box = Zone de coupe
+tip-section-box = N'affiche que ce qui se trouve dans une boîte ; avec l'outil Sélectionner, faites glisser les poignées de ses faces pour les déplacer. Activée sans boîte, elle englobe tout le modèle.
+action-section-box = Zone de coupe
+cmd-desc-section-box = N'affiche dans la vue 3D active que ce qui se trouve dans une boîte : autour de la sélection, s'il y en a une ; sinon active ou désactive la boîte de la vue (autour de tout le modèle, si elle n'en a pas).
 why-projection-3d = Ouvrez une vue 3D pour changer sa projection.
 
 # Composants
@@ -3116,6 +3120,7 @@ why-select-cad = Sélectionnez un dessin importé.
 default-callout-name = Détail { $n }
 tx-create-callout = Créer un renvoi de détail
 tx-remove-callout = Supprimer le renvoi de détail
+tx-section-box = Zone de coupe
 msg-callout-parent = Les renvois de détail se placent dans les plans, plans de plafond, coupes et élévations.
 msg-callout-taken = Cette vue de dessin a déjà un renvoi de détail.
 msg-callout-needs-rect = Un renvoi de détail a besoin de son rectangle.

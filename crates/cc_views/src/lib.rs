@@ -270,11 +270,14 @@ pub fn generate_temporary(
             projected::analytical(project, geom, &camera.orthographic())
         }
         // The reinforcement over the model drawn faint, as the 3D view shows it.
-        ViewKind::ThreeD { camera, rebar: true, .. } => {
+        ViewKind::ThreeD { camera, rebar: true, section_box, .. } => {
             let camera = &camera.orthographic();
-            over_faint_model(axonometric(project, geom, camera, look), projected::rebar(geom, camera, view.scale))
+            let model = cc_geom::section_box::shown(geom, section_box.as_ref());
+            over_faint_model(axonometric(project, &model, camera, look), projected::rebar(geom, camera, view.scale))
         }
-        ViewKind::ThreeD { camera, .. } => axonometric(project, geom, camera, look),
+        ViewKind::ThreeD { camera, section_box, .. } => {
+            axonometric(project, &cc_geom::section_box::shown(geom, section_box.as_ref()), camera, look)
+        }
         ViewKind::Legend { types } => legend(project, types, view.scale),
         // No model geometry: only what the view owns, added below.
         ViewKind::Drafting { .. } => Drawing2D::default(),

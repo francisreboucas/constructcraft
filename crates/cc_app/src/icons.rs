@@ -46,6 +46,7 @@ pub enum Icon {
     CeilingPlan,
     View3D,
     Projection,
+    SectionBox,
     Section,
     Callout,
     Elevation,
@@ -244,7 +245,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 224] = [
+    pub const ALL: [Icon; 225] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -278,6 +279,7 @@ impl Icon {
         Icon::CeilingPlan,
         Icon::View3D,
         Icon::Projection,
+        Icon::SectionBox,
         Icon::Section,
         Icon::Callout,
         Icon::Elevation,
@@ -507,6 +509,7 @@ impl Icon {
             Icon::CeilingPlan => include_str!("../../../assets/icons/ui/ceiling-plan.svg"),
             Icon::View3D => include_str!("../../../assets/icons/ui/view-3d.svg"),
             Icon::Projection => include_str!("../../../assets/icons/ui/projection.svg"),
+            Icon::SectionBox => include_str!("../../../assets/icons/ui/section_box.svg"),
             Icon::Section => include_str!("../../../assets/icons/ui/section.svg"),
             Icon::Callout => include_str!("../../../assets/icons/ui/callout.svg"),
             Icon::Elevation => include_str!("../../../assets/icons/ui/elevation.svg"),

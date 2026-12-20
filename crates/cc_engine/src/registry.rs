@@ -555,6 +555,7 @@ registry![
         callout::CalloutCreate,
         callout::CalloutRemove,
         callout::CalloutsList,
+        section_box::SectionBoxSet,
         sun::SunPosition,
         sun::SunFrames,
         sun::SunPresetsList,

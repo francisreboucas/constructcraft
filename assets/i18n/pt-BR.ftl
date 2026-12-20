@@ -1054,6 +1054,10 @@ projection-orthographic = Ortogonal
 prop-projection = Projeção
 action-toggle-projection = Alternar projeção
 cmd-desc-toggle-projection = Alterna a vista 3D ativa entre projeção perspectiva e ortogonal. O tamanho do que está no centro da vista se mantém.
+prop-section-box = Caixa de corte
+tip-section-box = Mostra só o que está dentro de uma caixa; com a ferramenta Selecionar, arraste as alças das faces para movê-las. Ligada sem caixa, envolve o modelo todo.
+action-section-box = Caixa de corte
+cmd-desc-section-box = Mostra na vista 3D ativa só o que está dentro de uma caixa: em volta da seleção, se houver; senão liga ou desliga a caixa da vista (em volta do modelo todo, se não houver uma).
 why-projection-3d = Abra uma vista 3D para alternar sua projeção.
 
 # Components
@@ -3116,6 +3120,7 @@ why-select-cad = Selecione um desenho importado.
 default-callout-name = Detalhe { $n }
 tx-create-callout = Criar chamada de detalhe
 tx-remove-callout = Remover chamada de detalhe
+tx-section-box = Caixa de corte
 msg-callout-parent = Chamadas de detalhe vão em plantas, plantas de forro, cortes e elevações.
 msg-callout-taken = Esta vista de desenho já tem uma chamada de detalhe.
 msg-callout-needs-rect = Uma chamada de detalhe precisa do seu retângulo.

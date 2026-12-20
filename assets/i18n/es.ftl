@@ -1054,6 +1054,10 @@ projection-orthographic = Ortogonal
 prop-projection = Proyección
 action-toggle-projection = Cambiar proyección
 cmd-desc-toggle-projection = Cambia la vista 3D activa entre proyección en perspectiva y ortogonal. El tamaño de lo que está en el centro de la vista se mantiene.
+prop-section-box = Caja de sección
+tip-section-box = Muestra solo lo que está dentro de una caja; con la herramienta Seleccionar, arrastre los pinzamientos de sus caras para moverlas. Activada sin caja, envuelve todo el modelo.
+action-section-box = Caja de sección
+cmd-desc-section-box = Muestra en la vista 3D activa solo lo que está dentro de una caja: alrededor de la selección, si la hay; si no, activa o desactiva la caja de la vista (alrededor de todo el modelo, si no tiene).
 why-projection-3d = Abra una vista 3D para cambiar su proyección.
 
 # Componentes
@@ -3116,6 +3120,7 @@ why-select-cad = Seleccione un dibujo importado.
 default-callout-name = Detalle { $n }
 tx-create-callout = Crear llamada de detalle
 tx-remove-callout = Quitar llamada de detalle
+tx-section-box = Caja de sección
 msg-callout-parent = Las llamadas de detalle van en plantas, plantas de techo, secciones y alzados.
 msg-callout-taken = Esta vista de dibujo ya tiene una llamada de detalle.
 msg-callout-needs-rect = Una llamada de detalle necesita su rectángulo.
