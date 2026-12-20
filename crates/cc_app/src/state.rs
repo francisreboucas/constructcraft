@@ -112,6 +112,8 @@ pub struct Dialogs {
     /// The area schemes.
     pub area_schemes: Option<crate::area_ui::SchemesDialog>,
     pub parameters: Option<crate::parameters_dialog::ParametersDialog>,
+    /// The Clash Detection dialog.
+    pub clash: Option<crate::clash_ui::ClashDialog>,
     /// Design option sets and their options.
     pub design_options: Option<crate::design_options_ui::OptionsDialog>,
     /// The project browser's organization schemes.

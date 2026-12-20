@@ -916,6 +916,7 @@ dependencies = [
  "image",
  "mlua",
  "png 0.18.1",
+ "roxmltree",
  "schemars",
  "serde",
  "serde_ignored",

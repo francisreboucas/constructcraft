@@ -13,6 +13,7 @@ pub mod bracing;
 pub mod browser;
 pub mod cad;
 pub mod callout;
+pub mod clash;
 pub mod component;
 pub mod component_file;
 pub mod component_ref;
@@ -135,7 +136,7 @@ pub use graphics::{
     has_layer_lines,
 };
 pub use ids::{
-    AreaSchemeId, BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
+    AreaSchemeId, BrowserSchemeId, BuildUpId, ClashTestId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
     FinishSchemeId, GroupId, LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId,
     PipeSeriesId, ProfileId, SystemId, TemplateId, Uid, ViewId,
 };

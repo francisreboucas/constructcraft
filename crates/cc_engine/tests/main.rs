@@ -21,6 +21,7 @@ mod cad;
 mod cad_explode;
 mod callouts;
 mod camera_projection;
+mod clash;
 mod column_sections;
 mod columns_through_plans;
 mod commands;

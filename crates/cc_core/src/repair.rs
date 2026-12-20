@@ -1046,6 +1046,7 @@ impl Project {
         }
         repairs += self.repair_phases();
         repairs += self.repair_parameters();
+        repairs += self.repair_clash_tests();
         repairs += self.repair_options();
         for t in self.templates.values_mut() {
             repairs += t.repair(&self.filters, &self.phase_filters, &levels);

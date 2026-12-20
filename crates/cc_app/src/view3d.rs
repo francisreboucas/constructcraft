@@ -1129,6 +1129,51 @@ fn orbit(cam: &mut CameraState, pivot: Option<DVec3>, yaw: f64, pitch: f64) {
     }
 }
 
+/// A 3D view of the model to show something in: the active view when it is
+/// one (not the analytical model or the reinforcement), else the first such
+/// view, else a new one. The view is opened.
+pub fn model_view(state: &mut AppState) -> Option<ViewId> {
+    let plain = |state: &AppState, id: ViewId| {
+        matches!(
+            state.project().view(id).map(|v| &v.kind),
+            Some(ViewKind::ThreeD { analytical: false, rebar: false, .. })
+        )
+    };
+    let found = state.active_view.filter(|v| plain(state, *v)).or_else(|| {
+        let p = state.project();
+        p.views.keys().copied().find(|id| plain(state, *id))
+    });
+    match found {
+        Some(id) => {
+            state.open_view(id);
+            Some(id)
+        }
+        None => crate::actions::new_3d(state),
+    }
+}
+
+/// Turn 3D view `view`'s camera to `target` from `distance` (meters),
+/// looking along `direction` when given (else keeping its angles). The
+/// camera before is kept for "previous".
+pub fn look_at(state: &mut AppState, view: ViewId, target: DVec3, distance: f64, direction: Option<DVec3>) {
+    let Some(ViewKind::ThreeD { camera, .. }) = state.project().view(view).map(|v| v.kind.clone()) else { return };
+    if !target.is_finite() {
+        return;
+    }
+    let v3 = state.view3d.entry(view).or_insert_with(|| View3DState::new(camera));
+    v3.remember();
+    v3.anim = None;
+    v3.auto_fit = None;
+    v3.fit_requested = false;
+    if let Some(d) = direction.filter(|d| d.is_finite()).and_then(DVec3::try_normalize) {
+        v3.camera.yaw_deg = d.x.atan2(d.y).to_degrees();
+        v3.camera.pitch_deg = (-d.z).clamp(-1.0, 1.0).asin().to_degrees();
+    }
+    v3.camera.target = target;
+    v3.camera.distance = if distance.is_finite() { distance.clamp(0.5, 5000.0) } else { 10.0 };
+    v3.camera_dirty = true;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

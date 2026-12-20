@@ -14,6 +14,7 @@
 //! elements by id.
 
 pub mod align;
+pub mod bcf;
 mod defaults;
 pub mod dimensions;
 pub mod draco;

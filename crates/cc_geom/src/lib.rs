@@ -10,6 +10,7 @@ pub mod bar_shape;
 mod beam;
 mod build;
 mod cap_rebar;
+pub mod clash;
 pub mod component;
 pub mod connection;
 pub mod coplanar;

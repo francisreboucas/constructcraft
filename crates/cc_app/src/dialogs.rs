@@ -39,6 +39,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     crate::room_colors_ui::show(ctx, state);
     crate::area_ui::show_schemes(ctx, state);
     crate::parameters_dialog::show(ctx, state);
+    crate::clash_ui::show(ctx, state);
     crate::design_options_ui::show(ctx, state);
     crate::line_styles_dialog::show(ctx, state);
     crate::tag_type_ui::show(ctx, state);

@@ -401,6 +401,17 @@ registry![
         finishes::FinishMeasurementSet,
         finishes::FinishIndex,
     ],
+    "Clash detection" => [
+        clash::ClashTestsList,
+        clash::ClashTestGet,
+        clash::ClashTestCreate,
+        clash::ClashTestSet,
+        clash::ClashTestDelete,
+        clash::ClashTestRun,
+        clash::ClashUpdate,
+        clash::BcfExport,
+        clash::BcfRead,
+    ],
     "Project parameters" => [
         parameters::ParametersList,
         parameters::ParameterCreate,

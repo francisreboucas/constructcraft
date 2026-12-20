@@ -11,6 +11,7 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 - **Creating elements**: [`wall_create`](#wall_create), [`walls_create`](#walls_create), [`wall_fillet`](#wall_fillet), [`curtain_type_create`](#curtain_type_create), [`curtain_get`](#curtain_get), [`curtain_grid_set`](#curtain_grid_set), [`curtain_panel_set`](#curtain_panel_set), [`door_create`](#door_create), [`door_type_create`](#door_type_create), [`window_create`](#window_create), [`niche_type_create`](#niche_type_create), [`niche_create`](#niche_create), [`wall_opening_type_create`](#wall_opening_type_create), [`wall_opening_create`](#wall_opening_create), [`wall_opening_set`](#wall_opening_set), [`floor_create`](#floor_create), [`floor_opening_add`](#floor_opening_add), [`floor_opening_remove`](#floor_opening_remove), [`ceiling_create`](#ceiling_create), [`roof_create`](#roof_create), [`roof_edge_set`](#roof_edge_set), [`roof_join`](#roof_join), [`roof_unjoin`](#roof_unjoin), [`roof_opening_remove`](#roof_opening_remove), [`room_create`](#room_create), [`room_separator_create`](#room_separator_create), [`area_schemes_list`](#area_schemes_list), [`area_scheme_create`](#area_scheme_create), [`area_scheme_set`](#area_scheme_set), [`area_scheme_delete`](#area_scheme_delete), [`area_plan_create`](#area_plan_create), [`area_boundary_create`](#area_boundary_create), [`area_create`](#area_create), [`grid_create`](#grid_create), [`grid_from_walls`](#grid_from_walls), [`column_create`](#column_create), [`beam_create`](#beam_create), [`columns_at_grids`](#columns_at_grids), [`beams_on_grids`](#beams_on_grids), [`beams_between_columns`](#beams_between_columns), [`grid_frame_create`](#grid_frame_create), [`slab_join_supports`](#slab_join_supports), [`structure_number`](#structure_number), [`brace_create`](#brace_create), [`braces_between_columns`](#braces_between_columns), [`truss_create`](#truss_create), [`bracing_create`](#bracing_create), [`rebar_create`](#rebar_create), [`rebar_typical`](#rebar_typical), [`rebar_copy`](#rebar_copy), [`wall_rebar_create`](#wall_rebar_create), [`slab_rebar_create`](#slab_rebar_create), [`strip_rebar_create`](#strip_rebar_create), [`pile_cap_rebar_create`](#pile_cap_rebar_create), [`pile_rebar_create`](#pile_rebar_create), [`bar_marks_list`](#bar_marks_list), [`bar_marks_update`](#bar_marks_update), [`bar_marks_renumber`](#bar_marks_renumber), [`bar_marking_set`](#bar_marking_set), [`bar_length_check`](#bar_length_check), [`bending_schedule_create`](#bending_schedule_create), [`bar_tag_create`](#bar_tag_create), [`connections_create`](#connections_create), [`analytical_model`](#analytical_model), [`analytical_export`](#analytical_export), [`footing_create`](#footing_create), [`strip_footing_create`](#strip_footing_create), [`foundation_slab_create`](#foundation_slab_create), [`footings_under_columns`](#footings_under_columns), [`strip_footings_under_walls`](#strip_footings_under_walls), [`pile_type_create`](#pile_type_create), [`pile_create`](#pile_create), [`pile_cap_type_create`](#pile_cap_type_create), [`pile_cap_create`](#pile_cap_create), [`pile_caps_under_columns`](#pile_caps_under_columns), [`tie_beams_create`](#tie_beams_create), [`stair_create`](#stair_create), [`stair_check`](#stair_check), [`stair_railings_add`](#stair_railings_add), [`railing_host_set`](#railing_host_set), [`ramp_create`](#ramp_create), [`ramp_check`](#ramp_check), [`roof_check`](#roof_check), [`mass_create`](#mass_create), [`sketch_get`](#sketch_get), [`sketch_set`](#sketch_set), [`mass_floors_set`](#mass_floors_set), [`mass_floors`](#mass_floors), [`mass_type_create`](#mass_type_create), [`sweep_create`](#sweep_create), [`sweep_type_create`](#sweep_type_create), [`sweep_profile_set`](#sweep_profile_set), [`shaft_create`](#shaft_create), [`interior_elevations_create`](#interior_elevations_create), [`interior_elevation_faces_set`](#interior_elevation_faces_set), [`interior_elevation_mode_set`](#interior_elevation_mode_set), [`shaft_type_create`](#shaft_type_create), [`topography_create`](#topography_create), [`topography_points_set`](#topography_points_set), [`topography_type_create`](#topography_type_create), [`pad_create`](#pad_create), [`pad_type_create`](#pad_type_create), [`property_line_create`](#property_line_create), [`property_line_set`](#property_line_set), [`property_line_get`](#property_line_get), [`property_line_type_create`](#property_line_type_create), [`mass_face_move`](#mass_face_move), [`mass_walls_create`](#mass_walls_create), [`mass_slabs_create`](#mass_slabs_create), [`mass_roof_create`](#mass_roof_create), [`ramp_type_create`](#ramp_type_create), [`railing_create`](#railing_create), [`component_place`](#component_place)
 - **Building services**: [`pipe_create`](#pipe_create), [`conduit_create`](#conduit_create), [`cable_tray_create`](#cable_tray_create), [`cable_tray_type_create`](#cable_tray_type_create), [`valve_place`](#valve_place), [`valve_type_create`](#valve_type_create), [`device_type_create`](#device_type_create), [`lps_conductor_create`](#lps_conductor_create), [`lps_conductor_type_create`](#lps_conductor_type_create), [`earth_ring_create`](#earth_ring_create), [`air_terminal_place`](#air_terminal_place), [`earth_electrode_place`](#earth_electrode_place), [`lps_check`](#lps_check), [`rack_place`](#rack_place), [`data_outlet_place`](#data_outlet_place), [`cabling_list`](#cabling_list), [`systems_list`](#systems_list), [`system_create`](#system_create), [`system_set`](#system_set), [`system_delete`](#system_delete), [`system_assign`](#system_assign), [`circuit_loads`](#circuit_loads), [`mep_fittings`](#mep_fittings), [`mep_connect`](#mep_connect), [`mep_sizing`](#mep_sizing), [`mep_size_apply`](#mep_size_apply), [`pipe_catalog`](#pipe_catalog), [`pipe_series_list`](#pipe_series_list), [`pipe_series_get`](#pipe_series_get), [`pipe_series_import`](#pipe_series_import), [`pipe_series_export`](#pipe_series_export), [`pipe_series_delete`](#pipe_series_delete), [`pipe_series_set`](#pipe_series_set), [`pipe_transition_set`](#pipe_transition_set), [`pipe_transition_delete`](#pipe_transition_delete), [`pipe_takeoff`](#pipe_takeoff), [`pipe_takeoff_export`](#pipe_takeoff_export), [`pipe_type_create`](#pipe_type_create)
 - **Room finishes**: [`finish_list`](#finish_list), [`finish_get`](#finish_get), [`finish_create`](#finish_create), [`finish_duplicate`](#finish_duplicate), [`finish_set`](#finish_set), [`finish_delete`](#finish_delete), [`finish_scheme_list`](#finish_scheme_list), [`finish_scheme_create`](#finish_scheme_create), [`finish_scheme_duplicate`](#finish_scheme_duplicate), [`finish_scheme_set`](#finish_scheme_set), [`finish_scheme_delete`](#finish_scheme_delete), [`room_finish_set`](#room_finish_set), [`room_finish_clear`](#room_finish_clear), [`finish_measurement_get`](#finish_measurement_get), [`finish_measurement_set`](#finish_measurement_set), [`finish_index`](#finish_index)
+- **Clash detection**: [`clash_tests_list`](#clash_tests_list), [`clash_test_get`](#clash_test_get), [`clash_test_create`](#clash_test_create), [`clash_test_set`](#clash_test_set), [`clash_test_delete`](#clash_test_delete), [`clash_test_run`](#clash_test_run), [`clash_set`](#clash_set), [`bcf_export`](#bcf_export), [`bcf_read`](#bcf_read)
 - **Project parameters**: [`parameters_list`](#parameters_list), [`parameter_create`](#parameter_create), [`parameter_set`](#parameter_set), [`parameter_delete`](#parameter_delete), [`parameters_export`](#parameters_export), [`parameters_import`](#parameters_import)
 - **Modifying elements**: [`elements_delete`](#elements_delete), [`elements_move`](#elements_move), [`elements_nudge`](#elements_nudge), [`elements_copy`](#elements_copy), [`elements_rotate`](#elements_rotate), [`elements_mirror`](#elements_mirror), [`elements_pin`](#elements_pin), [`element_flip`](#element_flip), [`wall_flip`](#wall_flip), [`elements_turn`](#elements_turn), [`elements_export`](#elements_export), [`elements_paste`](#elements_paste), [`wall_join`](#wall_join), [`wall_attach`](#wall_attach), [`wall_profile_set`](#wall_profile_set), [`wall_profile_slope`](#wall_profile_slope), [`wall_profile_remove`](#wall_profile_remove), [`geometry_join`](#geometry_join), [`geometry_unjoin`](#geometry_unjoin), [`group_create`](#group_create), [`group_ungroup`](#group_ungroup), [`group_rename`](#group_rename), [`group_add`](#group_add), [`group_remove`](#group_remove), [`group_delete`](#group_delete), [`group_place`](#group_place), [`trim_corner`](#trim_corner), [`trim_extend`](#trim_extend), [`element_split`](#element_split), [`element_offset`](#element_offset), [`element_align`](#element_align), [`section_align`](#section_align), [`element_move_end`](#element_move_end), [`grids_align_ends`](#grids_align_ends), [`element_set`](#element_set), [`elements_set`](#elements_set), [`elements_set_type`](#elements_set_type)
 - **Dimensions and text**: [`dimension_create`](#dimension_create), [`tag_move`](#tag_move), [`tag_type_create`](#tag_type_create), [`tag_set`](#tag_set), [`tag_get`](#tag_get), [`fitting_tag_set`](#fitting_tag_set), [`fitting_tags`](#fitting_tags), [`view_mark_type_create`](#view_mark_type_create), [`mark_move`](#mark_move), [`dimension_chain_create`](#dimension_chain_create), [`dimension_ordinate_create`](#dimension_ordinate_create), [`dimension_set_value`](#dimension_set_value), [`dimension_lock`](#dimension_lock), [`dimension_auto`](#dimension_auto), [`dimension_line_move`](#dimension_line_move), [`dimension_text_only`](#dimension_text_only), [`text_create`](#text_create), [`detail_line_create`](#detail_line_create), [`detail_line_fillet`](#detail_line_fillet), [`detail_component_create`](#detail_component_create), [`detail_component_place`](#detail_component_place), [`browser_schemes_list`](#browser_schemes_list), [`browser_scheme_create`](#browser_scheme_create), [`browser_scheme_set`](#browser_scheme_set), [`browser_scheme_delete`](#browser_scheme_delete), [`browser_scheme_use`](#browser_scheme_use), [`browser_tree`](#browser_tree), [`line_styles_list`](#line_styles_list), [`line_style_create`](#line_style_create), [`line_style_set`](#line_style_set), [`line_style_delete`](#line_style_delete), [`filled_region_create`](#filled_region_create), [`masking_region_create`](#masking_region_create), [`filled_region_type_create`](#filled_region_type_create), [`level_mark_create`](#level_mark_create), [`level_mark_type_create`](#level_mark_type_create), [`text_add_leader`](#text_add_leader), [`text_remove_leader`](#text_remove_leader)
@@ -2445,6 +2446,91 @@ No parameters.
 *query* — The Finishes Index: every definition with unit, total measured quantity across the rooms that use it (derived from room assignments and geometry under the project measurement convention) and the rooms/surfaces using it. A use with no quantity (an unclosed room, or a unit its surface is not measured in) has `unmeasured: true` and adds nothing to the total.
 
 No parameters.
+
+## Clash detection
+
+### `clash_tests_list`
+
+*query* — The project's clash tests: their sets (category names; empty takes every category), tolerance, last run and how many clashes have each status.
+
+No parameters.
+
+### `clash_test_get`
+
+*query* — One clash test with its clashes, numbered from 1 in the order first found: the two elements (A's first), the middle of the overlap, its depth (the smallest side of the box round it, meters), the volume shared, the status, note and the day it was first found.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `test` | id or name | required | The test: id or name. |
+| `status` | [string, …] | optional | Only clashes with these statuses (`new`, `active`, `reviewed`, `approved`, `resolved`); empty lists them all. |
+
+### `clash_test_create`
+
+*edit* — Create a clash test of set `a` against set `b`, each a list of category names (`wall`, `beam`, `pipe`…; empty takes every category with a body). Rooms, areas, terrain and conceptual masses are never checked; neither are an element and what it hosts or is joined to.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `name` | string | required | Name (unique). |
+| `a` | [string, …] | optional | Categories of set A. |
+| `b` | [string, …] | optional | Categories of set B. |
+| `tolerance` | number | optional | Overlaps no deeper than this are left out (meters; default 0.001). |
+
+### `clash_test_set`
+
+*edit* — Change a clash test's name, sets or tolerance. Its clashes stay until the next run, which reconciles them with the new settings.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `test` | id or name | required | The test: id or name. |
+| `a` | [string, …] | optional | Categories of set A (empty: every category). |
+| `b` | [string, …] | optional | Categories of set B (empty: every category). |
+| `name` | string | optional | New name (unique). |
+| `tolerance` | number | optional | Overlaps no deeper than this are left out (meters). |
+
+### `clash_test_delete`
+
+*edit* — Delete a clash test and its clashes.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `test` | id or name | required | The test: id or name. |
+
+### `clash_test_run`
+
+*edit* — Run a clash test over the model's bodies (one undo step). A clash found again keeps its status and note (a resolved one is active again), one found for the first time is new, and one not found is resolved. Returns how many were found, new and resolved, and whether the run stopped at the most pairs it checks (`cut_short`).
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `test` | id or name | required | The test: id or name. |
+
+### `clash_set`
+
+*edit* — Review clashes of a test: set their status (`new`, `active`, `reviewed`, `approved`, `resolved`) or note.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `clashes` | [id, …] | required | The clashes' numbers (from 1, as `clash_test_get` gives them). |
+| `test` | id or name | required | The test: id or name. |
+| `note` | string | optional | New note. |
+| `status` | string | optional | New status. |
+
+### `bcf_export`
+
+*file* — Write the clashes of clash tests as a BCF 2.1 file (`.bcf`) for coordination programs: a topic per clash (type `Clash`, status `Open`, `In Progress`, `Closed` or `Resolved`), titled with the two elements, its note as a comment, and a viewpoint selecting both elements by IFC GlobalId (the ids `ifc_export` writes) with a camera looking at the clash. Returns the path and how many topics were written.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `path` | string | required | Path of the .bcf file to write. |
+| `include_closed` | boolean | optional | Also the approved and resolved clashes. |
+| `tests` | [id or name, …] | optional | The tests (ids or names); empty takes them all. |
+
+### `bcf_read`
+
+*file* — Read the topics of a BCF file (2.0, 2.1 or 3.0) without changing the model: title, status, type, description, author, date, comments, the elements of the project its viewpoint selects (matched by IFC GlobalId: the ids `ifc_export` writes, or those an IFC import kept) and how many it names that the project does not have, and its camera.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `path` | string | required | Path of the .bcf file. |
 
 ## Project parameters
 

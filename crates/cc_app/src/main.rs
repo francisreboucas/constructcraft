@@ -13,6 +13,7 @@ mod browser_org_dialog;
 mod cad_ui;
 mod callout_ui;
 mod canvas;
+mod clash_ui;
 mod clipboard;
 mod commands;
 mod component_env;
