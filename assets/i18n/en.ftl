@@ -1055,6 +1055,10 @@ projection-orthographic = Orthographic
 prop-projection = Projection
 action-toggle-projection = Switch Projection
 cmd-desc-toggle-projection = Switch the active 3D view between perspective and orthographic projection. The size of what is at the center of the view stays the same.
+prop-section-box = Section Box
+tip-section-box = Shows only what lies inside a box; with the Select tool, drag the grips on its sides to move them. Turned on without a box, it wraps the whole model.
+action-section-box = Section Box
+cmd-desc-section-box = Shows only what lies inside a box in the active 3D view: around the selection, if there is one; otherwise turns the view's box on or off (around the whole model, if it has none).
 why-projection-3d = Open a 3D view to switch its projection.
 
 # Components
@@ -3158,6 +3162,7 @@ tx-parameter-create = Create Parameter
 tx-parameter-set = Modify Parameter
 tx-parameter-delete = Delete Parameter
 tx-parameters-import = Import Parameters
+tx-section-box = Section Box
 msg-callout-parent = Callouts go in plans, ceiling plans, sections and elevations.
 msg-callout-taken = This drafting view already has a callout.
 msg-callout-needs-rect = A callout needs its rectangle.

@@ -1641,6 +1641,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
                 UiCommand::ViewTemplates,
                 UiCommand::SunSettings,
                 UiCommand::ToggleProjection,
+                UiCommand::SectionBox,
                 UiCommand::Render,
             ],
         );

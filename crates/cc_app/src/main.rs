@@ -94,6 +94,7 @@ mod ribbon;
 mod run_section_ui;
 mod scale_picker;
 mod schedule_ui;
+mod section_box_ui;
 mod section_mark;
 mod settings;
 mod sheet;

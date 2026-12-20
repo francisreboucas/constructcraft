@@ -1055,6 +1055,10 @@ projection-orthographic = Ortogonale
 prop-projection = Proiezione
 action-toggle-projection = Cambia proiezione
 cmd-desc-toggle-projection = Alterna la vista 3D attiva tra proiezione prospettica e ortogonale. La dimensione di ciò che è al centro della vista resta la stessa.
+prop-section-box = Box di sezione
+tip-section-box = Mostra solo ciò che sta dentro un box; con lo strumento Seleziona, trascina le maniglie delle facce per spostarle. Attivato senza box, racchiude tutto il modello.
+action-section-box = Box di sezione
+cmd-desc-section-box = Mostra nella vista 3D attiva solo ciò che sta dentro un box: attorno alla selezione, se c'è; altrimenti attiva o disattiva il box della vista (attorno a tutto il modello, se non ne ha uno).
 why-projection-3d = Apri una vista 3D per cambiarne la proiezione.
 
 # Componenti
@@ -3158,6 +3162,7 @@ tx-parameter-create = Crea parametro
 tx-parameter-set = Modifica parametro
 tx-parameter-delete = Elimina parametro
 tx-parameters-import = Importa parametri
+tx-section-box = Box di sezione
 msg-callout-parent = I richiami di dettaglio vanno in piante, piante del controsoffitto, sezioni e prospetti.
 msg-callout-taken = Questa vista di disegno ha già un richiamo di dettaglio.
 msg-callout-needs-rect = Un richiamo di dettaglio ha bisogno del suo rettangolo.

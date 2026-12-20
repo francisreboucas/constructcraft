@@ -236,6 +236,12 @@ Com a ferramenta Selecionar, um clique escolhe o elemento sob o cursor (Ctrl som
 - **Vista inicial**: o botão de vista inicial do cubo (e *Vista inicial* no seu menu) volta à vista inicial da vista: os ângulos padrão enquadrando todo o modelo, ou a câmera salva com *Salvar vista atual como inicial*; *Restaurar vista inicial padrão* a esquece (`view_set` `params.home`, `null` para esquecer).
 - **Orientar para**: o menu do cubo também gira a câmera para olhar do topo, da base, da frente, dos fundos, da esquerda, da direita ou do canto isométrico entre a frente, a direita e o topo.
 
+## Caixa de corte
+
+- **Caixa de corte**: *Vista → Gráficos → Caixa de corte* mostra na vista 3D ativa só o que está dentro de uma caixa: em volta dos elementos selecionados, se houver (0,3 m além deles de cada lado); senão liga ou desliga a caixa da vista (uma nova envolve o modelo todo). A linha *Caixa de corte* nas propriedades da vista também a liga e desliga; desligada, a caixa fica guardada para depois.
+- **Mover as faces**: as arestas da caixa são desenhadas sobre a vista. Com a ferramenta Selecionar, cada face tem uma alça no meio: arraste-a para mover essa face para dentro ou para fora (a face oposta fica, e o corte acompanha o arraste); o novo tamanho aparece junto ao cursor, e soltar o confirma, num passo de desfazer.
+- **O que ela corta**: o que fica fora da caixa não é desenhado, não é escolhido por clique nem por janela e não faz sombra do sol; onde ela corta uma parede, laje ou outro sólido fechado, o corte é fechado por uma face na cor desse elemento (enquanto uma face da caixa é arrastada o corte aparece aberto, e se fecha ao soltar). As renderizações da vista, suas exportações (PDF, SVG, PNG, DXF, glTF) e a vista nas pranchas mostram o mesmo. `section_box_set` faz tudo isso pela linha de comando (`corners`, `elements`, `side` e `offset`, `rotation`, `active`, `remove`).
+
 ## Configuração do sol
 
 *Vista → Gráficos → Configuração do Sol* (ou o botão *Sol* nas propriedades de uma vista) dá um sol à planta, planta de forro, vista 3D, elevação ou corte ativa; uma vista sem sol ganha o sol padrão quando o diálogo abre (uma elevação ou um corte, o sol convencional, projetando sombras), e Cancelar o tira de novo.

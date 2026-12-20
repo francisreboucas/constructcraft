@@ -3677,6 +3677,13 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
                         }
                     });
                 }
+                // The section box: on fits one around the model when the view has none.
+                let boxed = view.kind.section_box().copied();
+                let mut on = boxed.is_some_and(|b| b.active);
+                let r = row(ui, &t!("prop-section-box"), |ui| crate::table::checkbox(ui, &mut on));
+                if r.on_hover_text(t!("tip-section-box")).changed() {
+                    crate::view3d::set_section_box(state, id, on);
+                }
                 let clicked = row(ui, "", |ui| ui.button(t!("action-zoom-fit")).clicked());
                 if clicked && let Some(v3) = state.view3d.get_mut(&id) {
                     v3.request_fit();
