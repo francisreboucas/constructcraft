@@ -137,6 +137,21 @@ fn lines_split_areas_of_their_scheme_only() {
     run(&mut s, "elements_move", json!({"ids": [split], "delta": [1, 0]}));
     assert!((area(&mut s, left).unwrap() - 36.0).abs() < 1e-9);
 
+    // The plan's legend gives each name its total area, one row per name.
+    run(&mut s, "element_set", json!({"id": left, "params": {"name": "Office"}}));
+    let legend: Vec<String> = s
+        .drawing(cc_core::ViewId(id(&plan)))
+        .unwrap()
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            Prim::Text { text, element: None, .. } if text.starts_with("Office") => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(legend.len(), 1, "{legend:?}");
+    assert!(legend[0].contains("48"), "{legend:?}");
+
     // Schedules of areas list them with their scheme.
     let view = id(&run(&mut s, "view_create", json!({"kind": "schedule", "category": "area"})));
     let table = run(&mut s, "schedule_table", json!({"view": view}));
