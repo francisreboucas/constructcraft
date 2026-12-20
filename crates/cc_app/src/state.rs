@@ -109,6 +109,7 @@ pub struct Dialogs {
     pub phases: Option<crate::phases_dialog::PhasesDialog>,
     /// The area schemes.
     pub area_schemes: Option<crate::area_ui::SchemesDialog>,
+    pub parameters: Option<crate::parameters_dialog::ParametersDialog>,
     /// Design option sets and their options.
     pub design_options: Option<crate::design_options_ui::OptionsDialog>,
     /// The project browser's organization schemes.
@@ -803,6 +804,7 @@ impl AppState {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         }
         .category();
         let id = self.session.doc.edit(name, |e| {
@@ -831,6 +833,7 @@ impl AppState {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         self.selection = BTreeSet::from([id]);

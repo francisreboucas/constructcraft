@@ -25,6 +25,7 @@ fn add(doc: &mut Document, category: Category, kind: ElementKind, type_id: Optio
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         })
     })
 }

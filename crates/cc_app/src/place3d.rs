@@ -284,6 +284,7 @@ pub(crate) fn ghost_edges(
         design_option: None,
         paints: Vec::new(),
         plugin_data: Default::default(),
+        params: Default::default(),
     };
     let mut edges = Vec::new();
     for part in cc_geom::opening_parts(project, &element, width, height, half) {

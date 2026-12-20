@@ -30,6 +30,7 @@ fn add(e: &mut EditCtx, category: Category, kind: ElementKind) -> ElementId {
         design_option: None,
         paints: Vec::new(),
         plugin_data: Default::default(),
+        params: Default::default(),
     })
 }
 

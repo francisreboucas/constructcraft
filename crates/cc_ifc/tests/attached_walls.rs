@@ -28,6 +28,7 @@ fn add(e: &mut EditCtx, category: Category, mark: &str, kind: ElementKind) -> El
         design_option: None,
         paints: Vec::new(),
         plugin_data: Default::default(),
+        params: Default::default(),
     })
 }
 

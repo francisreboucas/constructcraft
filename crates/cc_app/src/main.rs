@@ -71,6 +71,7 @@ mod paint;
 mod paint_cache;
 mod paint_ui;
 mod palette;
+mod parameters_dialog;
 mod phases_dialog;
 mod pipe_catalog_dialog;
 mod place3d;

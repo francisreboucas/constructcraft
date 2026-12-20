@@ -424,6 +424,9 @@ pub struct TypeInfo {
     /// [`ElementType::coarse_fill`].
     #[serde(skip_serializing_if = "crate::PatternFill::is_empty")]
     pub coarse_fill: crate::PatternFill,
+    /// Values of the project's type parameters (see [`crate::parameter`]).
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub params: crate::parameter::ParamValues,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

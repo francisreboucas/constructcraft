@@ -33,6 +33,9 @@ pub struct Element {
     /// Data plugins keep on the element, by plugin id (see [`crate::plugin_data`]).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub plugin_data: crate::plugin_data::PluginData,
+    /// Values of the project's instance parameters (see [`crate::parameter`]).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub params: crate::parameter::ParamValues,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

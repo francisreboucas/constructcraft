@@ -680,6 +680,7 @@ mod tests {
                         design_option: None,
                         paints: Vec::new(),
                         plugin_data: Default::default(),
+                        params: Default::default(),
                     })
                 })
                 .collect()
@@ -806,6 +807,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         // Split at x = 6: the door (at 8) moves to the second wall at 2.
@@ -952,6 +954,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         let outer = path(&doc.project, ids[1]).unwrap();

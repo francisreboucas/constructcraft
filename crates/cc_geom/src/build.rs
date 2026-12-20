@@ -1886,6 +1886,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 });
             }
             let id = ElementId(e.alloc_id());
@@ -1908,6 +1909,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             let id = ElementId(e.alloc_id());
             e.add_element(Element {
@@ -1923,6 +1925,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
         });
         doc
@@ -1950,6 +1953,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
         });
         (doc, beam)
@@ -2046,6 +2050,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 })
             };
             let arc =
@@ -2163,6 +2168,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 })
             };
             let top = WallTop::Level { level: upper, offset: 0.0 };

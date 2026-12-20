@@ -1994,6 +1994,104 @@ impl<'a> Importer<'a> {
     /// or else from its IFC `Status` relative to the last phase (existing:
     /// built in the phase before it; demolished: built before it and
     /// demolished in it; new and temporary: built in it).
+    /// Project parameter values: properties of the sets the project's
+    /// parameters name (matched by set and property name, case ignored), and
+    /// every property of [`cc_core::parameter::DEFAULT_PSET`], which adds the
+    /// parameters it is missing (of the kind its first value says, for the
+    /// categories its values are found on).
+    fn import_parameters(&mut self) {
+        use cc_core::parameter::{DEFAULT_PSET, MAX_PARAMETERS, ParamType, ParamValue, ProjectParameter};
+        let f = self.f;
+        for &(element, ifc) in &self.products.clone() {
+            let Some(e) = self.p.element(element) else { continue };
+            let (category, type_id) = (e.category(), e.type_id);
+            let of_type = self.type_of.get(&ifc).and_then(|t| self.psets_of.get(t)).into_iter().flatten();
+            let sets =
+                self.psets_of.get(&ifc).into_iter().flatten().map(|s| (*s, false)).chain(of_type.map(|s| (*s, true)));
+            for (pset, on_type) in sets.collect::<Vec<_>>() {
+                let Some(pset) = f.get(pset) else { continue };
+                let Some(set) = pset.arg(2).as_str().filter(|_| pset.name == "IFCPROPERTYSET") else { continue };
+                for prop in pset.arg(4).as_list().iter().filter_map(|p| f.deref(p)) {
+                    let Some(name) = prop.arg(0).as_str().map(str::trim).filter(|n| !n.is_empty()) else { continue };
+                    if prop.name != "IFCPROPERTYSINGLEVALUE" || name.chars().count() > cc_core::parameter::MAX_NAME {
+                        continue;
+                    }
+                    let value = prop.arg(2);
+                    let kind_of = |v: &Param| match v {
+                        Param::Typed(t, _) => match t.as_str() {
+                            "IFCINTEGER" | "IFCCOUNTMEASURE" => Some(ParamType::Integer),
+                            "IFCBOOLEAN" | "IFCLOGICAL" => Some(ParamType::YesNo),
+                            "IFCLENGTHMEASURE" | "IFCPOSITIVELENGTHMEASURE" => Some(ParamType::Length),
+                            "IFCAREAMEASURE" => Some(ParamType::Area),
+                            "IFCVOLUMEMEASURE" => Some(ParamType::Volume),
+                            "IFCPLANEANGLEMEASURE" => Some(ParamType::Angle),
+                            "IFCREAL" | "IFCNUMERICMEASURE" | "IFCRATIOMEASURE" => Some(ParamType::Number),
+                            "IFCLABEL" | "IFCTEXT" | "IFCIDENTIFIER" => Some(ParamType::Text),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    let known = self.p.parameters.iter().position(|x| {
+                        x.name.eq_ignore_ascii_case(name) && x.pset_name().eq_ignore_ascii_case(set.trim())
+                    });
+                    let index = match known {
+                        Some(i) => i,
+                        None if set.trim() == DEFAULT_PSET && self.p.parameters.len() < MAX_PARAMETERS => {
+                            let Some(kind) = kind_of(value) else { continue };
+                            if self.p.parameter_named(name).is_some() {
+                                continue;
+                            }
+                            let id = cc_core::ParameterId(self.p.alloc_id());
+                            self.p.parameters.push(ProjectParameter {
+                                id,
+                                uid: cc_core::Uid::generate(),
+                                name: name.to_string(),
+                                kind,
+                                categories: Default::default(),
+                                by_type: on_type,
+                                group: String::new(),
+                                pset: String::new(),
+                                description: String::new(),
+                            });
+                            self.p.parameters.len() - 1
+                        }
+                        None => continue,
+                    };
+                    let Some(x) = self.p.parameters.get_mut(index) else { continue };
+                    // A parameter this import added applies to every category it is found on.
+                    if known.is_none() || x.categories.is_empty() {
+                        x.categories.insert(category);
+                    }
+                    if !x.applies_to(category) {
+                        continue;
+                    }
+                    let scale = |v: f64| match x.kind {
+                        ParamType::Length => v * self.scale,
+                        ParamType::Area => v * self.area,
+                        ParamType::Volume => v * self.volume,
+                        ParamType::Angle => v.to_degrees(),
+                        _ => v,
+                    };
+                    let v = match x.kind {
+                        ParamType::Text => value.as_str().map(|t| ParamValue::Text(t.to_string())),
+                        ParamType::Integer => value.as_f64().map(|v| ParamValue::Integer(v.round() as i64)),
+                        ParamType::YesNo => value.as_bool().map(ParamValue::Bool),
+                        _ => value.as_f64().map(|v| ParamValue::Number(scale(v))),
+                    };
+                    let Some(v) = v.filter(|v| v.fits(x.kind)) else { continue };
+                    let (id, by_type) = (x.id, x.by_type);
+                    if by_type {
+                        if let Some(t) = self.p.types.get_mut(&type_id) {
+                            t.info.params.entry(id).or_insert(v);
+                        }
+                    } else if let Some(e) = self.p.elements.get_mut(&element) {
+                        e.params.insert(id, v);
+                    }
+                }
+            }
+        }
+    }
+
     fn import_phases(&mut self) {
         let phases_set = |n: &str| n == crate::export::PHASES_PSET;
         let mut names: Vec<(usize, String)> = Vec::new();
@@ -2063,6 +2161,8 @@ impl<'a> Importer<'a> {
         self.import_foreign_caps();
         let swapped = self.restore_bar_sets();
         self.import_design_options();
+        // Before the phases, which take the imported products.
+        self.import_parameters();
         self.import_phases();
         let levels: Vec<(LevelId, String)> = self.p.levels.iter().map(|l| (l.id, l.name.clone())).collect();
         let add_view = |p: &mut Project, name: &str, kind: ViewKind| {
@@ -2397,6 +2497,7 @@ impl<'a> Importer<'a> {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         *self.report.imported.entry(element.category()).or_default() += 1;
         self.p.elements.insert(id, element);
@@ -3571,6 +3672,7 @@ impl<'a> Importer<'a> {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             *self.report.imported.entry(Category::Pad).or_default() += 1;
             self.p.elements.insert(pid, element);
@@ -4452,6 +4554,7 @@ impl<'a> Importer<'a> {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             *self.report.imported.entry(Category::Grid).or_default() += 1;
             self.p.elements.insert(element, el);

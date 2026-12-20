@@ -25,6 +25,7 @@ fn add(e: &mut EditCtx, level: LevelId, type_id: ElementTypeId, kind: ElementKin
         design_option: None,
         paints: Vec::new(),
         plugin_data: Default::default(),
+        params: Default::default(),
     })
 }
 

@@ -361,7 +361,40 @@ impl<'a> Exporter<'a> {
         self.write_spaces();
         self.write_phasing(project_id);
         self.write_design_options();
+        self.write_parameters();
         self.write_relationships();
+    }
+
+    /// Project parameter values in the property set each parameter names:
+    /// one set per element (and per type, for type parameters) and set.
+    fn write_parameters(&mut self) {
+        let project = self.project;
+        if project.parameters.is_empty() {
+            return;
+        }
+        // By set name, owner and tag: the properties of one set.
+        type Sets<'a> = BTreeMap<(String, Id, String), Vec<(&'a str, Value)>>;
+        let mut sets: Sets = BTreeMap::new();
+        let mut add = |owner: Id, tag: String, values: &cc_core::parameter::ParamValues| {
+            for (id, v) in values {
+                let Some(p) = project.parameter(*id) else { continue };
+                let key = (p.pset_name().to_string(), owner, tag.clone());
+                sets.entry(key).or_default().push((p.name.as_str(), parameter_value(p.kind, v)));
+            }
+        };
+        for (id, &product) in &self.products {
+            if let Some(e) = project.element(*id).filter(|e| !e.params.is_empty()) {
+                add(product, format!("e{}", id.0), &e.params);
+            }
+        }
+        for (id, &ty) in &self.types {
+            if let Some(t) = project.element_type(*id).filter(|t| !t.info.params.is_empty()) {
+                add(ty, format!("t{}", id.0), &t.info.params);
+            }
+        }
+        for ((name, owner, tag), props) in sets {
+            self.property_set(&format!("param-{tag}-{name}"), &name, vec![owner], props);
+        }
     }
 
     /// The design option of each element in one (only primary options are
@@ -4332,6 +4365,23 @@ fn component_entity(def: &cc_core::ComponentDef) -> (&'static str, &'static str,
 }
 
 /// Current UTC time as `YYYY-MM-DDThh:mm:ss`.
+/// A project parameter's value as an IFC property value: a label or a
+/// measure of the parameter's kind, in the file's units (meters, radians).
+fn parameter_value(kind: cc_core::parameter::ParamType, v: &cc_core::parameter::ParamValue) -> Value {
+    use cc_core::parameter::{ParamType as T, ParamValue as V};
+    let typed = |t: &'static str, v: Value| Value::Typed(t, Box::new(v));
+    match (kind, v) {
+        (_, V::Text(s)) => typed("IFCLABEL", s.as_str().into()),
+        (_, V::Integer(i)) => typed("IFCINTEGER", Value::Int(*i)),
+        (_, V::Bool(b)) => typed("IFCBOOLEAN", Value::Bool(*b)),
+        (T::Length, V::Number(x)) => typed("IFCLENGTHMEASURE", Value::Real(*x)),
+        (T::Area, V::Number(x)) => typed("IFCAREAMEASURE", Value::Real(*x)),
+        (T::Volume, V::Number(x)) => typed("IFCVOLUMEMEASURE", Value::Real(*x)),
+        (T::Angle, V::Number(x)) => typed("IFCPLANEANGLEMEASURE", Value::Real(x.to_radians())),
+        (_, V::Number(x)) => typed("IFCREAL", Value::Real(*x)),
+    }
+}
+
 fn now_utc() -> String {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));

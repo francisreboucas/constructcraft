@@ -144,6 +144,9 @@ pub enum ScheduleField {
     BaseFinishLength,
     /// The area scheme of an area.
     AreaScheme,
+    /// A project parameter (see [`crate::parameter`]): the element's value,
+    /// or its type's for a type parameter.
+    Parameter(crate::ParameterId),
 }
 
 impl ScheduleField {
@@ -236,6 +239,8 @@ impl ScheduleField {
             ScheduleField::CeilingFinishArea => "col-finish-ceiling-area",
             ScheduleField::BaseFinishLength => "col-finish-base-length",
             ScheduleField::AreaScheme => "col-area-scheme",
+            // The column shows the parameter's name (see `cc_views::schedule`).
+            ScheduleField::Parameter(_) => "col-parameter",
         }
     }
 
@@ -404,6 +409,30 @@ impl ScheduleField {
     /// fields [`available`](Self::available) to its schedules, plus the type,
     /// level, main material, volume and count, which most elements have. A filter
     /// rule on a field that applies to none of its categories never matches.
+    /// A project parameter's field.
+    pub fn parameter(self) -> Option<crate::ParameterId> {
+        match self {
+            ScheduleField::Parameter(id) => Some(id),
+            _ => None,
+        }
+    }
+
+    /// [`ScheduleField::applies_to`], where a project parameter's field
+    /// applies to the categories the parameter does.
+    pub fn applies_in(self, project: &crate::Project, category: Category) -> bool {
+        match self {
+            ScheduleField::Parameter(id) => project.parameter(id).is_some_and(|p| p.applies_to(category)),
+            f => f.applies_to(category),
+        }
+    }
+
+    /// The fields schedules of `category` offer in `project`: the
+    /// [`available`](Self::available) ones, then its project parameters.
+    pub fn available_in(project: &crate::Project, category: Category) -> Vec<ScheduleField> {
+        let params = project.parameters.iter().filter(|p| p.applies_to(category));
+        Self::available(category).into_iter().chain(params.map(|p| ScheduleField::Parameter(p.id))).collect()
+    }
+
     pub fn applies_to(self, category: Category) -> bool {
         use ScheduleField as F;
         matches!(self, F::Type | F::Level | F::Material | F::Volume | F::Count)
@@ -836,6 +865,29 @@ impl ScheduleDef {
             ));
         }
         self.bending.as_ref().and_then(BendingOptions::check)
+    }
+
+    /// Take out every use of a project parameter's field `keep` refuses
+    /// (one that is gone, or no longer applies to the schedule's
+    /// category): fields, filters, sorting and column formats. Returns how
+    /// many it took out.
+    pub fn drop_parameters(&mut self, keep: impl Fn(crate::ParameterId) -> bool) -> usize {
+        let gone = |f: &ScheduleField| f.parameter().is_some_and(|id| !keep(id));
+        let before = self.fields.len() + self.filters.len() + self.sorting.len() + self.columns.len();
+        self.fields.retain(|f| !gone(f));
+        self.filters.retain(|f| !gone(&f.field));
+        self.sorting.retain(|l| !gone(&l.field));
+        self.columns.retain(|c| !gone(&c.field));
+        let mut n = before - (self.fields.len() + self.filters.len() + self.sorting.len() + self.columns.len());
+        if self.filter.as_ref().is_some_and(|(f, _)| gone(f)) {
+            self.filter = None;
+            n += 1;
+        }
+        if self.sort_by.as_ref().is_some_and(gone) {
+            self.sort_by = None;
+            n += 1;
+        }
+        n
     }
 
     /// Bring the definition within its limits; returns how many values changed.

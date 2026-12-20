@@ -282,6 +282,7 @@ mod tests {
                     material: material.clone(),
                 }],
                 plugin_data: Default::default(),
+                params: Default::default(),
             },
         );
         let geom = ModelGeometry::build(&p);
