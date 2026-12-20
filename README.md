@@ -35,6 +35,8 @@ Which Mac? In the Apple menu, *About This Mac* shows a *Chip* line with *Apple M
 
 Both Linux packages register the desktop entry and icon; the `.deb` also registers the `.ccad` file type and puts `ccad` in `/usr/bin`. The Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12 and newer) and a Vulkan or OpenGL driver.
 
+On NixOS and other systems with Nix, the community-maintained [constructcraft-flake](https://github.com/chrisppy/constructcraft-flake) builds the newest release from source, with both `constructcraft` and `ccad` (x86_64 and arm64). It is not part of this project: report packaging problems there.
+
 The [latest release](https://github.com/francisreboucas/constructcraft/releases/latest) page has every file, also the portable Windows `.zip`, the `.tar.gz` archives (the macOS one also has `ccad`) and a `SHA256SUMS.txt` to check them against. [Older releases](https://github.com/francisreboucas/constructcraft/releases) stay there too.
 
 **First launch.** The Windows installer and executables are not code-signed yet: signing through SignPath is being set up (see the [code signing policy](#code-signing-policy)). Until then, and while the certificate builds its reputation, SmartScreen may warn: choose *More info → Run anyway*. The macOS builds are not signed yet. On macOS, Gatekeeper blocks the first launch: right-click (Control-click) the app and choose *Open*, or, on macOS 15 and later, open it once and then click *Open Anyway* in *System Settings → Privacy & Security*.

@@ -35,6 +35,8 @@ Qual é o seu Mac? No menu Apple, *Sobre Este Mac* mostra uma linha *Chip* com *
 
 Os dois pacotes para Linux trazem o atalho e o ícone; o `.deb` também registra o tipo de arquivo `.ccad` e instala o `ccad` em `/usr/bin`. As versões para Linux pedem glibc 2.35 ou posterior (Ubuntu 22.04, Debian 12 e mais novos) e driver Vulkan ou OpenGL.
 
+No NixOS e em outros sistemas com Nix, o [constructcraft-flake](https://github.com/chrisppy/constructcraft-flake), mantido pela comunidade, compila a versão mais recente a partir do código-fonte, com o `constructcraft` e o `ccad` (x86_64 e arm64). Ele não faz parte deste projeto: problemas de empacotamento devem ser relatados lá.
+
 A página da [última versão](https://github.com/francisreboucas/constructcraft/releases/latest) tem todos os arquivos, também o `.zip` portátil para Windows, os arquivos compactados `.tar.gz` (o do macOS traz o `ccad`) e um `SHA256SUMS.txt` para conferi-los. As [versões anteriores](https://github.com/francisreboucas/constructcraft/releases) continuam lá.
 
 **Primeira abertura.** O instalador e os executáveis do Windows ainda não são assinados digitalmente: a assinatura pelo SignPath está sendo configurada (veja a [política de assinatura de código](#política-de-assinatura-de-código)). Até lá, e enquanto o certificado ganha reputação, o SmartScreen pode avisar: escolha *Mais informações → Executar assim mesmo*. As compilações do macOS ainda não são assinadas. No macOS, o Gatekeeper bloqueia a primeira abertura: clique com o botão direito (Control-clique) no aplicativo e escolha *Abrir* ou, no macOS 15 e posteriores, tente abrir uma vez e clique em *Abrir Mesmo Assim* em *Ajustes do Sistema → Privacidade e Segurança*.
