@@ -33,6 +33,7 @@ struct Settings {
     finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
     finish_measurement: crate::finish::FinishMeasurement,
     option_sets: Vec<crate::OptionSet>,
+    area_schemes: Vec<crate::area::AreaScheme>,
     browser: crate::browser::BrowserOrganization,
     bar_marking: crate::bar_marks::BarMarking,
     sun_presets: Vec<crate::sun::SunPreset>,
@@ -65,6 +66,7 @@ impl Settings {
             finish_surfaces: p.finish_surfaces.clone(),
             finish_measurement: p.finish_measurement.clone(),
             option_sets: p.option_sets.clone(),
+            area_schemes: p.area_schemes.clone(),
             browser: p.browser.clone(),
             bar_marking: p.bar_marking.clone(),
             sun_presets: p.sun_presets.clone(),
@@ -96,6 +98,7 @@ impl Settings {
         p.finish_surfaces = self.finish_surfaces;
         p.finish_measurement = self.finish_measurement;
         p.option_sets = self.option_sets;
+        p.area_schemes = self.area_schemes;
         p.browser = self.browser;
         p.bar_marking = self.bar_marking;
         p.sun_presets = self.sun_presets;
@@ -1219,6 +1222,12 @@ impl<'a> EditCtx<'a> {
     pub fn option_sets_mut(&mut self) -> &mut Vec<crate::OptionSet> {
         self.touch_settings();
         &mut self.project.option_sets
+    }
+
+    /// The project's area schemes.
+    pub fn area_schemes_mut(&mut self) -> &mut Vec<crate::area::AreaScheme> {
+        self.touch_settings();
+        &mut self.project.area_schemes
     }
 
     /// Keep design options consistent: model elements added by this edit

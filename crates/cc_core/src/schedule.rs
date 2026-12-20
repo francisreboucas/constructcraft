@@ -142,6 +142,8 @@ pub enum ScheduleField {
     CeilingFinishArea,
     /// Measured run length of the room base finish, m.
     BaseFinishLength,
+    /// The area scheme of an area.
+    AreaScheme,
 }
 
 impl ScheduleField {
@@ -233,6 +235,7 @@ impl ScheduleField {
             ScheduleField::WallFinishArea => "col-finish-wall-area",
             ScheduleField::CeilingFinishArea => "col-finish-ceiling-area",
             ScheduleField::BaseFinishLength => "col-finish-base-length",
+            ScheduleField::AreaScheme => "col-area-scheme",
         }
     }
 
@@ -346,6 +349,9 @@ impl ScheduleField {
                 F::CableLength,
             ],
             Category::Mass => &[F::Height, F::FloorCount, F::FloorArea, F::Volume],
+            Category::Area => {
+                return vec![F::Number, F::Name, F::AreaScheme, F::Count, F::Level, F::Area, F::Perimeter, F::Comments];
+            }
             Category::Room => {
                 return vec![
                     F::Number,
@@ -371,6 +377,7 @@ impl ScheduleField {
             }
             Category::Grid
             | Category::RoomSeparator
+            | Category::AreaBoundary
             | Category::Level
             | Category::Dimension
             | Category::Text
@@ -435,6 +442,7 @@ impl ScheduleField {
             Category::LightningConductor => vec![F::Type, F::System, F::Level, F::Function, F::Diameter, F::Length],
             Category::Component => vec![F::Mark, F::ComponentName, F::Type, F::Level, F::Width, F::Depth, F::Height],
             Category::Room => vec![F::Number, F::Name, F::Level, F::Area, F::Perimeter],
+            Category::Area => vec![F::Number, F::Name, F::AreaScheme, F::Level, F::Area],
             Category::Mass => vec![F::Mark, F::Type, F::Level, F::Height, F::FloorCount, F::FloorArea, F::Volume],
             Category::Shaft => vec![F::Mark, F::Type, F::Level, F::Area, F::Height],
             Category::InteriorMarker => Vec::new(),
@@ -450,6 +458,7 @@ impl ScheduleField {
             Category::PropertyLine => vec![F::Mark, F::Area, F::Perimeter, F::Misclosure, F::Comments],
             Category::Grid
             | Category::RoomSeparator
+            | Category::AreaBoundary
             | Category::Level
             | Category::Dimension
             | Category::Text

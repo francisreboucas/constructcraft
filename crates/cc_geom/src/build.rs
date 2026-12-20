@@ -188,6 +188,9 @@ pub struct ModelGeometry {
     pub foundations: BTreeMap<ElementId, FoundationGeom>,
     /// Boundary of each enclosed room (missing when the room is not enclosed).
     pub rooms: BTreeMap<ElementId, Vec<DVec2>>,
+    /// Boundary of each enclosed area of an area scheme (missing when its
+    /// scheme's lines do not enclose it; see [`ModelGeometry::area_lines`]).
+    pub areas: BTreeMap<ElementId, Vec<DVec2>>,
     /// Ridge and hip lines of pitched roofs, in plan.
     pub roof_ridges: BTreeMap<ElementId, Vec<(DVec2, DVec2)>>,
     /// Volume a joined wall shares with the elements that cut it, taken
@@ -486,6 +489,7 @@ impl ModelGeometry {
         geom.build_mep(project);
         geom.apply_joins(project);
         geom.build_rooms(project);
+        geom.build_areas(project);
         crate::paint::apply(project, &mut geom.solids);
         geom.solid_index = SolidIndex::new(&geom.solids);
         geom
@@ -941,6 +945,45 @@ impl ModelGeometry {
             .filter_map(|(e, _)| Some((e.id, self.walls.get(&e.id)?.footprint())))
             .collect();
         Some(crate::boundary_edges(&boundary, &walls))
+    }
+
+    /// The area boundary lines of `scheme` on `level`, each as a footprint
+    /// of two points (walls do not bound areas).
+    pub fn area_lines(project: &Project, level: cc_core::LevelId, scheme: cc_core::AreaSchemeId) -> Vec<Vec<DVec2>> {
+        project
+            .elements
+            .values()
+            .filter(|e| e.level == level)
+            .filter_map(|e| match &e.kind {
+                ElementKind::AreaBoundary(l) if l.scheme == scheme && l.is_valid() => Some(vec![l.start, l.end]),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Boundary of the area of `scheme` that would enclose `point` on `level`.
+    pub fn area_at(
+        project: &Project,
+        level: cc_core::LevelId,
+        scheme: cc_core::AreaSchemeId,
+        point: DVec2,
+    ) -> Option<Vec<DVec2>> {
+        crate::room_boundary(&Self::area_lines(project, level, scheme), point)
+    }
+
+    /// Areas are bounded by the lines of their scheme on their level.
+    fn build_areas(&mut self, project: &Project) {
+        let mut arrangements: BTreeMap<(cc_core::LevelId, cc_core::AreaSchemeId), crate::RoomArrangement> =
+            BTreeMap::new();
+        for e in project.elements.values() {
+            let ElementKind::Area(area) = &e.kind else { continue };
+            let lines = arrangements
+                .entry((e.level, area.scheme))
+                .or_insert_with(|| crate::RoomArrangement::new(Self::area_lines(project, e.level, area.scheme)));
+            if let Some(boundary) = lines.room_boundary(area.position) {
+                self.areas.insert(e.id, boundary);
+            }
+        }
     }
 
     /// Rooms are bounded by the walls standing at the end of the phase

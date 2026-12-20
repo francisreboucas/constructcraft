@@ -506,6 +506,10 @@ pub enum ViewKind {
         /// dashed as seen beyond. `None`: only what reaches the level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         view_depth: Option<f64>,
+        /// An area plan: the areas and area boundary lines of this scheme
+        /// over the plan, the areas filled in color (see [`crate::area`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        area_scheme: Option<crate::AreaSchemeId>,
     },
     CeilingPlan {
         level: LevelId,
@@ -1040,6 +1044,15 @@ impl ViewKind {
             mep: None,
             underlay: Underlay::default(),
             view_depth: None,
+            area_scheme: None,
+        }
+    }
+
+    /// The area scheme of an area plan (see [`ViewKind::FloorPlan`]).
+    pub fn area_scheme(&self) -> Option<crate::AreaSchemeId> {
+        match self {
+            ViewKind::FloorPlan { area_scheme, .. } => *area_scheme,
+            _ => None,
         }
     }
 
