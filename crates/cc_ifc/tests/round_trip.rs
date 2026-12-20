@@ -258,6 +258,7 @@ fn arc_walls_round_trip() {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         };
         let arc = Wall { start: DVec2::new(4.0, 0.0), end: DVec2::new(-4.0, 0.0), bulge: 1.0, ..Default::default() };
@@ -353,6 +354,7 @@ fn framed_beams_round_trip() {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
         };
         let column = Column {
@@ -419,6 +421,7 @@ fn arc_beams_round_trip() {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             id
         };
@@ -492,6 +495,7 @@ fn floor_openings_and_foundation_slabs_round_trip() {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         project.elements.insert(id, e);
     }
@@ -616,6 +620,7 @@ fn lightning_protection_and_cabling_export_with_their_classes() {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             id
         };
@@ -881,6 +886,7 @@ fn curtain_project() -> Project {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
         };
         add(e, plain, Wall { start: DVec2::new(0.0, 0.0), end: DVec2::new(10.0, 0.0), ..Default::default() });
@@ -1044,6 +1050,7 @@ fn window_operations_round_trip() {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         };
         let wall_type = e.project().default_type(Category::Wall).unwrap();
@@ -1108,6 +1115,7 @@ fn door_operations_round_trip() {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         };
         let wall_type = e.project().default_type(Category::Wall).unwrap();
@@ -1183,6 +1191,7 @@ fn clashing_type_names_import_as_one_type() {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         };
         let wall_type = e.project().default_type(Category::Wall).unwrap();
@@ -1337,6 +1346,7 @@ fn profiles_project() -> Project {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 });
             }
         }
@@ -1503,6 +1513,7 @@ fn add_plain(p: &mut Project, type_id: cc_core::ElementTypeId, kind: ElementKind
         design_option: None,
         paints: Vec::new(),
         plugin_data: Default::default(),
+        params: Default::default(),
     };
     p.elements.insert(id, e);
     id

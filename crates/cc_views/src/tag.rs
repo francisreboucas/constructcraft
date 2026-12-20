@@ -161,6 +161,8 @@ pub fn field(ctx: &TagCtx, e: &Element, key: &str) -> String {
             None => "—".into(),
         },
         _ => ScheduleField::from_name(key)
+            // A project parameter by its name (a field of that name comes first).
+            .or_else(|| p.parameter_named(key).map(|q| ScheduleField::Parameter(q.id)))
             .map(|f| crate::schedule::cell_text(p, ctx.geom, e, f, ctx.label))
             .unwrap_or_default(),
     }
@@ -584,6 +586,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         assert_eq!(expand_line(&ctx, &e, " {Mark} {Comments} {{x}} {Nothing}"), "P1 two words {x}");
         // Two spaces the template writes between words stay two.

@@ -34,6 +34,8 @@ struct Settings {
     finish_measurement: crate::finish::FinishMeasurement,
     option_sets: Vec<crate::OptionSet>,
     global_params: Vec<crate::global_param::GlobalParam>,
+    area_schemes: Vec<crate::area::AreaScheme>,
+    parameters: Vec<crate::parameter::ProjectParameter>,
     browser: crate::browser::BrowserOrganization,
     bar_marking: crate::bar_marks::BarMarking,
     sun_presets: Vec<crate::sun::SunPreset>,
@@ -67,6 +69,8 @@ impl Settings {
             finish_measurement: p.finish_measurement.clone(),
             option_sets: p.option_sets.clone(),
             global_params: p.global_params.clone(),
+            area_schemes: p.area_schemes.clone(),
+            parameters: p.parameters.clone(),
             browser: p.browser.clone(),
             bar_marking: p.bar_marking.clone(),
             sun_presets: p.sun_presets.clone(),
@@ -99,6 +103,8 @@ impl Settings {
         p.finish_measurement = self.finish_measurement;
         p.option_sets = self.option_sets;
         p.global_params = self.global_params;
+        p.area_schemes = self.area_schemes;
+        p.parameters = self.parameters;
         p.browser = self.browser;
         p.bar_marking = self.bar_marking;
         p.sun_presets = self.sun_presets;
@@ -1122,6 +1128,7 @@ impl<'a> EditCtx<'a> {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             for (set_type, set) in sets {
                 let set_id = ElementId(self.alloc_id());
@@ -1138,6 +1145,7 @@ impl<'a> EditCtx<'a> {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 });
             }
         }
@@ -1244,6 +1252,12 @@ impl<'a> EditCtx<'a> {
         }
     }
 
+    /// The project parameters (see [`crate::parameter`]).
+    pub fn parameters_mut(&mut self) -> &mut Vec<crate::parameter::ProjectParameter> {
+        self.touch_settings();
+        &mut self.project.parameters
+    }
+
     /// Design option sets (see [`crate::design_option`]).
     pub fn option_sets_mut(&mut self) -> &mut Vec<crate::OptionSet> {
         self.touch_settings();
@@ -1254,6 +1268,12 @@ impl<'a> EditCtx<'a> {
     pub fn global_params_mut(&mut self) -> &mut Vec<crate::global_param::GlobalParam> {
         self.touch_settings();
         &mut self.project.global_params
+    }
+
+    /// The project's area schemes.
+    pub fn area_schemes_mut(&mut self) -> &mut Vec<crate::area::AreaScheme> {
+        self.touch_settings();
+        &mut self.project.area_schemes
     }
 
     /// Keep design options consistent: model elements added by this edit
@@ -1954,6 +1974,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         })
     }
@@ -2064,6 +2085,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         doc.edit("delete", |e| e.remove_element(wall));
@@ -2103,6 +2125,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 });
             }
             let selfie = ElementId(e.alloc_id());
@@ -2126,6 +2149,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             e.remove_element(selfie);
             (a, b)
@@ -2160,6 +2184,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 })
             })
         };

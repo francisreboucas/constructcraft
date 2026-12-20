@@ -246,6 +246,9 @@ pub struct Drawing2D {
     pub callouts: Vec<crate::callout::CalloutHandle>,
     /// The markers of elevations in a plan: picked and moved there.
     pub marks: Vec<MarkHandle>,
+    /// The room colors legend of a plan, its corners (lowest and highest):
+    /// picked and moved there.
+    pub room_legend: Option<(DVec2, DVec2)>,
     /// The bubbles of grids: picked and moved in the view.
     pub bubbles: Vec<BubbleHandle>,
     /// The arrows of interior elevation markers in a plan: a double click

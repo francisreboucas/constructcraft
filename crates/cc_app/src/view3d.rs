@@ -312,6 +312,7 @@ trait SceneSink {
     fn set_textures(&mut self, set: &cc_render::TextureSet);
     fn upload(&mut self, mesh: &SceneMesh);
     fn set_highlight(&mut self, highlight: Option<&cc_render::Highlight>);
+    fn set_caps(&mut self, caps: Option<&SceneMesh>);
 }
 
 struct Gpu<'a> {
@@ -329,6 +330,9 @@ impl SceneSink for Gpu<'_> {
     }
     fn set_highlight(&mut self, highlight: Option<&cc_render::Highlight>) {
         self.renderer.set_highlight(self.device, highlight);
+    }
+    fn set_caps(&mut self, caps: Option<&SceneMesh>) {
+        self.renderer.set_caps(self.device, caps);
     }
 }
 
@@ -350,7 +354,13 @@ struct Scene {
     analytical: Option<(u64, cc_geom::analytical::AnalyticalModel)>,
     /// How many base meshes were built.
     builds: usize,
+    /// The model state and box the caps of the section box were made for.
+    caps: Option<(u64, u64, Option<cc_core::section_box::SectionBox>)>,
 }
+
+/// How far inside the section box its caps lie, so the viewport's cut of
+/// the box keeps them (meters).
+const CAP_INSET: f64 = 5e-4;
 
 impl Scene {
     /// Bring the meshes in `sink` up to date with the session, `selection`
@@ -404,6 +414,40 @@ impl Scene {
         };
         sink.set_highlight(highlight.as_ref());
         self.highlight = Some((base, lit_hash));
+    }
+
+    /// Close the cuts of `section_box` (the view's, `None` while it is
+    /// dragged or off, or outside the model mode) with caps in the colors of
+    /// the elements cut, built again only when the model or the box changes.
+    fn update_caps(
+        &mut self,
+        session: &cc_engine::Session,
+        view_id: ViewId,
+        section_box: Option<cc_core::section_box::SectionBox>,
+        sink: &mut dyn SceneSink,
+    ) {
+        let key = (session.doc.revision(), session.temporary_revision(), section_box);
+        if self.caps == Some(key) {
+            return;
+        }
+        self.caps = Some(key);
+        let (project, geom) = (&session.doc.project, session.geom_for(view_id));
+        let (Some(b), Some(view)) = (section_box, project.view(view_id)) else {
+            sink.set_caps(None);
+            return;
+        };
+        let solids = cc_geom::section_box::cap_solids(geom, &b, CAP_INSET);
+        if solids.is_empty() {
+            sink.set_caps(None);
+            return;
+        }
+        let caps = cc_geom::ModelGeometry { solids, ..Default::default() };
+        let tess = cc_render::Tessellation::new(&caps);
+        let mut resolver = cc_views::graphics::Resolver::new(project, geom, view, session.temporary(view_id));
+        let style = &mut |e| resolver.style(e).map(|g| solid_style(&g));
+        let mesh =
+            SceneMesh::build_textured(&tess, &BTreeSet::new(), style, view.detail, view.style(), &self.textures.1);
+        sink.set_caps(Some(&mesh));
     }
 
     /// Build and upload the base mesh with `selected` built in (none but a scattered selection).
@@ -461,7 +505,11 @@ fn pick_element(session: &cc_engine::Session, view_id: ViewId, ray: cc_geom::Ray
     let picked = match project.view(view_id) {
         Some(view) => {
             let mut resolver = cc_views::graphics::Resolver::new(project, geom, view, session.temporary(view_id));
-            geom.pick_where(ray, &mut |e| resolver.style(e).is_some())
+            let mut shown = |e| resolver.style(e).is_some();
+            match view.kind.section_box().filter(|b| b.active && b.is_valid()) {
+                Some(b) => cc_geom::section_box::pick(geom, ray, b, &mut shown),
+                None => geom.pick_where(ray, &mut shown),
+            }
         }
         None => geom.pick(ray, &[]),
     };
@@ -519,6 +567,37 @@ pub fn toggle_projection(state: &mut AppState, view: ViewId) {
     }
 }
 
+/// Turn the section box of 3D view `view` on (fitting one around the
+/// model when it has none) or off, keeping the box (`section_box_set`).
+pub fn set_section_box(state: &mut AppState, view: ViewId, on: bool) {
+    let has = state.project().view(view).and_then(|v| v.kind.section_box()).is_some();
+    if !on && !has {
+        return;
+    }
+    let command = cc_engine::commands::section_box::SectionBoxSet {
+        view: cc_engine::Ref::Id(view.0),
+        active: has.then_some(on),
+        ..Default::default()
+    };
+    crate::actions::run_command(state, command);
+}
+
+/// The Section Box command of 3D view `view`: a box around the selection
+/// when there is one, else the box turned on or off.
+pub fn section_box_command(state: &mut AppState, view: ViewId) {
+    if state.selection.is_empty() {
+        let on = state.project().view(view).and_then(|v| v.kind.section_box()).is_some_and(|b| b.active);
+        set_section_box(state, view, !on);
+        return;
+    }
+    let command = cc_engine::commands::section_box::SectionBoxSet {
+        view: cc_engine::Ref::Id(view.0),
+        elements: Some(state.selection.iter().map(|e| e.0).collect()),
+        ..Default::default()
+    };
+    crate::actions::run_command(state, command);
+}
+
 /// Save `home` as the camera the home of 3D view `view` goes back to, or
 /// (`None`) go back to the default view (`view_set`, one undo step).
 pub fn set_home(state: &mut AppState, view: ViewId, home: Option<CameraState>) {
@@ -546,7 +625,7 @@ fn arrow_keys(ui: &Ui) -> Option<(f64, f64, bool, f64)> {
 }
 
 pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Option<&egui_wgpu::RenderState>) {
-    let Some(ViewKind::ThreeD { camera, home, analytical, rebar }) =
+    let Some(ViewKind::ThreeD { camera, home, analytical, rebar, section_box }) =
         state.project().view(view_id).map(|v| v.kind.clone())
     else {
         return;
@@ -618,7 +697,20 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
         Some(v) => crate::crop3d::input(ui, &resp, v, &v3.camera, rect, crop_picked, select_tool),
         None => crate::crop3d::Input::default(),
     };
-    let zooming = zooming || crop_in.taking;
+    // A section box grip being dragged takes the pointer too.
+    let section_box = section_box.filter(|b| b.active && b.is_valid());
+    let box_in = match &section_box {
+        Some(b) => crate::section_box_ui::input(
+            ui,
+            &resp,
+            view_id,
+            b,
+            &crate::modify3d::Frame::new(rect, v3.camera),
+            select_tool,
+        ),
+        None => crate::section_box_ui::Input::default(),
+    };
+    let zooming = zooming || crop_in.taking || box_in.taking;
     if resp.dragged() {
         v3.anim = None;
     }
@@ -746,7 +838,12 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     // pointer is highlighted and named in the status bar (not while a button
     // is down, so orbiting, panning and box selection show none).
     let pointer = resp.hover_pos().filter(|_| {
-        select_tool && !zooming && !crop_in.taking && v3.select_start.is_none() && !ui.input(|i| i.pointer.any_down())
+        select_tool
+            && !zooming
+            && !crop_in.taking
+            && !box_in.taking
+            && v3.select_start.is_none()
+            && !ui.input(|i| i.pointer.any_down())
     });
     let revision = (state.session.doc.revision(), state.session.temporary_revision());
     let hovered = match pointer {
@@ -779,6 +876,9 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     };
     let mut gpu = Gpu { renderer: &mut *renderer, device: &rs.device, queue: &rs.queue };
     v3.scene.update(&mut state.session, view_id, mode, &state.selection, hovered, &mut gpu);
+    // Caps close the cuts of the box once it stays put.
+    let caps_box = section_box.filter(|_| mode == Mode::Model && box_in.preview.is_none());
+    v3.scene.update_caps(&state.session, view_id, caps_box, &mut gpu);
     // The view's sun (else the camera's light), as the live camera sees it.
     let light = match state.session.doc.project.view(view_id) {
         Some(view) => {
@@ -791,6 +891,8 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     renderer.set_light(light);
     let shading = state.session.doc.project.view(view_id).map(|v| v.shading).unwrap_or_default();
     renderer.set_shading(shading);
+    // The box as dragged, else the view's: the cut follows the drag.
+    renderer.set_section_box(box_in.preview.or(section_box));
     let ppp = ui.ctx().pixels_per_point();
     let size = [(rect.width() * ppp).round() as u32, (rect.height() * ppp).round() as u32];
     v3.pixel_size = Some(size);
@@ -820,6 +922,10 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     if let Some(v) = &crop_view {
         crate::crop3d::paint(&painter, v, &v3.camera, rect, crop_picked, &crop_in);
     }
+    if let Some(b) = &section_box {
+        let frame = crate::modify3d::Frame::new(rect, v3.camera);
+        crate::section_box_ui::paint(&painter, view_id, b, &frame, select_tool, &box_in);
+    }
     if let Some(start) = v3.select_start {
         let cur = resp.interact_pointer_pos().or(resp.hover_pos()).unwrap_or(start);
         crate::tools::select_box(&painter, start, cur);
@@ -837,7 +943,9 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
                 Some(view) => {
                     let mut resolver = cc_views::graphics::Resolver::new(project, geom, view, temporary);
                     let mut shown = |e| resolver.style(e).is_some();
-                    cc_render::elements_in_rect(&geom.solids, &v3.camera, aspect, a, b, window, &mut shown)
+                    // Only what the section box leaves is taken.
+                    let solids = cc_geom::section_box::shown(geom, view.kind.section_box());
+                    cc_render::elements_in_rect(&solids.solids, &v3.camera, aspect, a, b, window, &mut shown)
                 }
                 None => cc_render::elements_in_rect(&geom.solids, &v3.camera, aspect, a, b, window, &mut |_| true),
             };
@@ -941,6 +1049,17 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
         }
         Some(false) => state.crop_selection = None,
         None => {}
+    }
+    if let Some((side, offset)) = box_in.set {
+        crate::actions::run_command(
+            state,
+            cc_engine::commands::section_box::SectionBoxSet {
+                view: cc_engine::Ref::Id(view_id.0),
+                side: Some(crate::section_box_ui::side_name(side).into()),
+                offset: Some(offset),
+                ..Default::default()
+            },
+        );
     }
     if let Some(crop) = crop_in.set {
         crate::engine_edit::view(state, view_id, None, |v| v.crop = Some(crop));
@@ -1052,6 +1171,8 @@ mod tests {
         uploads: usize,
         /// Vertices and edge vertices of each highlight set (`None`: cleared).
         highlights: Vec<Option<(usize, usize)>>,
+        /// Face indices of each caps mesh set (`None`: cleared).
+        caps: Vec<Option<usize>>,
     }
 
     impl SceneSink for Recorder {
@@ -1062,6 +1183,29 @@ mod tests {
         fn set_highlight(&mut self, h: Option<&cc_render::Highlight>) {
             self.highlights.push(h.map(|h| (h.mesh.vertices.len(), h.mesh.edges.len())));
         }
+        fn set_caps(&mut self, caps: Option<&SceneMesh>) {
+            self.caps.push(caps.map(|m| m.indices.len()));
+        }
+    }
+
+    #[test]
+    fn the_section_box_is_capped_once_it_stays_put() {
+        let project = cc_core::from_ron(include_str!("../../../examples/casa_simples.ccad")).unwrap();
+        let mut session = cc_engine::Session::new(cc_core::Document::new(project));
+        let view = session.doc.project.views_of(cc_core::ViewCategory::ThreeD).next().unwrap().id;
+        session.view_geometry(view);
+        // A box through the middle of the house cuts its walls.
+        let b = cc_core::section_box::SectionBox::from_corners(
+            glam::DVec3::new(-5.0, -5.0, -1.0),
+            glam::DVec3::new(4.0, 20.0, 20.0),
+        );
+        let (mut scene, mut gpu) = (Scene::default(), Recorder::default());
+        scene.update_caps(&session, view, Some(b), &mut gpu);
+        scene.update_caps(&session, view, Some(b), &mut gpu);
+        scene.update_caps(&session, view, None, &mut gpu);
+        assert_eq!(gpu.caps.len(), 2, "the same box again builds nothing");
+        assert!(gpu.caps[0].is_some_and(|n| n > 0), "{:?}", gpu.caps);
+        assert_eq!(gpu.caps[1], None);
     }
 
     #[test]

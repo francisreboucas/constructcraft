@@ -9,6 +9,48 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
 /// The sample house, open in the editor.
+/// The first floor plan of the state's project.
+fn first_floor_plan(state: &AppState) -> cc_core::ViewId {
+    state
+        .project()
+        .views
+        .values()
+        .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+        .map(|v| v.id)
+        .unwrap()
+}
+
+/// Coloring a plan's rooms from its properties opens the colors to edit:
+/// a value's color is changed there, and Cancel undoes it all.
+#[test]
+fn room_colors_are_picked_in_the_plan_properties_and_edited_in_their_dialog() {
+    let mut state = sample_state();
+    let plan = first_floor_plan(&state);
+    state.active_view = Some(plan);
+    let depth = state.session.doc.undo_depth();
+    let command = cc_engine::commands::room_colors::RoomColorsSet {
+        view: cc_engine::Ref::Id(plan.0),
+        by: Some("number".into()),
+        ..Default::default()
+    };
+    crate::actions::run_command(&mut state, command);
+    assert!(state.project().view(plan).unwrap().room_colors.is_some());
+    crate::room_colors_ui::open(&mut state, plan);
+    let mut harness = themed_harness(state, egui::vec2(900.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::room_colors_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("room-colors-show-legend")).click();
+    harness.run();
+    let c = harness.state().project().view(plan).unwrap().room_colors.clone().unwrap();
+    assert!(!c.legend);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().project().view(plan).unwrap().room_colors.as_ref().unwrap().legend);
+    assert!(harness.state().dialogs.room_colors.is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+}
+
 fn sample_state() -> AppState {
     let project = crate::home::sample_project("casa_simples").unwrap();
     let mut state = AppState::new(cc_core::Document::new(project));
@@ -1315,6 +1357,128 @@ fn phases_dialog_adds_a_phase_and_cancel_undoes() {
     assert_eq!(harness.state().project().phases.len(), phases);
     assert_eq!(harness.state().session.doc.undo_depth(), depth);
     assert!(harness.state().dialogs.phases.is_none());
+}
+
+/// The Area Schemes dialog adds a scheme, deletes one with its plan, and
+/// Cancel undoes it all.
+#[test]
+fn area_schemes_dialog_adds_and_deletes_and_cancel_undoes() {
+    let mut state = sample_state();
+    crate::area_ui::create_plan(&mut state);
+    let depth = state.session.doc.undo_depth();
+    let views = state.project().views.len();
+    assert_eq!(state.project().area_schemes.len(), 2);
+    crate::area_ui::open_schemes(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::area_ui::show_schemes(ui.ctx(), state)
+    });
+    // The first scheme, picked when the dialog opens, has the plan.
+    let first = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&t!("as-delete", "name" => first)).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 1);
+    assert_eq!(harness.state().project().views.len(), views - 1);
+    harness.get_by_label(&t!("as-add")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    assert_eq!(harness.state().project().views.len(), views);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+    assert!(harness.state().dialogs.area_schemes.is_none());
+}
+
+/// The Area Plan command makes an area plan of the active level and opens
+/// it; the area tools work only there, in its scheme, and an area's
+/// properties show its scheme and area.
+#[test]
+fn area_plans_open_and_take_the_area_tools() {
+    use crate::commands::UiCommand;
+    let mut state = sample_state();
+    let plan = state
+        .project()
+        .views
+        .values()
+        .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+        .map(|v| v.id)
+        .unwrap();
+    state.active_view = Some(plan);
+    let area = UiCommand::Place(cc_core::Category::Area);
+    assert_eq!(area.unavailable(&state), Some(t!("why-area-plan")));
+    crate::area_ui::create_plan(&mut state);
+    // The new plan is asked to open (tabs open it on the next frame).
+    let view = *state.open_requests.last().unwrap();
+    state.active_view = Some(view);
+    let scheme = state.project().view(view).unwrap().kind.area_scheme();
+    assert!(scheme.is_some());
+    assert_eq!(crate::area_ui::active_scheme(&state), scheme);
+    assert_eq!(area.unavailable(&state), None);
+    assert_eq!(UiCommand::Place(cc_core::Category::AreaBoundary).unavailable(&state), None);
+
+    // The sample house gets its gross area at once; its properties show it.
+    let id = state.project().elements.values().find(|e| e.category() == cc_core::Category::Area).map(|e| e.id).unwrap();
+    assert!(state.session.geometry().areas.contains_key(&id));
+    state.selection = [id].into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(360.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    });
+    harness.run();
+    let scheme_name = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&scheme_name);
+}
+
+/// The Project Parameters dialog adds a parameter for the categories of
+/// the selection (Cancel takes it away, OK keeps it as one undo step), and
+/// the properties of a wall then show it and set its value.
+#[test]
+fn project_parameters_dialog_adds_a_parameter_the_properties_edit() {
+    let mut state = sample_state();
+    let level = state.project().levels[0].id.0;
+    let args = serde_json::json!({"level": level, "start": [100, 100], "end": [106, 100], "height": 3.0});
+    let wall = cc_core::ElementId(state.session.execute("wall_create", args).unwrap()["id"].as_u64().unwrap());
+    state.selection = [wall].into_iter().collect();
+    let depth = state.session.doc.undo_depth();
+    let dialog = |state: AppState| {
+        themed_harness(state, egui::vec2(1000.0, 760.0), egui::Theme::Light, |ui, state| {
+            crate::parameters_dialog::show(ui.ctx(), state)
+        })
+    };
+    crate::parameters_dialog::open(&mut state);
+    let mut harness = dialog(state);
+    harness.get_by_label(&t!("pp-add")).click();
+    harness.run();
+    assert_eq!(harness.state().project().parameters.len(), 1);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().project().parameters.is_empty());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+
+    let mut state = std::mem::replace(harness.state_mut(), sample_state());
+    crate::parameters_dialog::open(&mut state);
+    if let Some(d) = state.dialogs.parameters.as_mut() {
+        d.set_new_kind(cc_core::parameter::ParamType::YesNo);
+    }
+    let mut harness = dialog(state);
+    harness.get_by_label(&t!("pp-add")).click();
+    harness.run();
+    harness.get_by_label(&t!("action-ok")).click();
+    harness.run();
+    assert!(harness.state().dialogs.parameters.is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+    let param = harness.state().project().parameters[0].clone();
+    assert_eq!(param.categories, [cc_core::Category::Wall].into());
+    assert_eq!(param.kind, cc_core::parameter::ParamType::YesNo);
+
+    let state = std::mem::replace(harness.state_mut(), sample_state());
+    let mut harness = themed_harness(state, egui::vec2(360.0, 1800.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    });
+    harness.run();
+    harness.get_by_label(&format!("{}: {}", param.name, t!("value-no"))).click();
+    harness.run();
+    let value = harness.state().project().element(wall).unwrap().params.get(&param.id).cloned();
+    assert_eq!(value, Some(cc_core::parameter::ParamValue::Bool(true)));
 }
 
 #[test]
@@ -3453,6 +3617,7 @@ fn several_walls_share_constraints_and_identity_data() {
             params: Some(top),
             mark: None,
             comments: None,
+            parameters: None,
         })
         .unwrap();
     let free = serde_json::json!({ "top": "Unconnected", "height": 2.5 });
@@ -3464,6 +3629,7 @@ fn several_walls_share_constraints_and_identity_data() {
             params: Some(free),
             mark: None,
             comments: None,
+            parameters: None,
         })
         .unwrap();
     let heights: Vec<f64> = walls
@@ -5712,6 +5878,22 @@ fn every_dialog_keeps_its_body_inside() {
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
+        (
+            "room colors".into(),
+            Box::new(|s: &mut AppState| {
+                let plan = first_floor_plan(s);
+                let by = Some("name".to_string());
+                let command = cc_engine::commands::room_colors::RoomColorsSet {
+                    view: cc_engine::Ref::Id(plan.0),
+                    by,
+                    ..Default::default()
+                };
+                s.session.run(command).unwrap();
+                crate::room_colors_ui::open(s, plan);
+            }),
+        ),
+        ("area-schemes".into(), Box::new(crate::area_ui::open_schemes)),
+        ("project parameters".into(), Box::new(crate::parameters_dialog::open)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),
         ("new project".into(), Box::new(crate::new_project_dialog::open)),
@@ -10359,6 +10541,36 @@ fn switching_the_projection_is_an_edit_of_the_3d_view() {
     );
     crate::view3d::set_home(&mut state, view, None);
     assert!(matches!(state.project().view(view).unwrap().kind, cc_core::ViewKind::ThreeD { home: None, .. }));
+}
+
+/// The Section Box command of a 3D view: on (around the model), off
+/// keeping the box, then around the selection, each one undo step; it
+/// waits for a 3D view.
+#[test]
+fn the_section_box_command_toggles_and_fits_the_selection() {
+    let mut state = sample_state();
+    let view = state.project().views_of(cc_core::ViewCategory::ThreeD).next().map(|v| v.id).unwrap();
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id).unwrap();
+    state.active_view = Some(plan);
+    assert!(crate::commands::UiCommand::SectionBox.unavailable(&state).is_some());
+    state.active_view = Some(view);
+    assert!(crate::commands::UiCommand::SectionBox.unavailable(&state).is_none());
+    let section_box = |s: &AppState| s.project().view(view).unwrap().kind.section_box().copied();
+    let depth = state.session.doc.undo_depth();
+    crate::view3d::section_box_command(&mut state, view);
+    let whole = section_box(&state).unwrap();
+    assert!(whole.active);
+    assert_eq!(state.session.doc.undo_depth(), depth + 1);
+    crate::view3d::section_box_command(&mut state, view);
+    assert_eq!(section_box(&state).map(|b| b.active), Some(false));
+    let wall = state.project().elements.values().find(|e| e.category() == cc_core::Category::Wall).unwrap().id;
+    state.selection = std::collections::BTreeSet::from([wall]);
+    crate::view3d::section_box_command(&mut state, view);
+    let fitted = section_box(&state).unwrap();
+    assert!(fitted.active && fitted.half.max_element() <= whole.half.max_element() + 1e-9);
+    // Turning it off from the properties keeps the box.
+    crate::view3d::set_section_box(&mut state, view, false);
+    assert_eq!(section_box(&state), Some(cc_core::section_box::SectionBox { active: false, ..fitted }));
 }
 
 /// A view takes a scale that is not in the list (#562): *Custom…* opens a field, 1:30 typed and

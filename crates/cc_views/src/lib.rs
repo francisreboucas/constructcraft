@@ -38,6 +38,7 @@ pub mod property_line;
 pub mod raster;
 pub mod rebar_view;
 pub mod region;
+pub mod room_colors;
 mod schedule;
 mod shadow;
 pub mod shaping;
@@ -185,13 +186,21 @@ pub fn generate_temporary(
             let mut d = plan::plan_drawing(project, geom, *level, *cut_height, (ceiling, structural), marks, drawn);
             joins::merge(project, &mut d);
             let style = view.style();
+            // Where fills under the linework go: over the colored styles' underlay.
+            let mut under_count = 0;
             if !style.fills() {
                 plan::strip_fills(&mut d);
             } else if style.colored() {
                 let cut_z = project.level_elevation(*level) + cut_height;
                 let (under, left_out) = plan::style_underlay(geom, cut_z, ceiling, look, &project.fill_patterns);
+                under_count = under.len();
                 d.prims.splice(0..0, under);
                 d.shadows_left_out |= left_out;
+            }
+            // Rooms colored by a value, under the model's linework.
+            if !ceiling && style.fills() {
+                let fills = room_colors::fills(project, geom, view);
+                d.prims.splice(under_count..under_count, fills);
             }
             // The bars over the cut concrete, under the plan's marks and tags.
             rebar_view::draw_all(&mut d, project, geom, view);
@@ -207,6 +216,9 @@ pub fn generate_temporary(
                 plan::section_marks(&mut d, project, view.scale, &view.graphics);
             }
             annotate::plan_annotations(&mut d, project, geom, *level, ceiling, structural, view, label);
+            if !ceiling {
+                room_colors::legend(&mut d, project, geom, view, label);
+            }
             if tags {
                 let ctx = tag::TagCtx {
                     project,
@@ -270,11 +282,14 @@ pub fn generate_temporary(
             projected::analytical(project, geom, &camera.orthographic())
         }
         // The reinforcement over the model drawn faint, as the 3D view shows it.
-        ViewKind::ThreeD { camera, rebar: true, .. } => {
+        ViewKind::ThreeD { camera, rebar: true, section_box, .. } => {
             let camera = &camera.orthographic();
-            over_faint_model(axonometric(project, geom, camera, look), projected::rebar(geom, camera, view.scale))
+            let model = cc_geom::section_box::shown(geom, section_box.as_ref());
+            over_faint_model(axonometric(project, &model, camera, look), projected::rebar(geom, camera, view.scale))
         }
-        ViewKind::ThreeD { camera, .. } => axonometric(project, geom, camera, look),
+        ViewKind::ThreeD { camera, section_box, .. } => {
+            axonometric(project, &cc_geom::section_box::shown(geom, section_box.as_ref()), camera, look)
+        }
         ViewKind::Legend { types } => legend(project, types, view.scale),
         // No model geometry: only what the view owns, added below.
         ViewKind::Drafting { .. } => Drawing2D::default(),
@@ -1010,6 +1025,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             },
         );
         assert_eq!(project.repair(), 0);

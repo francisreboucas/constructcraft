@@ -42,6 +42,7 @@ fn add_room(s: &mut Session, name: &str) -> u64 {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         });
         id.0
     })

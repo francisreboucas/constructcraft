@@ -1234,6 +1234,7 @@ fn layout_on_paper(
             sections: Vec::new(),
             callouts: Vec::new(),
             marks: Vec::new(),
+            room_legend: None,
             bubbles: Vec::new(),
             interior_arrows: Vec::new(),
             levels: Vec::new(),

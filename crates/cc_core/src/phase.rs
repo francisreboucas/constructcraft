@@ -260,6 +260,8 @@ impl Category {
                 | Category::DetailComponent
                 | Category::Grid
                 | Category::RoomSeparator
+                | Category::AreaBoundary
+                | Category::Area
                 | Category::PropertyLine
                 | Category::Level
                 | Category::CadImport
@@ -477,6 +479,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         e.uid = crate::Uid::generate();
         p.elements.insert(id, e);

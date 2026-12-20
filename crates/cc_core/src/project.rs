@@ -91,6 +91,9 @@ pub struct Project {
     /// Named values that drive elements, levels and dimensions (see [`crate::global_param`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub global_params: Vec<crate::global_param::GlobalParam>,
+    /// Ways of measuring areas (see [`crate::area`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub area_schemes: Vec<crate::area::AreaScheme>,
     /// Phase filters views choose from.
     #[serde(default)]
     pub phase_filters: BTreeMap<crate::PhaseFilterId, crate::PhaseFilter>,
@@ -132,6 +135,9 @@ pub struct Project {
     /// Design option sets (see [`crate::design_option`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub option_sets: Vec<crate::OptionSet>,
+    /// Parameters the project adds to elements and types (see [`crate::parameter`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parameters: Vec<crate::parameter::ProjectParameter>,
     /// How the project browser groups the views (see [`crate::browser`]).
     #[serde(default, skip_serializing_if = "crate::browser::BrowserOrganization::is_default")]
     pub browser: crate::browser::BrowserOrganization,
@@ -192,6 +198,7 @@ impl Project {
             templates: BTreeMap::new(),
             phases: Vec::new(),
             global_params: Vec::new(),
+            area_schemes: Vec::new(),
             phase_filters: BTreeMap::new(),
             phase_graphics: crate::PhaseGraphics::default(),
             graph_bindings: BTreeMap::new(),
@@ -204,6 +211,7 @@ impl Project {
             finish_surfaces: Default::default(),
             finish_measurement: Default::default(),
             option_sets: Vec::new(),
+            parameters: Vec::new(),
             browser: Default::default(),
             bar_marking: Default::default(),
             sun_presets: Vec::new(),
@@ -490,7 +498,13 @@ impl Project {
             &mut p,
             "{3D}",
             model_scale,
-            ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: false, rebar: false },
+            ViewKind::ThreeD {
+                camera: CameraState::default(),
+                home: None,
+                analytical: false,
+                rebar: false,
+                section_box: None,
+            },
         );
         for (name, direction) in [
             (&n("tpl-elev-north"), Direction::North),
@@ -1152,12 +1166,14 @@ impl Project {
             templates,
             phases,
             global_params,
+            area_schemes,
             phase_filters,
             phase_graphics,
             graph_bindings,
             line_styles,
             fill_patterns,
             option_sets,
+            parameters,
             browser,
             bar_marking,
             profiles,
@@ -1187,12 +1203,14 @@ impl Project {
             templates: templates.clone(),
             phases: phases.clone(),
             global_params: global_params.clone(),
+            area_schemes: area_schemes.clone(),
             phase_filters: phase_filters.clone(),
             phase_graphics: *phase_graphics,
             graph_bindings: graph_bindings.clone(),
             line_styles: line_styles.clone(),
             fill_patterns: fill_patterns.clone(),
             option_sets: option_sets.clone(),
+            parameters: parameters.clone(),
             browser: browser.clone(),
             bar_marking: bar_marking.clone(),
             profiles: profiles.clone(),
@@ -1235,8 +1253,10 @@ impl Project {
         let finish_schemes = self.finish_schemes.keys().map(|k| k.0);
         let option_sets = self.option_sets.iter().map(|s| s.id.0);
         let globals = self.global_params.iter().map(|g| g.id.0);
+        let area_schemes = self.area_schemes.iter().map(|s| s.id.0);
         let options = self.option_sets.iter().flat_map(|s| s.options.iter().map(|o| o.id.0));
         let schemes = self.browser.schemes.iter().map(|s| s.id.0);
+        let parameters = self.parameters.iter().map(|p| p.id.0);
         levels
             .chain(phases)
             .chain(types)
@@ -1256,8 +1276,10 @@ impl Project {
             .chain(finish_schemes)
             .chain(option_sets)
             .chain(globals)
+            .chain(area_schemes)
             .chain(options)
             .chain(schemes)
+            .chain(parameters)
             .max()
             .unwrap_or(0)
     }

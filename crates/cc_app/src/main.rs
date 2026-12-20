@@ -5,6 +5,7 @@
 
 mod actions;
 mod app;
+mod area_ui;
 mod backstage;
 mod bracing_ui;
 mod browser;
@@ -71,6 +72,7 @@ mod paint;
 mod paint_cache;
 mod paint_ui;
 mod palette;
+mod parameters_dialog;
 mod phases_dialog;
 mod pipe_catalog_dialog;
 mod place3d;
@@ -91,9 +93,11 @@ mod recovery;
 mod region_ui;
 mod render_ui;
 mod ribbon;
+mod room_colors_ui;
 mod run_section_ui;
 mod scale_picker;
 mod schedule_ui;
+mod section_box_ui;
 mod section_mark;
 mod settings;
 mod sheet;

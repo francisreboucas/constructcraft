@@ -332,16 +332,20 @@ fn update_merged(state: &mut AppState, view: ViewId, key: u64, f: impl FnOnce(&m
 }
 
 /// A combo of the fields of `category`; returns the field picked, when it changed.
-fn field_combo(ui: &mut Ui, salt: (&str, usize), category: Category, current: ScheduleField) -> Option<ScheduleField> {
+fn field_combo(
+    ui: &mut Ui,
+    salt: (&str, usize),
+    project: &cc_core::Project,
+    category: Category,
+    current: ScheduleField,
+) -> Option<ScheduleField> {
     let mut field = current;
-    egui::ComboBox::from_id_salt(salt).width(170.0).selected_text(crate::properties::field_label(field)).show_ui(
-        ui,
-        |ui| {
-            for f in ScheduleField::available(category) {
-                ui.selectable_value(&mut field, f, crate::properties::field_label(f));
-            }
-        },
-    );
+    let name = |f| crate::properties::field_name(project, f);
+    egui::ComboBox::from_id_salt(salt).width(170.0).selected_text(name(field)).show_ui(ui, |ui| {
+        for f in ScheduleField::available_in(project, category) {
+            ui.selectable_value(&mut field, f, name(f));
+        }
+    });
     (field != current).then_some(field)
 }
 
@@ -357,7 +361,8 @@ fn filter_page(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Catego
     }
     for (i, filter) in def.filters.iter().enumerate() {
         ui.horizontal(|ui| {
-            if let Some(field) = field_combo(ui, ("schedule-filter-field", i), category, filter.field) {
+            if let Some(field) = field_combo(ui, ("schedule-filter-field", i), state.project(), category, filter.field)
+            {
                 update(state, view, |d| {
                     if let Some(f) = d.filters.get_mut(i) {
                         f.field = field;
@@ -406,7 +411,7 @@ fn filter_page(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Catego
         });
     }
     ui.add_space(6.0);
-    let first = ScheduleField::available(category).into_iter().next();
+    let first = ScheduleField::available_in(state.project(), category).into_iter().next();
     let room = def.filters.len() < cc_core::schedule::MAX_FILTERS;
     if ui.add_enabled(room && first.is_some(), egui::Button::new(t!("schedule-filter-add"))).clicked()
         && let Some(field) = def.fields_for(category).first().copied().or(first)
@@ -422,7 +427,7 @@ fn sorting_page(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Categ
     }
     for (i, level) in def.sorting.iter().enumerate() {
         ui.horizontal_wrapped(|ui| {
-            if let Some(field) = field_combo(ui, ("schedule-sort-field", i), category, level.field) {
+            if let Some(field) = field_combo(ui, ("schedule-sort-field", i), state.project(), category, level.field) {
                 update(state, view, |d| {
                     if let Some(l) = d.sorting.get_mut(i) {
                         l.field = field;
@@ -456,7 +461,7 @@ fn sorting_page(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Categ
     let next = def
         .fields_for(category)
         .into_iter()
-        .chain(ScheduleField::available(category))
+        .chain(ScheduleField::available_in(state.project(), category))
         .find(|f| !def.sorting.iter().any(|l| l.field == *f));
     if ui.add_enabled(room && next.is_some(), egui::Button::new(t!("schedule-sort-add"))).clicked()
         && let Some(field) = next
@@ -500,7 +505,7 @@ fn formatting_page(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Ca
         ui.end_row();
         for (i, field) in fields.iter().copied().enumerate() {
             let format = def.format_of(field);
-            let name = crate::properties::field_label(field);
+            let name = crate::properties::field_name(state.project(), field);
             ui.label(&name);
             let mut heading = format.heading.clone().unwrap_or_default();
             let before = heading.clone();
@@ -626,7 +631,7 @@ fn sketch_row(ui: &mut Ui, state: &mut AppState, view: ViewId, current: Option<f
 fn body(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Category, def: &ScheduleDef) {
     let chosen = def.fields_for(category);
     let available: Vec<ScheduleField> =
-        ScheduleField::available(category).into_iter().filter(|f| !chosen.contains(f)).collect();
+        ScheduleField::available_in(state.project(), category).into_iter().filter(|f| !chosen.contains(f)).collect();
     let set_fields = |state: &mut AppState, fields: Vec<ScheduleField>| update(state, view, |d| d.fields = fields);
 
     ui.columns(2, |cols| {
@@ -636,7 +641,7 @@ fn body(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Category, def
             ui.set_width(ui.available_width());
             for f in &available {
                 if ui
-                    .selectable_label(false, format!("+  {}", crate::properties::field_label(*f)))
+                    .selectable_label(false, format!("+  {}", crate::properties::field_name(state.project(), *f)))
                     .on_hover_text(t!("schedule-add"))
                     .clicked()
                 {
@@ -653,7 +658,7 @@ fn body(ui: &mut Ui, state: &mut AppState, view: ViewId, category: Category, def
             let n = chosen.len();
             for (i, f) in chosen.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    ui.label(crate::properties::field_label(*f));
+                    ui.label(crate::properties::field_name(state.project(), *f));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         if ui

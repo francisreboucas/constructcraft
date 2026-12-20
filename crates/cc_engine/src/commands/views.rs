@@ -146,6 +146,7 @@ impl Command for ViewCreate {
                     mep: None,
                     underlay: Default::default(),
                     view_depth: None,
+                    area_scheme: None,
                 };
                 let name = t!("default-structural-plan-name", "level" => p.level_name(level));
                 (name, 50, kind, t!("tx-new-view"))
@@ -170,6 +171,7 @@ impl Command for ViewCreate {
                     mep: Some(discipline),
                     underlay: Default::default(),
                     view_depth: None,
+                    area_scheme: None,
                 };
                 (name, 50, kind, t!("tx-new-view"))
             }
@@ -203,7 +205,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-3d-name", "n" => n),
                     100,
-                    ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: false, rebar: false },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: false,
+                        rebar: false,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -212,7 +220,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-analytical-name", "n" => n),
                     100,
-                    ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: true, rebar: false },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: true,
+                        rebar: false,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -221,7 +235,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-rebar-view-name", "n" => n),
                     50,
-                    ViewKind::ThreeD { camera: CameraState::default(), home: None, analytical: false, rebar: true },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: false,
+                        rebar: true,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -584,6 +604,17 @@ impl Command for ViewSet {
             return Err(EngineError::invalid(format!(
                 "view_depth is more than 0 and at most {} m below the level",
                 cc_core::MAX_VIEW_DEPTH
+            )));
+        }
+        // A 3D view's section box within its limits.
+        if let Some(ViewKind::ThreeD { section_box: Some(b), .. }) = &kind
+            && !b.is_valid()
+        {
+            return Err(EngineError::invalid(format!(
+                "a section_box's half sizes are {} to {} m, its center within {} m of the origin and its rotation -180 to 180 degrees",
+                cc_core::section_box::MIN_HALF,
+                cc_core::section_box::MAX_EXTENT,
+                cc_core::section_box::MAX_EXTENT
             )));
         }
         // A schedule's definition within its limits.

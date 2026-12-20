@@ -105,6 +105,7 @@ fn drive(s: &mut Session) -> Result<()> {
                     mark: None,
                     comments: None,
                     params: Some(json!({ field: v })),
+                    parameters: None,
                 };
                 set.run(s)?;
             }

@@ -2056,6 +2056,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         let fills = |d: &Drawing2D| -> Vec<[u8; 4]> {
@@ -2108,6 +2109,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         let geom = ModelGeometry::build(&doc.project);
@@ -2148,6 +2150,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         let geom = ModelGeometry::build(&doc.project);
@@ -2179,6 +2182,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         let conn = doc.edit("t", |e| {
             let column_t = e.project().default_type(Category::Column).unwrap();
@@ -2237,6 +2241,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             (id, half, t0, t2)
         });
@@ -2305,6 +2310,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         let (wall, column) = doc.edit("t", |e| {
             let wall_t = e.project().default_type(Category::Wall).unwrap();
@@ -2394,6 +2400,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             let dr = ElementId(e.alloc_id());
             e.add_element(Element {
@@ -2415,6 +2422,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             (w, dr)
         });
@@ -2472,6 +2480,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 });
                 id
             })
@@ -2552,6 +2561,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             w
         });
@@ -2651,6 +2661,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             id
         });
@@ -2748,6 +2759,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             id
         });

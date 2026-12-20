@@ -36,6 +36,11 @@ pub struct ElementSet {
     /// Fields of the element's parameters to change.
     #[serde(default)]
     pub params: Option<Value>,
+    /// Values of project parameters to change, by parameter name or id
+    /// (`null` removes a value; see `parameters_list`): text, a whole number,
+    /// a number (meters, m², m³ or degrees for measures) or true/false.
+    #[serde(default)]
+    pub parameters: Option<serde_json::Map<String, Value>>,
 }
 
 impl Command for ElementSet {
@@ -48,6 +53,9 @@ impl Command for ElementSet {
         let level = self.level.as_ref().map(|l| refs::level(p, l)).transpose()?;
         let type_id = self.type_ref.as_ref().map(|t| refs::type_of(p, element.category(), Some(t))).transpose()?;
         let kind = self.params.as_ref().map(|patch| patched(p, &element, patch, type_id)).transpose()?;
+        let values = (self.parameters.as_ref())
+            .map(|m| super::parameters::patch_values(p, element.category(), false, &element.params, m))
+            .transpose()?;
         // A spline wall given another type alone: the curve must fit the new thickness.
         if let (Some(t), None, cc_core::ElementKind::Wall(w)) = (type_id, &kind, &element.kind) {
             super::wall_spline::check_wall(p, Some(id), t, w)?;
@@ -74,6 +82,9 @@ impl Command for ElementSet {
             }
             if let Some(k) = kind {
                 x.kind = k;
+            }
+            if let Some(v) = values {
+                x.params = v;
             }
             Ok(())
         })?;
@@ -251,6 +262,11 @@ pub struct ElementsSet {
     /// New comments of every element.
     #[serde(default)]
     pub comments: Option<String>,
+    /// Values of project parameters to change, by parameter name or id
+    /// (`null` removes a value; see `parameters_list`): text, a whole number,
+    /// a number (meters, m², m³ or degrees for measures) or true/false.
+    #[serde(default)]
+    pub parameters: Option<serde_json::Map<String, Value>>,
 }
 
 impl Command for ElementsSet {
@@ -272,6 +288,15 @@ impl Command for ElementsSet {
                 kinds.push((*id, kind));
             }
         }
+        let mut values = Vec::new();
+        if let Some(patch) = &self.parameters {
+            for id in &ids {
+                let element = p.element(*id).ok_or_else(|| EngineError::not_found("element"))?;
+                let v = super::parameters::patch_values(p, element.category(), false, &element.params, patch)
+                    .map_err(|e| EngineError { message: format!("element {}: {}", id.0, e.message), ..e })?;
+                values.push((*id, v));
+            }
+        }
         let hosted: Vec<cc_core::ElementId> = if level.is_some() {
             ids.iter().flat_map(|id| p.hosted_by(*id).map(|h| h.id)).collect()
         } else {
@@ -288,6 +313,11 @@ impl Command for ElementsSet {
             for (id, kind) in kinds {
                 if let Some(x) = e.element_mut(id) {
                     x.kind = kind;
+                }
+            }
+            for (id, v) in values {
+                if let Some(x) = e.element_mut(id) {
+                    x.params = v;
                 }
             }
             for id in &ids {
