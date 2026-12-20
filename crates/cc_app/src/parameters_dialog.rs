@@ -410,8 +410,8 @@ pub fn value_rows(ui: &mut Ui, state: &mut AppState, owner: Owner, category: Cat
                     ParamValue::Number(n) => {
                         let drag = match x.kind {
                             ParamType::Length => crate::properties::length_drag(n),
-                            ParamType::Area => crate::properties::number_drag(n).suffix(" m²"),
-                            ParamType::Volume => crate::properties::number_drag(n).suffix(" m³"),
+                            ParamType::Area => crate::properties::area_drag(n),
+                            ParamType::Volume => crate::properties::volume_drag(n),
                             ParamType::Angle => crate::properties::number_drag(n).suffix("°"),
                             _ => crate::properties::number_drag(n),
                         };

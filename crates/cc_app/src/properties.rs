@@ -1673,6 +1673,28 @@ pub fn param_editor(
 /// the field then shows the model's value in place of the text being typed
 /// (issue 319: `1` read `5`, `0.9` over `0.80` gave `0.9.80`). Dragging
 /// still changes the value as it moves.
+/// Drag value for an area stored in square metres, shown and typed in the
+/// project's area unit (another unit's symbol may be typed).
+pub fn area_drag(value: &mut f64) -> DragValue<'_> {
+    let (units, comma) = format::current();
+    let parse_units = units.clone();
+    number_drag(value)
+        .speed(0.05)
+        .custom_formatter(move |v, _| format::area_with(&units, comma, v))
+        .custom_parser(move |s| format::parse_area_with(&parse_units, s))
+}
+
+/// Drag value for a volume stored in cubic metres, shown and typed in the
+/// project's volume unit (see [`area_drag`]).
+pub fn volume_drag(value: &mut f64) -> DragValue<'_> {
+    let (units, comma) = format::current();
+    let parse_units = units.clone();
+    number_drag(value)
+        .speed(0.05)
+        .custom_formatter(move |v, _| format::volume_with(&units, comma, v))
+        .custom_parser(move |s| format::parse_volume_with(&parse_units, s))
+}
+
 pub fn number_drag(value: &mut f64) -> DragValue<'_> {
     DragValue::new(value).update_while_editing(false)
 }
