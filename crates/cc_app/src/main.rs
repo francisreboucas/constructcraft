@@ -90,6 +90,7 @@ mod recovery;
 mod region_ui;
 mod render_ui;
 mod ribbon;
+mod room_colors_ui;
 mod run_section_ui;
 mod scale_picker;
 mod schedule_ui;

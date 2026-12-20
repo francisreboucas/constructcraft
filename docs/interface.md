@@ -351,6 +351,12 @@ Spaces open to each other with no wall between them (a hall open to a corridor, 
 - A separation line bounds rooms exactly like a room-bounding wall: a room on either side stops at it, and the rooms follow it when it is moved, trimmed, extended, dragged by an end or deleted. A line that stops short of a wall bounds nothing.
 - It has no height and no body: plans of its level draw it as a thin line; 3D views, sections, elevations and exports of the model's solids do not show it. Its category, *Room separation lines*, can be hidden or restyled in the view's graphics.
 
+## Room colors
+
+- **Room Colors** (a floor plan's properties) fills the plan's enclosed rooms by a value of theirs: *Name*, *Number*, *Comments* or *Area* (ranges of area, 10 m² each by default). Rooms of one value share a color; names and numbers match without regard to case. The fills lie under the walls, doors and the rest of the linework, and print and export with the plan. *None* turns them off.
+- A legend lists the values with their colors, how many rooms have each and their total area. It starts to the right of the rooms (inside the crop when that is cut off); drag it with the Select tool to place it.
+- **Edit Colors…** opens the Room Colors dialog: a color button per value, *Show the legend*, its *Title* (empty: the value's name), *Beside the rooms* to bring a placed legend back, and the *Area range* when coloring by area. OK keeps the changes, Cancel undoes them. `room_colors_set` and `room_colors_get` do the same from the command line (colors by the value's key or text, as `#rrggbb`).
+
 ## Shafts
 
 *Architecture → Floors & Roofs → Shaft* (`SF`) sketches the outline of a vertical opening (a duct chase, a lift or stair shaft, a light well) in a plan, like a floor's outline; it rises from its level to the highest level above (or a level or height set in its properties). A project without a shaft type gets one the first time.

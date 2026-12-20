@@ -134,6 +134,12 @@ pub fn legend(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry, view: 
     let Some(at) = c.legend_at.or_else(|| default_legend_at(project, geom, view)) else { return };
     let mm = view.scale as f64 / 1000.0;
     let title = if c.title.trim().is_empty() { label(c.by.key()) } else { c.title.trim().to_string() };
+    // Its box, with the texts' widths guessed from their lengths (for picking it).
+    let widest =
+        list.iter().map(|e| e.label.chars().count() + 20).chain([title.chars().count()]).max().unwrap_or(0) as f64;
+    let width = 8.0 * mm + widest * 2.5 * 0.6 * mm;
+    let height = (8.0 + 6.0 * list.len() as f64) * mm;
+    d.room_legend = Some((DVec2::new(at.x, at.y - height), DVec2::new(at.x + width, at.y)));
     d.text_at(at - DVec2::new(0.0, 4.0 * mm), title, 3.0, Anchor::LeftBottom, 0.0);
     for (i, e) in list.iter().enumerate() {
         let top = at.y - (8.0 + 6.0 * i as f64) * mm;

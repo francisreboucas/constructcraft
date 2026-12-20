@@ -117,6 +117,9 @@ fn area_ranges_number_and_removal() {
     let out = run(&mut s, "room_colors_set", json!({"view": plan, "legend_at": [50.0, 40.0]}));
     assert_eq!(out["room_colors"]["legend_at"], json!([50.0, 40.0]));
     assert_eq!(out["room_colors"]["legend_placed"], true);
+    // The drawing keeps the legend's box, its top left corner there, to pick and move it.
+    let (lo, hi) = s.drawing(cc_core::ViewId(plan)).unwrap().room_legend.unwrap();
+    assert!((lo.x - 50.0).abs() < 1e-9 && (hi.y - 40.0).abs() < 1e-9, "{lo} {hi}");
 
     run(&mut s, "room_colors_set", json!({"view": plan, "remove": true}));
     assert_eq!(fills(&mut s, plan, [0, 255, 0]).0, 0);
