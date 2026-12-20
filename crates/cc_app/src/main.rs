@@ -52,6 +52,7 @@ mod level_head_ui;
 mod level_mark_ui;
 mod library;
 mod line_styles_dialog;
+mod links_ui;
 mod live_link;
 mod lps_cabling_ui;
 mod macro_ui;

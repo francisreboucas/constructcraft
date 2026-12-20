@@ -187,7 +187,10 @@ fn facet_shifts(solid: &cc_geom::Solid) -> Vec<[f64; 2]> {
 impl Tessellation {
     pub fn new(geom: &ModelGeometry) -> Self {
         let mut solids = Vec::new();
-        for solid in &geom.solids {
+        // The linked models' solids carry an element the host does not have:
+        // drawn in their own look, never picked.
+        let linked = geom.linked_solids();
+        for solid in geom.solids.iter().chain(&linked) {
             let part = |look: cc_geom::Look| SolidTess {
                 element: solid.element,
                 look,

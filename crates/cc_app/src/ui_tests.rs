@@ -1472,6 +1472,45 @@ fn clash_dialog_runs_a_test_and_shows_a_clash() {
     assert_eq!(state.session.doc.undo_depth(), depth + 3);
 }
 
+/// A project saved to a file, to link (one wall along X from the origin).
+fn linked_project(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("cc_app_links_{tag}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("structure.ccad");
+    let mut other = cc_engine::Session::default();
+    other.execute("wall_create", serde_json::json!({"start": [0, 0], "end": [4, 0]})).unwrap();
+    other.execute("project_save", serde_json::json!({"path": path})).unwrap();
+    path
+}
+
+/// The Linked Models dialog lists a link read from its file and removes
+/// it; Cancel puts it back, with the undo depth as it was.
+#[test]
+fn links_dialog_lists_and_removes_a_link() {
+    let mut state = sample_state();
+    let path = linked_project("dialog");
+    state.session.execute("link_add", serde_json::json!({"path": path, "offset": [50, 0, 0]})).unwrap();
+    assert!(!state.session.geometry().linked_solids().is_empty());
+    let depth = state.session.doc.undo_depth();
+    crate::links_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1200.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::links_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("links-reload")).click();
+    harness.run();
+    harness.get_by_label(&t!("links-remove", "name" => "structure")).click();
+    harness.run();
+    assert!(harness.state().project().links.is_empty());
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    let state = harness.state();
+    assert!(state.dialogs.links.is_none());
+    assert_eq!(state.project().links.len(), 1);
+    assert_eq!(state.session.doc.undo_depth(), depth);
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
 /// The Project Parameters dialog adds a parameter for the categories of
 /// the selection (Cancel takes it away, OK keeps it as one undo step), and
 /// the properties of a wall then show it and set its value.
@@ -5931,6 +5970,19 @@ fn every_dialog_keeps_its_body_inside() {
                 s.session.execute("clash_test_create", serde_json::json!({"name": name})).unwrap();
                 s.session.execute("clash_test_run", serde_json::json!({"test": name})).unwrap();
                 crate::clash_ui::open(s);
+            }),
+        ),
+        (
+            "linked models".into(),
+            Box::new(|s| {
+                let path = linked_project("every");
+                let name = "A linked model with a rather long name to show in the list";
+                s.session.execute("link_add", serde_json::json!({"path": path, "name": name})).unwrap();
+                s.session.execute("link_add", serde_json::json!({"path": path, "name": "Gone"})).unwrap();
+                // A file that is not there any more: the row says it was not read.
+                std::fs::remove_file(&path).unwrap();
+                s.session.reload_links();
+                crate::links_ui::open(s);
             }),
         ),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),

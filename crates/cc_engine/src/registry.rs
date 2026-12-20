@@ -412,6 +412,13 @@ registry![
         clash::BcfExport,
         clash::BcfRead,
     ],
+    "Linked models" => [
+        links::LinksList,
+        links::LinkAdd,
+        links::LinkSet,
+        links::LinkRemove,
+        links::LinkReload,
+    ],
     "Project parameters" => [
         parameters::ParametersList,
         parameters::ParameterCreate,

@@ -229,6 +229,7 @@ pub enum Icon {
     Phases,
     ProjectParameters,
     ClashDetection,
+    LinkedModels,
     DesignOptions,
     ActiveOption,
     Demolish,
@@ -250,7 +251,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 230] = [
+    pub const ALL: [Icon; 231] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -464,6 +465,7 @@ impl Icon {
         Icon::Phases,
         Icon::ProjectParameters,
         Icon::ClashDetection,
+        Icon::LinkedModels,
         Icon::DesignOptions,
         Icon::ActiveOption,
         Icon::Demolish,
@@ -699,6 +701,7 @@ impl Icon {
             Icon::Phases => include_str!("../../../assets/icons/ui/phases.svg"),
             Icon::ProjectParameters => include_str!("../../../assets/icons/ui/project-parameters.svg"),
             Icon::ClashDetection => include_str!("../../../assets/icons/ui/clash-detection.svg"),
+            Icon::LinkedModels => include_str!("../../../assets/icons/ui/linked-models.svg"),
             Icon::DesignOptions => include_str!("../../../assets/icons/ui/design-options.svg"),
             Icon::ActiveOption => include_str!("../../../assets/icons/ui/active-option.svg"),
             Icon::Demolish => include_str!("../../../assets/icons/ui/demolish.svg"),

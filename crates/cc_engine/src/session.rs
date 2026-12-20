@@ -70,6 +70,21 @@ pub struct Session {
     /// 3D views whose camera moved, redrawn on another thread once it rests
     /// (see [`Session::set_view_camera_later`]).
     redraws: HashMap<ViewId, Redraw>,
+    /// Linked models read from their files, by the path they were read from
+    /// (see [`Session::reload_links`]).
+    link_cache: HashMap<std::path::PathBuf, CachedLink>,
+    /// Why each link that could not be read was not.
+    link_errors: HashMap<cc_core::LinkId, String>,
+    /// Counts reloads of the linked models (3D views rebuild their meshes on it).
+    links_revision: u64,
+}
+
+/// A linked model read from its file, with the time the file was changed.
+#[derive(Debug, Clone)]
+struct CachedLink {
+    modified: Option<std::time::SystemTime>,
+    project: Arc<Project>,
+    geom: Arc<ModelGeometry>,
 }
 
 /// How long a 3D view's camera rests before its drawing is redrawn (see
@@ -155,6 +170,14 @@ struct Recorded {
 }
 
 /// A new project from the metric template, named in the active language.
+/// Whether two paths name one file.
+fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
 pub fn new_project() -> Project {
     new_project_with(cc_core::MeasurementSystem::Metric)
 }
@@ -197,6 +220,9 @@ impl Session {
             job: None,
             stop: None,
             redraws: HashMap::new(),
+            link_cache: HashMap::new(),
+            link_errors: HashMap::new(),
+            links_revision: 0,
         }
     }
 
@@ -254,6 +280,7 @@ impl Session {
             return false;
         }
         self.geom = ModelGeometry::build(&self.doc.project);
+        self.geom.links = self.load_links();
         self.geom_revision = Some(rev);
         self.phase_geoms.retain(|_, (r, _)| *r == rev);
         // Drop what is kept for views that are gone.
@@ -287,7 +314,8 @@ impl Session {
         let key = self.geom_key(view)?;
         let rev = self.doc.revision();
         if self.phase_geoms.get(&key).is_none_or(|(r, _)| *r != rev) {
-            let g = ModelGeometry::build_view(&self.doc.project, key.0, &key.1, &self.geom);
+            let mut g = ModelGeometry::build_view(&self.doc.project, key.0, &key.1, &self.geom);
+            g.links.clone_from(&self.geom.links);
             self.phase_geoms.insert(key.clone(), (rev, g));
         }
         Some(key)
@@ -337,10 +365,99 @@ impl Session {
         if let Some(key) = &key
             && self.phase_geoms.get(key).is_none_or(|(r, _)| *r != rev)
         {
-            let g = ModelGeometry::build_view(&self.doc.project, None, &key.1, &self.geom);
+            let mut g = ModelGeometry::build_view(&self.doc.project, None, &key.1, &self.geom);
+            g.links.clone_from(&self.geom.links);
             self.phase_geoms.insert(key.clone(), (rev, g));
         }
         self.geom_of(key)
+    }
+
+    /// The file of link `l`: its path, or, when relative, the path from the
+    /// folder of the document's file (the working folder while unsaved).
+    pub fn link_path(&self, l: &cc_core::link::ModelLink) -> std::path::PathBuf {
+        let path = std::path::PathBuf::from(l.path.trim());
+        match self.doc.path.as_ref().and_then(|p| p.parent()) {
+            Some(dir) if path.is_relative() => dir.join(path),
+            _ => path,
+        }
+    }
+
+    /// Read the model of the file at `path` (a `.ccad` project or an IFC
+    /// file), or take it from what was read while the file is unchanged.
+    pub(crate) fn read_link(&mut self, path: &std::path::Path) -> Result<(Arc<Project>, Arc<ModelGeometry>)> {
+        let modified =
+            std::fs::metadata(path).map_err(|e| EngineError::io(format!("{}: {e}", path.display())))?.modified().ok();
+        if let Some(c) = self.link_cache.get(path)
+            && c.modified == modified
+        {
+            return Ok((c.project.clone(), c.geom.clone()));
+        }
+        if self.doc.path.as_deref().is_some_and(|own| same_file(own, path)) {
+            return Err(EngineError::invalid(t!("msg-link-self")));
+        }
+        let ifc = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ifc"));
+        let mut project = if ifc {
+            guard(|| cc_ifc::import_file(path, new_project()))?
+                .map_err(|e| EngineError::invalid(format!("{}: {e}", path.display())))?
+                .0
+        } else {
+            guard(|| cc_core::load_with_repairs(path))?
+                .map_err(|e| EngineError::invalid(format!("{}: {e}", path.display())))?
+                .0
+        };
+        // A linked model's own links are not shown (no chains, no cycles).
+        project.links.clear();
+        let geom = guard(|| ModelGeometry::build(&project))?;
+        let (project, geom) = (Arc::new(project), Arc::new(geom));
+        let cached = CachedLink { modified, project: project.clone(), geom: geom.clone() };
+        self.link_cache.insert(path.to_path_buf(), cached);
+        Ok((project, geom))
+    }
+
+    /// The visible links of the document, read (see [`Session::read_link`]);
+    /// those that cannot be read are left out, with why in [`Session::link_error`].
+    fn load_links(&mut self) -> Vec<cc_geom::link::LinkedModel> {
+        self.link_errors.clear();
+        let links = self.doc.project.links.clone();
+        let mut out = Vec::new();
+        for link in links {
+            if !link.visible {
+                continue;
+            }
+            let path = self.link_path(&link);
+            match self.read_link(&path) {
+                Ok((project, geom)) => out.push(cc_geom::link::LinkedModel { link, project, geom }),
+                Err(e) => {
+                    self.link_errors.insert(link.id, e.message);
+                }
+            }
+        }
+        // Files no link names any more are let go.
+        let named: std::collections::BTreeSet<std::path::PathBuf> =
+            self.doc.project.links.iter().map(|l| self.link_path(l)).collect();
+        self.link_cache.retain(|p, _| named.contains(p));
+        out
+    }
+
+    /// Why link `id` could not be read at the last sync, if it could not.
+    pub fn link_error(&self, id: cc_core::LinkId) -> Option<&str> {
+        self.link_errors.get(&id).map(String::as_str)
+    }
+
+    /// Counts the reloads of the linked models.
+    pub fn links_revision(&self) -> u64 {
+        self.links_revision
+    }
+
+    /// Read every linked model again from its file, and draw again what shows them.
+    pub fn reload_links(&mut self) {
+        self.link_cache.clear();
+        self.links_revision += 1;
+        self.geom_revision = None;
+        self.phase_geoms.clear();
+        self.drawings.clear();
+        self.sheets.clear();
+        self.sync();
     }
 
     /// Derived geometry as of the last [`Session::sync`] (callers that keep

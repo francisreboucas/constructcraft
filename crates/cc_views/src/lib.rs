@@ -29,6 +29,7 @@ mod legend;
 pub mod level_heads;
 pub mod level_marks;
 pub mod linework;
+mod links;
 mod mep;
 pub use mep::{discipline_of, fitting_lines, plan_fittings};
 pub mod notes;
@@ -298,6 +299,8 @@ pub fn generate_temporary(
         ViewKind::Schedule { .. } => schedule_on_sheet(project, geom, view, schedule::Split::default(), label, note)?,
         ViewKind::Sheet { .. } => return None,
     };
+    // Linked models, with the model (before the annotations).
+    links::draw(&mut d, project, geom, view);
     // Imported CAD drawings, under everything (not in 3D views or diagrams).
     if hosts_cad(&view.kind) {
         cad::underlays(&mut d, project, view.id, view.scale);

@@ -301,6 +301,8 @@ enum Mode {
 struct BaseKey {
     revision: u64,
     temporary: u64,
+    /// The reloads of the linked models (see [`cc_engine::Session::links_revision`]).
+    links: u64,
     mode: Mode,
     /// The hash of the selection built into the mesh: only a selection too
     /// scattered for a highlight (see [`cc_render::MAX_HIDDEN_RUNS`]).
@@ -347,7 +349,7 @@ struct Scene {
     /// The base mesh and the selection hash the highlight was made for.
     highlight: Option<(BaseKey, u64)>,
     /// Triangles and edges of the geometry shown, with the revision they were made at.
-    tessellation: Option<(u64, cc_render::Tessellation)>,
+    tessellation: Option<((u64, u64), cc_render::Tessellation)>,
     /// The materials' textures, decoded, with the revision they follow.
     textures: (Option<u64>, cc_render::TextureSet),
     /// The analytical model, with the revision it was made at.
@@ -376,7 +378,8 @@ impl Scene {
     ) {
         session.view_geometry(view_id);
         let (revision, temporary) = (session.doc.revision(), session.temporary_revision());
-        let key = |baked| BaseKey { revision, temporary, mode, baked };
+        let links = session.links_revision();
+        let key = |baked| BaseKey { revision, temporary, links, mode, baked };
         let sel = selection_hash(selection);
         let hover = hover.filter(|id| !selection.contains(id));
         let lit_hash = {
@@ -464,8 +467,9 @@ impl Scene {
         let revision = session.doc.revision();
         let project = &session.doc.project;
         let geom = session.geom_for(view_id);
-        if self.tessellation.as_ref().is_none_or(|(r, _)| *r != revision) {
-            self.tessellation = Some((revision, cc_render::Tessellation::new(geom)));
+        let built = (revision, session.links_revision());
+        if self.tessellation.as_ref().is_none_or(|(r, _)| *r != built) {
+            self.tessellation = Some((built, cc_render::Tessellation::new(geom)));
         }
         let Some((_, tess)) = &self.tessellation else { return };
         let mut mesh = match mode {

@@ -12,6 +12,7 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 - **Building services**: [`pipe_create`](#pipe_create), [`conduit_create`](#conduit_create), [`cable_tray_create`](#cable_tray_create), [`cable_tray_type_create`](#cable_tray_type_create), [`valve_place`](#valve_place), [`valve_type_create`](#valve_type_create), [`device_type_create`](#device_type_create), [`lps_conductor_create`](#lps_conductor_create), [`lps_conductor_type_create`](#lps_conductor_type_create), [`earth_ring_create`](#earth_ring_create), [`air_terminal_place`](#air_terminal_place), [`earth_electrode_place`](#earth_electrode_place), [`lps_check`](#lps_check), [`rack_place`](#rack_place), [`data_outlet_place`](#data_outlet_place), [`cabling_list`](#cabling_list), [`systems_list`](#systems_list), [`system_create`](#system_create), [`system_set`](#system_set), [`system_delete`](#system_delete), [`system_assign`](#system_assign), [`circuit_loads`](#circuit_loads), [`mep_fittings`](#mep_fittings), [`mep_connect`](#mep_connect), [`mep_sizing`](#mep_sizing), [`mep_size_apply`](#mep_size_apply), [`pipe_catalog`](#pipe_catalog), [`pipe_series_list`](#pipe_series_list), [`pipe_series_get`](#pipe_series_get), [`pipe_series_import`](#pipe_series_import), [`pipe_series_export`](#pipe_series_export), [`pipe_series_delete`](#pipe_series_delete), [`pipe_series_set`](#pipe_series_set), [`pipe_transition_set`](#pipe_transition_set), [`pipe_transition_delete`](#pipe_transition_delete), [`pipe_takeoff`](#pipe_takeoff), [`pipe_takeoff_export`](#pipe_takeoff_export), [`pipe_type_create`](#pipe_type_create)
 - **Room finishes**: [`finish_list`](#finish_list), [`finish_get`](#finish_get), [`finish_create`](#finish_create), [`finish_duplicate`](#finish_duplicate), [`finish_set`](#finish_set), [`finish_delete`](#finish_delete), [`finish_scheme_list`](#finish_scheme_list), [`finish_scheme_create`](#finish_scheme_create), [`finish_scheme_duplicate`](#finish_scheme_duplicate), [`finish_scheme_set`](#finish_scheme_set), [`finish_scheme_delete`](#finish_scheme_delete), [`room_finish_set`](#room_finish_set), [`room_finish_clear`](#room_finish_clear), [`finish_measurement_get`](#finish_measurement_get), [`finish_measurement_set`](#finish_measurement_set), [`finish_index`](#finish_index)
 - **Clash detection**: [`clash_tests_list`](#clash_tests_list), [`clash_test_get`](#clash_test_get), [`clash_test_create`](#clash_test_create), [`clash_test_set`](#clash_test_set), [`clash_test_delete`](#clash_test_delete), [`clash_test_run`](#clash_test_run), [`clash_set`](#clash_set), [`bcf_export`](#bcf_export), [`bcf_read`](#bcf_read)
+- **Linked models**: [`links_list`](#links_list), [`link_add`](#link_add), [`link_set`](#link_set), [`link_remove`](#link_remove), [`link_reload`](#link_reload)
 - **Project parameters**: [`parameters_list`](#parameters_list), [`parameter_create`](#parameter_create), [`parameter_set`](#parameter_set), [`parameter_delete`](#parameter_delete), [`parameters_export`](#parameters_export), [`parameters_import`](#parameters_import)
 - **Modifying elements**: [`elements_delete`](#elements_delete), [`elements_move`](#elements_move), [`elements_nudge`](#elements_nudge), [`elements_copy`](#elements_copy), [`elements_rotate`](#elements_rotate), [`elements_mirror`](#elements_mirror), [`elements_pin`](#elements_pin), [`element_flip`](#element_flip), [`wall_flip`](#wall_flip), [`elements_turn`](#elements_turn), [`elements_export`](#elements_export), [`elements_paste`](#elements_paste), [`wall_join`](#wall_join), [`wall_attach`](#wall_attach), [`wall_profile_set`](#wall_profile_set), [`wall_profile_slope`](#wall_profile_slope), [`wall_profile_remove`](#wall_profile_remove), [`geometry_join`](#geometry_join), [`geometry_unjoin`](#geometry_unjoin), [`group_create`](#group_create), [`group_ungroup`](#group_ungroup), [`group_rename`](#group_rename), [`group_add`](#group_add), [`group_remove`](#group_remove), [`group_delete`](#group_delete), [`group_place`](#group_place), [`trim_corner`](#trim_corner), [`trim_extend`](#trim_extend), [`element_split`](#element_split), [`element_offset`](#element_offset), [`element_align`](#element_align), [`section_align`](#section_align), [`element_move_end`](#element_move_end), [`grids_align_ends`](#grids_align_ends), [`element_set`](#element_set), [`elements_set`](#elements_set), [`elements_set_type`](#elements_set_type)
 - **Dimensions and text**: [`dimension_create`](#dimension_create), [`tag_move`](#tag_move), [`tag_type_create`](#tag_type_create), [`tag_set`](#tag_set), [`tag_get`](#tag_get), [`fitting_tag_set`](#fitting_tag_set), [`fitting_tags`](#fitting_tags), [`view_mark_type_create`](#view_mark_type_create), [`mark_move`](#mark_move), [`dimension_chain_create`](#dimension_chain_create), [`dimension_ordinate_create`](#dimension_ordinate_create), [`dimension_set_value`](#dimension_set_value), [`dimension_lock`](#dimension_lock), [`dimension_auto`](#dimension_auto), [`dimension_line_move`](#dimension_line_move), [`dimension_text_only`](#dimension_text_only), [`text_create`](#text_create), [`detail_line_create`](#detail_line_create), [`detail_line_fillet`](#detail_line_fillet), [`detail_component_create`](#detail_component_create), [`detail_component_place`](#detail_component_place), [`browser_schemes_list`](#browser_schemes_list), [`browser_scheme_create`](#browser_scheme_create), [`browser_scheme_set`](#browser_scheme_set), [`browser_scheme_delete`](#browser_scheme_delete), [`browser_scheme_use`](#browser_scheme_use), [`browser_tree`](#browser_tree), [`line_styles_list`](#line_styles_list), [`line_style_create`](#line_style_create), [`line_style_set`](#line_style_set), [`line_style_delete`](#line_style_delete), [`filled_region_create`](#filled_region_create), [`masking_region_create`](#masking_region_create), [`filled_region_type_create`](#filled_region_type_create), [`level_mark_create`](#level_mark_create), [`level_mark_type_create`](#level_mark_type_create), [`text_add_leader`](#text_add_leader), [`text_remove_leader`](#text_remove_leader)
@@ -2531,6 +2532,54 @@ No parameters.
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `path` | string | required | Path of the .bcf file. |
+
+## Linked models
+
+### `links_list`
+
+*query* — The project's linked models: name, path kept and file read, offset `[x, y, z]` (meters), rotation (degrees about the vertical), whether shown and halftone, and whether the file was read (`loaded`, with the linked project's name, level names and elevations and element count) or why not (`error`).
+
+No parameters.
+
+### `link_add`
+
+*edit* — Link a model: another project (`.ccad`) or an IFC file (`.ifc`), shown where `offset` and `rotation` place its origin. Views draw it with the model; it cannot be picked or changed. The file is read now (refused if it cannot be) and kept relative to this project's folder when it lies under it. A linked project's own links are not shown.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `path` | string | required | The file to link. |
+| `halftone` | boolean | optional | Draw its lines faint in 2D views. |
+| `name` | string | optional | Name (unique; default: the file's name). |
+| `offset` | [number, …] | optional | Where its origin stands `[x, y, z]` (meters; default the origin). |
+| `rotation` | number | optional | Its turn about the vertical (degrees, counter-clockwise). |
+
+### `link_set`
+
+*edit* — Change a linked model: its name, file, placement, or whether it is shown or halftone.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `link` | id or name | required | The link: id or name. |
+| `halftone` | boolean | optional | Draw its lines faint in 2D views. |
+| `name` | string | optional | New name (unique). |
+| `offset` | [number, …] | optional | Where its origin stands `[x, y, z]` (meters). |
+| `path` | string | optional | Another file (read now; refused if it cannot be). |
+| `rotation` | number | optional | Its turn about the vertical (degrees, counter-clockwise). |
+| `visible` | boolean | optional | Whether views show it. |
+
+### `link_remove`
+
+*edit* — Remove a linked model (its file stays as it is).
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `link` | id or name | required | The link: id or name. |
+
+### `link_reload`
+
+*query* — Read every linked model again from its file (after it changed) and redraw what shows them; returns the links as `links_list` does.
+
+No parameters.
 
 ## Project parameters
 

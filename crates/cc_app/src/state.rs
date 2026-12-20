@@ -114,6 +114,8 @@ pub struct Dialogs {
     pub parameters: Option<crate::parameters_dialog::ParametersDialog>,
     /// The Clash Detection dialog.
     pub clash: Option<crate::clash_ui::ClashDialog>,
+    /// The Linked Models dialog.
+    pub links: Option<crate::links_ui::LinksDialog>,
     /// Design option sets and their options.
     pub design_options: Option<crate::design_options_ui::OptionsDialog>,
     /// The project browser's organization schemes.
