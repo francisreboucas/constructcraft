@@ -357,6 +357,10 @@ Espaços abertos entre si, sem parede entre eles (um hall aberto para o corredor
 - Uma linha de separação delimita ambientes exatamente como uma parede que delimita ambientes: o ambiente de cada lado para nela, e os ambientes a acompanham quando ela é movida, aparada, estendida, arrastada por uma ponta ou apagada. Uma linha que não chega à parede não delimita nada.
 - Ela não tem altura nem corpo: as plantas do seu nível a desenham como uma linha fina; vistas 3D, cortes, elevações e exportações dos sólidos do modelo não a mostram. A sua categoria, *Linhas de separação de ambientes*, pode ser ocultada ou ter o traço alterado nos gráficos da vista.
 
+## Zonas
+
+*Gerenciar → Zonas* agrupa os ambientes em zonas (social e íntima, um compartimento de incêndio, uma zona de ventilação…), cada uma com cor, nome, número e descrição; a área e o volume da zona são os dos seus ambientes. *Adicionar zona* cria uma com os ambientes selecionados, *Pôr … na zona* e *Tirar … da zona* movem os ambientes selecionados, e o X exclui uma zona (os ambientes ficam). Um ambiente pertence a uma zona no máximo: as suas propriedades têm a linha *Zona*. As tabelas de ambientes têm a coluna *Zona* (`RoomZone`), e a exportação IFC escreve cada zona com ambientes como uma `IfcZone` que agrupa os seus espaços. OK mantém as alterações, Cancelar as desfaz.
+
 ## Shafts
 
 *Arquitetura → Pisos e coberturas → Shaft* (`SF`) esboça em planta o contorno de uma abertura vertical (um shaft de instalações, um poço de elevador ou de escada, um vazio de iluminação), como o contorno de um piso; ela sobe do seu nível até o nível mais alto acima (ou até um nível ou altura definidos nas propriedades). Um projeto sem tipo de shaft ganha um na primeira vez.

@@ -453,6 +453,7 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             e.phase_demolished.and_then(|d| project.phase(d)).map_or(Value::Missing, |ph| text(&ph.name))
         }
         F::PhaseCreated => Value::Missing,
+        F::RoomZone => project.room_zone(e.id).map_or(Value::Missing, |z| text(&z.name)),
         F::TypeMark => info.map_or(Value::Missing, |i| text(&i.type_mark)),
         F::Description => info.map_or(Value::Missing, |i| text(&i.description)),
         F::Manufacturer => info.map_or(Value::Missing, |i| text(&i.manufacturer)),

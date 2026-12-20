@@ -28,6 +28,7 @@ fn add_room(s: &mut Session, name: &str) -> u64 {
             name: name.into(),
             height: 2.8,
             finishes: Default::default(),
+            zone: None,
         };
         e.add_element(Element {
             id,

@@ -931,6 +931,9 @@ pub struct Room {
     /// Finish assignments for the room surfaces.
     #[serde(default, skip_serializing_if = "crate::finish::RoomFinishes::is_empty")]
     pub finishes: crate::finish::RoomFinishes,
+    /// The zone the room belongs to (see [`crate::zone`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone: Option<crate::ZoneId>,
 }
 
 /// A room separation line: a straight line on its level that bounds rooms

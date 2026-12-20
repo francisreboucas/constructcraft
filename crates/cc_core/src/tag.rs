@@ -648,6 +648,7 @@ mod tests {
                     number: "1".into(),
                     height: 3.0,
                     finishes: Default::default(),
+                    zone: None,
                 }),
                 uid: Default::default(),
                 phase_created: Default::default(),

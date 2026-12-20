@@ -131,6 +131,7 @@ mod view_cube;
 mod wall_draw_ui;
 mod wall_framing_ui;
 mod wall_profile_ui;
+mod zones_ui;
 
 fn main() -> eframe::Result<()> {
     // The Revit converter that `rvt_import` starts; read before `std::env::args`, which takes UTF-8 only.

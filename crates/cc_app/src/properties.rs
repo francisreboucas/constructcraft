@@ -2520,6 +2520,7 @@ fn room_props(ui: &mut Ui, state: &mut AppState, el: &Element, r: &cc_core::Room
     });
     section(ui, "constraints", t!("section-constraints"), |ui| {
         readonly_row(ui, &t!("prop-level"), state.project().level_name(el.level).to_string());
+        crate::zones_ui::room_row(ui, state, id, r.zone);
         length_row(ui, state, &t!("prop-room-height"), id, "room-height", r.height, |e, v| {
             if let ElementKind::Room(r) = &mut e.kind {
                 r.height = v.max(0.1);

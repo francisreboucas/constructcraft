@@ -88,6 +88,9 @@ pub struct Project {
     /// Construction phases, in time order (see [`crate::phase`]).
     #[serde(default)]
     pub phases: Vec<crate::Phase>,
+    /// Zones of rooms (see [`crate::zone`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zones: Vec<crate::zone::Zone>,
     /// Phase filters views choose from.
     #[serde(default)]
     pub phase_filters: BTreeMap<crate::PhaseFilterId, crate::PhaseFilter>,
@@ -191,6 +194,7 @@ impl Project {
             filters: BTreeMap::new(),
             templates: BTreeMap::new(),
             phases: Vec::new(),
+            zones: Vec::new(),
             phase_filters: BTreeMap::new(),
             phase_graphics: crate::PhaseGraphics::default(),
             graph_bindings: BTreeMap::new(),
@@ -1157,6 +1161,7 @@ impl Project {
             filters,
             templates,
             phases,
+            zones,
             phase_filters,
             phase_graphics,
             graph_bindings,
@@ -1192,6 +1197,7 @@ impl Project {
             filters: filters.clone(),
             templates: templates.clone(),
             phases: phases.clone(),
+            zones: zones.clone(),
             phase_filters: phase_filters.clone(),
             phase_graphics: *phase_graphics,
             graph_bindings: graph_bindings.clone(),
@@ -1240,6 +1246,7 @@ impl Project {
         let build_ups = self.finish_types.values().filter_map(|d| d.build_up.as_ref().map(|b| b.id.0));
         let finish_schemes = self.finish_schemes.keys().map(|k| k.0);
         let option_sets = self.option_sets.iter().map(|s| s.id.0);
+        let zones = self.zones.iter().map(|z| z.id.0);
         let options = self.option_sets.iter().flat_map(|s| s.options.iter().map(|o| o.id.0));
         let schemes = self.browser.schemes.iter().map(|s| s.id.0);
         let parameters = self.parameters.iter().map(|p| p.id.0);
@@ -1261,6 +1268,7 @@ impl Project {
             .chain(build_ups)
             .chain(finish_schemes)
             .chain(option_sets)
+            .chain(zones)
             .chain(options)
             .chain(schemes)
             .chain(parameters)

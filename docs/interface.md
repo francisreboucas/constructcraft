@@ -357,6 +357,10 @@ Spaces open to each other with no wall between them (a hall open to a corridor, 
 - A separation line bounds rooms exactly like a room-bounding wall: a room on either side stops at it, and the rooms follow it when it is moved, trimmed, extended, dragged by an end or deleted. A line that stops short of a wall bounds nothing.
 - It has no height and no body: plans of its level draw it as a thin line; 3D views, sections, elevations and exports of the model's solids do not show it. Its category, *Room separation lines*, can be hidden or restyled in the view's graphics.
 
+## Zones
+
+*Manage → Zones* groups rooms into zones (day and night, a fire compartment, a ventilation zone…), each with a color, a name, a number and a description; a zone's area and volume are its rooms'. *Add zone* makes one of the selected rooms, *Put … in the zone* and *Take … out of the zone* move the selected rooms, and the cross deletes a zone (its rooms stay). A room belongs to one zone at most: its properties have a *Zone* row. Room schedules have a *Zone* column (`RoomZone`), and IFC export writes each zone with rooms as an `IfcZone` grouping their spaces. OK keeps the changes, Cancel undoes them.
+
 ## Shafts
 
 *Architecture → Floors & Roofs → Shaft* (`SF`) sketches the outline of a vertical opening (a duct chase, a lift or stair shaft, a light well) in a plan, like a floor's outline; it rises from its level to the highest level above (or a level or height set in its properties). A project without a shaft type gets one the first time.
