@@ -33,6 +33,7 @@ mod drawing_fonts;
 mod engine_edit;
 mod fill_patterns_dialog;
 mod gestures;
+mod global_params_ui;
 mod gltf_export_ui;
 mod gpu;
 mod graph_ui;

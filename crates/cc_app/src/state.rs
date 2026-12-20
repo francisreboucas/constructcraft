@@ -52,6 +52,8 @@ pub struct Dialogs {
     pub units: bool,
     /// The project's Measurements & Quantities dialog.
     pub measurements: Option<crate::measurements_dialog::MeasurementsDialog>,
+    /// The project's Global Parameters dialog.
+    pub global_params: Option<crate::global_params_ui::GlobalParamsDialog>,
     pub material_browser: crate::material_browser::Browser,
     pub levels: bool,
     pub materials: bool,

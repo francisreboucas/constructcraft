@@ -27,6 +27,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     crate::site_ui::show(ctx, state);
     crate::units_dialog::show(ctx, state);
     crate::measurements_dialog::show(ctx, state);
+    crate::global_params_ui::show(ctx, state);
     levels(ctx, state);
     crate::material_browser::show(ctx, state);
     crate::type_dialog::show(ctx, state);
