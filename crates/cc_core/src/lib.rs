@@ -29,6 +29,7 @@ mod element;
 pub mod expr;
 pub mod fill_pattern;
 pub mod finish;
+pub mod global_param;
 pub mod graph_binding;
 pub mod graphics;
 pub mod grid;
@@ -131,9 +132,9 @@ pub use graphics::{
     has_layer_lines,
 };
 pub use ids::{
-    BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId, FinishSchemeId, GroupId,
-    LevelId, LineStyleId, OptionId, OptionSetId, PhaseFilterId, PhaseId, PipeSeriesId, ProfileId, SystemId, TemplateId,
-    Uid, ViewId,
+    BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId, FinishSchemeId,
+    GlobalParamId, GroupId, LevelId, LineStyleId, OptionId, OptionSetId, PhaseFilterId, PhaseId, PipeSeriesId,
+    ProfileId, SystemId, TemplateId, Uid, ViewId,
 };
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};
 pub use material::{Material, MaterialClass, Pattern, PatternFill};

@@ -43,6 +43,7 @@ mod extension;
 mod fill_patterns;
 mod finishes;
 mod french_doors;
+mod global_params;
 mod gltf;
 mod gltf_export;
 mod graph;
