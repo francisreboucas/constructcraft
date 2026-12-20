@@ -189,3 +189,24 @@ fn schedules_show_filter_and_total_parameters_until_they_are_deleted() {
     run(&mut s, "parameter_create", json!({"name": "Swing", "categories": ["door"]}));
     assert!(s.execute("schedule_set", json!({"view": view, "fields": ["Mark", "Swing"]})).is_err());
 }
+
+#[test]
+fn tags_write_parameters_by_name() {
+    let mut s = house();
+    run(&mut s, "parameter_create", json!({"name": "Fire rating", "categories": ["door"]}));
+    let door = first(&mut s, "door");
+    run(&mut s, "element_set", json!({"id": door, "parameters": {"Fire rating": "EI 30"}}));
+    let plan = run(&mut s, "views_list", json!({}))
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["category"] == "floor_plan")
+        .map(|v| v["id"].as_u64().unwrap())
+        .unwrap();
+    let style = json!({"lines": [{"text": "{Mark} {fire rating}", "size": 2.5}]});
+    let ty = run(&mut s, "tag_type_create", json!({"target": "door", "name": "Rated", "style": style}))["id"].clone();
+    run(&mut s, "view_set", json!({"view": plan, "tag_types": {"door": ty}}));
+    let texts = run(&mut s, "tag_get", json!({"view": plan, "id": door}))["texts"].clone();
+    let text = texts[0].as_str().unwrap();
+    assert!(text.ends_with("EI 30"), "{texts}");
+}

@@ -161,6 +161,8 @@ pub fn field(ctx: &TagCtx, e: &Element, key: &str) -> String {
             None => "—".into(),
         },
         _ => ScheduleField::from_name(key)
+            // A project parameter by its name (a field of that name comes first).
+            .or_else(|| p.parameter_named(key).map(|q| ScheduleField::Parameter(q.id)))
             .map(|f| crate::schedule::cell_text(p, ctx.geom, e, f, ctx.label))
             .unwrap_or_default(),
     }
