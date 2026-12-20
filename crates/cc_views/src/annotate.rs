@@ -24,6 +24,109 @@ pub const HIGHLIGHT_ONLY: [u8; 4] = [255, 255, 255, 0];
 /// Nearly invisible fill that makes text tags clickable.
 const PICK_AREA: [u8; 4] = [255, 255, 255, 1];
 
+/// Soft colors areas are filled with, picked by name (areas of one name
+/// share their color, so a plan reads by use).
+const AREA_COLORS: [[u8; 3]; 10] = [
+    [129, 199, 132],
+    [100, 181, 246],
+    [255, 183, 77],
+    [186, 104, 200],
+    [77, 208, 225],
+    [240, 98, 146],
+    [174, 213, 129],
+    [121, 134, 203],
+    [255, 213, 79],
+    [161, 136, 127],
+];
+
+/// The fill color of areas named `name`.
+pub fn area_color(name: &str) -> [u8; 3] {
+    let hash = name.trim().to_lowercase().bytes().fold(5381u64, |h, b| h.wrapping_mul(33) ^ u64::from(b));
+    AREA_COLORS[(hash % AREA_COLORS.len() as u64) as usize]
+}
+
+/// An area of an area plan: its boundary filled in the color of its name,
+/// and its name and area at its point (crossed out when its lines do not
+/// enclose it).
+fn area_tag(
+    d: &mut Drawing2D,
+    geom: &ModelGeometry,
+    id: cc_core::ElementId,
+    a: &cc_core::area::Area,
+    scale: u32,
+    label: &dyn Fn(&str) -> String,
+) {
+    let boundary = geom.areas.get(&id);
+    if let Some(b) = boundary {
+        let [r, g, bl] = area_color(&a.name);
+        d.fill(b.clone(), [r, g, bl, 110], Some(id));
+    }
+    let size = 2.5;
+    let line = size * 1.4 * mm(scale);
+    let value = match boundary {
+        Some(b) => format::area(cc_geom::polygon::area(b)),
+        None => label("area-not-enclosed"),
+    };
+    let name = if a.number.trim().is_empty() { a.name.clone() } else { format!("{} {}", a.number, a.name) };
+    d.tag_text(a.position + DVec2::new(0.0, line * 0.5), name, size, Anchor::Center, 0.0, Some(id));
+    d.tag_text(a.position - DVec2::new(0.0, line * 0.5), value, size * 0.85, Anchor::Center, 0.0, Some(id));
+    // A clickable spot over the texts.
+    let half = DVec2::new(line * 3.0, line);
+    let spot = vec![
+        a.position - half,
+        a.position + DVec2::new(half.x, -half.y),
+        a.position + half,
+        a.position + DVec2::new(-half.x, half.y),
+    ];
+    d.fill(spot, PICK_AREA, Some(id));
+}
+
+/// The legend of an area plan, to the right of its areas: a swatch of each
+/// name's color with the name and the total area of that name, by name.
+fn area_legend(
+    d: &mut Drawing2D,
+    project: &Project,
+    geom: &ModelGeometry,
+    level: LevelId,
+    scheme: cc_core::AreaSchemeId,
+    scale: u32,
+) {
+    let mut totals: BTreeMap<String, f64> = BTreeMap::new();
+    let (mut lo, mut hi) = (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY));
+    for e in project.elements.values() {
+        let ElementKind::Area(a) = &e.kind else { continue };
+        if e.level != level || a.scheme != scheme {
+            continue;
+        }
+        let Some(b) = geom.areas.get(&e.id) else { continue };
+        for p in b {
+            lo = lo.min(*p);
+            hi = hi.max(*p);
+        }
+        *totals.entry(a.name.trim().to_string()).or_default() += cc_geom::polygon::area(b);
+    }
+    if totals.is_empty() || !lo.is_finite() || !hi.is_finite() {
+        return;
+    }
+    let m = mm(scale);
+    let row = 6.0 * m;
+    let x = hi.x + 12.0 * m;
+    for (i, (name, total)) in totals.iter().enumerate() {
+        let y = hi.y - row * i as f64;
+        let [r, g, b] = area_color(name);
+        let swatch = vec![
+            DVec2::new(x, y - 4.0 * m),
+            DVec2::new(x + 6.0 * m, y - 4.0 * m),
+            DVec2::new(x + 6.0 * m, y),
+            DVec2::new(x, y),
+        ];
+        d.polyline(&swatch, true, LineStyle::Thin, None);
+        d.fill(swatch, [r, g, b, 110], None);
+        let text = format!("{name}  {}", format::area(*total));
+        d.text_at(DVec2::new(x + 8.0 * m, y - 3.5 * m), text, 2.5, Anchor::LeftBottom, 0.0);
+    }
+}
+
 /// Tags a view moved by hand: offsets in plan by the element they tag.
 #[cfg(test)]
 pub type TagOffsets = std::collections::BTreeMap<cc_core::ElementId, DVec2>;
@@ -43,8 +146,19 @@ pub fn plan_annotations(
 ) {
     let ctx = TagCtx { project, geom, scale: view.scale, placements: &view.tags, types: &view.tag_types, label };
     let north = cc_core::property_line::true_north(project);
+    // An area plan shows the areas and boundary lines of its scheme (other plans show none).
+    let scheme = view.kind.area_scheme().filter(|_| !ceiling);
+    if let Some(scheme) = scheme {
+        area_legend(d, project, geom, level, scheme, view.scale);
+    }
     for e in project.elements.values() {
         match &e.kind {
+            ElementKind::AreaBoundary(l) if e.level == level && Some(l.scheme) == scheme => {
+                d.line(l.start, l.end, LineStyle::Projection, Some(e.id));
+            }
+            ElementKind::Area(a) if e.level == level && Some(a.scheme) == scheme => {
+                area_tag(d, geom, e.id, a, view.scale, label);
+            }
             ElementKind::Room(room) if e.level == level && !structural => {
                 let boundary = geom.rooms.get(&e.id);
                 if let Some(boundary) = boundary {

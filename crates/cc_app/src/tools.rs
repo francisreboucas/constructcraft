@@ -44,6 +44,10 @@ pub enum Tool {
     },
     /// Room separation lines, drawn by two clicks (their type is made by the engine).
     RoomSeparator,
+    /// Area boundary lines of the active area plan's scheme, drawn by two clicks.
+    AreaBoundary,
+    /// Areas of the active area plan's scheme, placed by a click inside its lines.
+    Area,
     Grid {
         type_id: ElementTypeId,
     },
@@ -225,6 +229,8 @@ impl Tool {
             Tool::InteriorElevation => "tool-interior-elevation",
             Tool::Room { .. } => "tool-room",
             Tool::RoomSeparator => "tool-room-separator",
+            Tool::AreaBoundary => "tool-area-boundary",
+            Tool::Area => "tool-area",
             Tool::Grid { .. } => "tool-grid",
             Tool::Dimension { mode, .. } => mode.key(),
             Tool::Column { .. } => "tool-column",
@@ -322,6 +328,8 @@ impl Tool {
             Tool::Hosted { category, .. } | Tool::Sketch { category, .. } => Some(*category),
             Tool::Room { .. } => Some(Category::Room),
             Tool::RoomSeparator => Some(Category::RoomSeparator),
+            Tool::AreaBoundary => Some(Category::AreaBoundary),
+            Tool::Area => Some(Category::Area),
             Tool::Grid { .. } => Some(Category::Grid),
             Tool::Dimension { .. } => Some(Category::Dimension),
             Tool::Column { .. } => Some(Category::Column),
@@ -423,6 +431,13 @@ impl Tool {
             // The engine makes the type with the first line.
             return Some(Tool::RoomSeparator);
         }
+        // The engine makes their types with the first; they go in the active area plan's scheme.
+        if category == Category::AreaBoundary {
+            return Some(Tool::AreaBoundary);
+        }
+        if category == Category::Area {
+            return Some(Tool::Area);
+        }
         let type_id = project.default_type(category)?;
         Some(match category {
             Category::Wall => Tool::Wall { type_id },
@@ -441,6 +456,8 @@ impl Tool {
             | Category::MaskingRegion => Tool::Sketch { category, type_id },
             Category::Room => Tool::Room { type_id },
             Category::RoomSeparator => Tool::RoomSeparator,
+            Category::AreaBoundary => Tool::AreaBoundary,
+            Category::Area => Tool::Area,
             Category::Grid => Tool::Grid { type_id },
             Category::Dimension => Tool::Dimension { type_id, mode: DimensionMode::Aligned },
             Category::Column => Tool::Column { type_id, material: None },
@@ -1965,6 +1982,8 @@ pub fn handle(
         (Tool::Room { type_id }, Some(level)) => room_tool(resp, painter, state, level, *type_id, xf),
         (Tool::InteriorElevation, Some(level)) => crate::interior_ui::tool(resp, painter, state, level, xf),
         (Tool::RoomSeparator, Some(level)) => room_separator_tool(ui, resp, painter, state, level, xf),
+        (Tool::AreaBoundary, Some(level)) => crate::area_ui::boundary_tool(ui, resp, painter, state, level, xf),
+        (Tool::Area, Some(level)) => crate::area_ui::area_tool(resp, painter, state, level, xf),
         (Tool::Grid { type_id }, Some(level)) => grid_tool(ui, resp, painter, state, level, *type_id, xf),
         (Tool::Column { type_id, .. }, Some(level)) => column_tool(ui, resp, painter, state, level, *type_id, xf),
         (Tool::Beam { type_id, .. }, Some(level)) => beam_tool(ui, resp, painter, state, level, *type_id, xf),
@@ -3352,7 +3371,22 @@ fn grid_pick_walls(resp: &Response, painter: &Painter, state: &mut AppState, lev
 /// bounds rooms; the next one starts where the last ended, so a chain
 /// closes a space, until Esc.
 fn room_separator_tool(ui: &Ui, resp: &Response, painter: &Painter, state: &mut AppState, level: LevelId, xf: &Xf) {
-    let Some(raw) = resp.hover_pos().map(|p| xf.to_world(p)) else { return };
+    let Some((a, p)) = chained_segment(ui, resp, painter, state, level, xf) else { return };
+    let command = create::RoomSeparatorCreate { start: a.to_array(), end: p.to_array(), level: Some(Ref::Id(level.0)) };
+    run_create(state, command);
+}
+
+/// Chained two-click lines with typed lengths, snapped on `level`: the
+/// segment drawn when a click (or Enter) ends one; the next starts there.
+pub(crate) fn chained_segment(
+    ui: &Ui,
+    resp: &Response,
+    painter: &Painter,
+    state: &mut AppState,
+    level: LevelId,
+    xf: &Xf,
+) -> Option<(DVec2, DVec2)> {
+    let raw = resp.hover_pos().map(|p| xf.to_world(p))?;
     let shift = ui.input(|i| i.modifiers.shift);
     let anchor = state.interaction.anchor;
     let s = snap_at(state, Some(level), raw, anchor, &[], xf.scale, shift);
@@ -3367,18 +3401,14 @@ fn room_separator_tool(ui: &Ui, resp: &Response, painter: &Painter, state: &mut 
         match state.interaction.anchor {
             None => state.interaction.anchor = Some(p),
             Some(a) if a.distance(p) > 0.01 => {
-                let command = create::RoomSeparatorCreate {
-                    start: a.to_array(),
-                    end: p.to_array(),
-                    level: Some(Ref::Id(level.0)),
-                };
-                run_create(state, command);
                 state.interaction.anchor = Some(p);
                 state.typed.clear();
+                return Some((a, p));
             }
             _ => {}
         }
     }
+    None
 }
 
 /// The end of a segment from `a` towards the cursor point `p`: at the

@@ -109,6 +109,8 @@ pub struct Dialogs {
     pub phases: Option<crate::phases_dialog::PhasesDialog>,
     /// The room colors of a floor plan.
     pub room_colors: Option<crate::room_colors_ui::RoomColorsDialog>,
+    /// The area schemes.
+    pub area_schemes: Option<crate::area_ui::SchemesDialog>,
     pub parameters: Option<crate::parameters_dialog::ParametersDialog>,
     /// Design option sets and their options.
     pub design_options: Option<crate::design_options_ui::OptionsDialog>,
@@ -677,6 +679,7 @@ impl AppState {
             Tool::Wall { .. }
                 | Tool::Grid { .. }
                 | Tool::RoomSeparator
+                | Tool::AreaBoundary
                 | Tool::Move
                 | Tool::Copy
                 | Tool::Array

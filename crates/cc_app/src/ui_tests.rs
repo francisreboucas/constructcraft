@@ -1359,6 +1359,75 @@ fn phases_dialog_adds_a_phase_and_cancel_undoes() {
     assert!(harness.state().dialogs.phases.is_none());
 }
 
+/// The Area Schemes dialog adds a scheme, deletes one with its plan, and
+/// Cancel undoes it all.
+#[test]
+fn area_schemes_dialog_adds_and_deletes_and_cancel_undoes() {
+    let mut state = sample_state();
+    crate::area_ui::create_plan(&mut state);
+    let depth = state.session.doc.undo_depth();
+    let views = state.project().views.len();
+    assert_eq!(state.project().area_schemes.len(), 2);
+    crate::area_ui::open_schemes(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::area_ui::show_schemes(ui.ctx(), state)
+    });
+    // The first scheme, picked when the dialog opens, has the plan.
+    let first = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&t!("as-delete", "name" => first)).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 1);
+    assert_eq!(harness.state().project().views.len(), views - 1);
+    harness.get_by_label(&t!("as-add")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    assert_eq!(harness.state().project().views.len(), views);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+    assert!(harness.state().dialogs.area_schemes.is_none());
+}
+
+/// The Area Plan command makes an area plan of the active level and opens
+/// it; the area tools work only there, in its scheme, and an area's
+/// properties show its scheme and area.
+#[test]
+fn area_plans_open_and_take_the_area_tools() {
+    use crate::commands::UiCommand;
+    let mut state = sample_state();
+    let plan = state
+        .project()
+        .views
+        .values()
+        .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+        .map(|v| v.id)
+        .unwrap();
+    state.active_view = Some(plan);
+    let area = UiCommand::Place(cc_core::Category::Area);
+    assert_eq!(area.unavailable(&state), Some(t!("why-area-plan")));
+    crate::area_ui::create_plan(&mut state);
+    // The new plan is asked to open (tabs open it on the next frame).
+    let view = *state.open_requests.last().unwrap();
+    state.active_view = Some(view);
+    let scheme = state.project().view(view).unwrap().kind.area_scheme();
+    assert!(scheme.is_some());
+    assert_eq!(crate::area_ui::active_scheme(&state), scheme);
+    assert_eq!(area.unavailable(&state), None);
+    assert_eq!(UiCommand::Place(cc_core::Category::AreaBoundary).unavailable(&state), None);
+
+    // The sample house gets its gross area at once; its properties show it.
+    let id = state.project().elements.values().find(|e| e.category() == cc_core::Category::Area).map(|e| e.id).unwrap();
+    assert!(state.session.geometry().areas.contains_key(&id));
+    state.selection = [id].into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(360.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    });
+    harness.run();
+    let scheme_name = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&scheme_name);
+}
+
 /// The Project Parameters dialog adds a parameter for the categories of
 /// the selection (Cancel takes it away, OK keeps it as one undo step), and
 /// the properties of a wall then show it and set its value.
@@ -5809,6 +5878,7 @@ fn every_dialog_keeps_its_body_inside() {
                 crate::room_colors_ui::open(s, plan);
             }),
         ),
+        ("area-schemes".into(), Box::new(crate::area_ui::open_schemes)),
         ("project parameters".into(), Box::new(crate::parameters_dialog::open)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),

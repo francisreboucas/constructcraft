@@ -5,6 +5,7 @@
 
 mod actions;
 mod app;
+mod area_ui;
 mod backstage;
 mod bracing_ui;
 mod browser;
