@@ -5,6 +5,7 @@
 //! [`Document::edit`], which records a [`Transaction`] for undo/redo.
 
 pub mod arc;
+pub mod area;
 pub mod bar_marks;
 pub mod bar_tag;
 pub mod bearing;
@@ -29,6 +30,7 @@ mod element;
 pub mod expr;
 pub mod fill_pattern;
 pub mod finish;
+pub mod global_param;
 pub mod graph_binding;
 pub mod graphics;
 pub mod grid;
@@ -71,6 +73,7 @@ pub mod render_settings;
 mod repair;
 pub mod revision;
 pub mod roofing;
+pub mod room_colors;
 pub mod scale;
 pub mod schedule;
 pub mod section_box;
@@ -134,9 +137,9 @@ pub use graphics::{
     has_layer_lines,
 };
 pub use ids::{
-    BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId, FinishSchemeId, GroupId,
-    LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId, PipeSeriesId, ProfileId,
-    RevisionId, SystemId, TemplateId, Uid, ViewId,
+    AreaSchemeId, BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
+    FinishSchemeId, GlobalParamId, GroupId, LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId,
+    PhaseId, PipeSeriesId, ProfileId, RevisionId, SystemId, TemplateId, Uid, ViewId,
 };
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};
 pub use material::{Material, MaterialClass, Pattern, PatternFill};

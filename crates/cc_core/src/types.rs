@@ -14,6 +14,11 @@ pub enum Category {
     /// Room separation lines: lines in plan that bound rooms like a wall,
     /// with no body (see [`crate::RoomSeparator`]).
     RoomSeparator,
+    /// Area boundary lines: lines in plan that bound the areas of their
+    /// scheme (see [`crate::area`]).
+    AreaBoundary,
+    /// Areas of an area scheme (see [`crate::area`]).
+    Area,
     /// Property lines: the boundaries of lots on the site (see [`crate::property_line`]).
     PropertyLine,
     Grid,
@@ -104,7 +109,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 51] = [
+    pub const ALL: [Category; 53] = [
         Category::Wall,
         Category::Door,
         Category::Window,
@@ -131,6 +136,8 @@ impl Category {
         Category::Component,
         Category::Room,
         Category::RoomSeparator,
+        Category::AreaBoundary,
+        Category::Area,
         Category::PropertyLine,
         Category::Grid,
         Category::Level,
@@ -204,7 +211,7 @@ impl Category {
     ];
 
     /// Categories that can be listed in a schedule.
-    pub const SCHEDULABLE: [Category; 29] = [
+    pub const SCHEDULABLE: [Category; 30] = [
         Category::Wall,
         Category::Door,
         Category::Window,
@@ -230,6 +237,7 @@ impl Category {
         Category::Sweep,
         Category::Component,
         Category::Room,
+        Category::Area,
         Category::Mass,
         Category::Topography,
         Category::Pad,
@@ -259,6 +267,8 @@ impl Category {
             Category::Roof => "category-roof",
             Category::Room => "category-room",
             Category::RoomSeparator => "category-room-separator",
+            Category::AreaBoundary => "category-area-boundary",
+            Category::Area => "category-area",
             Category::PropertyLine => "category-property-line",
             Category::Grid => "category-grid",
             Category::Level => "category-level",
@@ -470,6 +480,10 @@ pub enum TypeData {
     Room {},
     /// Room separation lines have no type parameters.
     RoomSeparator {},
+    /// Area boundary lines have no type parameters.
+    AreaBoundary {},
+    /// Areas have no type parameters; the type groups them in schedules.
+    Area {},
     /// Property lines have no type parameters.
     PropertyLine {},
     /// Grid line with a bubble of `bubble` paper millimeters, drawn as `style` says.
@@ -531,6 +545,13 @@ pub enum TypeData {
         raw_suffix: String,
         #[serde(default, skip_serializing_if = "crate::TextFont::is_default")]
         font: crate::TextFont,
+        /// How spot slopes are written.
+        #[serde(default, skip_serializing_if = "crate::level_mark::SlopeFormat::is_default")]
+        slope_format: crate::level_mark::SlopeFormat,
+        /// The east and north coordinates spot coordinates give the project
+        /// origin (a survey grid's), meters.
+        #[serde(default, skip_serializing_if = "crate::level_mark::is_zero")]
+        origin: [f64; 2],
     },
     Column {
         section: ColumnSection,
@@ -813,6 +834,8 @@ impl TypeData {
                 .collect(),
             TypeData::Room {}
             | TypeData::RoomSeparator {}
+            | TypeData::AreaBoundary {}
+            | TypeData::Area {}
             | TypeData::PropertyLine {}
             | TypeData::Grid { .. }
             | TypeData::Dimension { .. }
@@ -900,6 +923,8 @@ impl TypeData {
             }
             TypeData::Room {}
             | TypeData::RoomSeparator {}
+            | TypeData::AreaBoundary {}
+            | TypeData::Area {}
             | TypeData::PropertyLine {}
             | TypeData::Grid { .. }
             | TypeData::Dimension { .. }
@@ -1134,6 +1159,8 @@ impl ElementType {
             TypeData::Roof { .. } => Category::Roof,
             TypeData::Room {} => Category::Room,
             TypeData::RoomSeparator {} => Category::RoomSeparator,
+            TypeData::AreaBoundary {} => Category::AreaBoundary,
+            TypeData::Area {} => Category::Area,
             TypeData::PropertyLine {} => Category::PropertyLine,
             TypeData::Grid { .. } => Category::Grid,
             TypeData::Dimension { .. } => Category::Dimension,
@@ -1353,6 +1380,8 @@ impl ElementType {
             }
             TypeData::Room {}
             | TypeData::RoomSeparator {}
+            | TypeData::AreaBoundary {}
+            | TypeData::Area {}
             | TypeData::PropertyLine {}
             | TypeData::Grid { .. }
             | TypeData::Dimension { .. }

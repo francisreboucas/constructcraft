@@ -40,6 +40,8 @@ fn element_is_valid(e: &Element) -> bool {
         }
         ElementKind::Room(r) => r.height.is_finite() && r.position.is_finite(),
         ElementKind::RoomSeparator(l) => l.is_valid(),
+        ElementKind::AreaBoundary(l) => l.is_valid(),
+        ElementKind::Area(a) => a.position.is_finite(),
         ElementKind::PropertyLine(l) => l.is_valid(),
         ElementKind::Grid(g) => finite_points(&[g.start, g.end]),
         ElementKind::Dimension(d) => {
@@ -214,8 +216,8 @@ impl Project {
                     repairs += usize::from(fix_positive(text_size, 2.5)) + style.repair()
                 }
                 TypeData::Text { size, font, .. } => repairs += usize::from(fix_positive(size, 2.5)) + font.repair(),
-                TypeData::LevelMark { text_size, datum, font, .. } => {
-                    repairs += crate::level_mark::repair_type(text_size, datum) + font.repair()
+                TypeData::LevelMark { text_size, datum, font, origin, .. } => {
+                    repairs += crate::level_mark::repair_type(text_size, datum, origin) + font.repair()
                 }
                 TypeData::BarTag { text_size, font } => {
                     repairs += crate::bar_tag::repair_type(text_size) + font.repair()
@@ -224,6 +226,8 @@ impl Project {
                 TypeData::Pile { section, .. } => repairs += usize::from(section.repair()),
                 TypeData::Room {}
                 | TypeData::RoomSeparator {}
+                | TypeData::AreaBoundary {}
+                | TypeData::Area {}
                 | TypeData::PropertyLine {}
                 | TypeData::CadImport {}
                 | TypeData::DetailLine {}
@@ -419,6 +423,9 @@ impl Project {
         // count; detail lines and region boundaries that use a style that is
         // gone fall back to the thin built-in style.
         repairs += self.repair_line_styles();
+        // Global parameters: valid names, bindings to what is still there.
+        repairs += self.repair_global_params();
+        repairs += self.repair_area_schemes();
 
         // Browser schemes: distinct ids, names, bounded criteria, a scheme in use that exists.
         repairs += self.browser.repair();
@@ -598,6 +605,9 @@ impl Project {
             .filter(|e| matches!(e.kind, ElementKind::Stair(_) | ElementKind::Ramp(_)))
             .map(|e| e.id)
             .collect();
+        // Plans: the views where spot coordinates and slopes go.
+        let plans: std::collections::BTreeSet<crate::ViewId> =
+            self.views.values().filter(|v| v.is_plan()).map(|v| v.id).collect();
         // What a wall's top may be attached to.
         let slabs: std::collections::BTreeSet<crate::ElementId> = self
             .elements
@@ -624,7 +634,13 @@ impl Project {
                 ElementKind::Topography(t) => repairs += t.repair(),
                 ElementKind::Pad(p) => repairs += p.repair(),
                 ElementKind::Stair(s) => repairs += s.layout.repair(),
-                ElementKind::LevelMark(m) => repairs += m.repair(),
+                ElementKind::LevelMark(m) => {
+                    repairs += m.repair();
+                    if !m.spot.fits(plans.contains(&m.view)) {
+                        m.spot = crate::level_mark::SpotKind::Elevation;
+                        repairs += 1;
+                    }
+                }
                 ElementKind::BarTag(t) => repairs += t.repair(),
                 ElementKind::Pile(p) => repairs += p.repair(),
                 ElementKind::Ramp(r) => repairs += r.layout.repair(),
@@ -924,6 +940,14 @@ impl Project {
         let type_ids: Vec<_> = self.types.keys().copied().collect();
         let title_blocks = self.title_blocks();
         for view in self.views.values_mut() {
+            // Room colors are a floor plan's, within their limits.
+            if view.room_colors.is_some() && !matches!(view.kind, ViewKind::FloorPlan { .. }) {
+                view.room_colors = None;
+                repairs += 1;
+            }
+            if let Some(c) = &mut view.room_colors {
+                repairs += c.repair();
+            }
             match &mut view.kind {
                 // A schedule's filters, sorting, formats and appearance within their limits.
                 ViewKind::Schedule { def, .. } => {

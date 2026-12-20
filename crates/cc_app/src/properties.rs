@@ -1158,6 +1158,8 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
                 readonly_row(ui, &t!("prop-length"), format::length(l.length()));
             });
         }
+        ElementKind::AreaBoundary(l) => crate::area_ui::boundary_props(ui, state, l),
+        ElementKind::Area(a) => crate::area_ui::area_props(ui, state, id, a),
         ElementKind::PropertyLine(l) => property_line_props(ui, state, id, l),
         ElementKind::Text(note) => text_props(ui, state, id, note),
         ElementKind::LevelMark(m) => crate::level_mark_ui::props(ui, state, id, m),
@@ -3622,6 +3624,8 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
                     crate::engine_edit::view(state, id, None, |v| v.rebar = on);
                 }
             }
+            // Floor plans can color their rooms by a value.
+            crate::room_colors_ui::rows(ui, state, id);
             // Services plans can label their fittings.
             if view.takes_fitting_tags() {
                 let mut on = view.fitting_tags;

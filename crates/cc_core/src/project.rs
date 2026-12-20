@@ -94,6 +94,12 @@ pub struct Project {
     /// How revisions are numbered.
     #[serde(default, skip_serializing_if = "crate::revision::RevisionNumbering::is_default")]
     pub revision_numbering: crate::revision::RevisionNumbering,
+    /// Named values that drive elements, levels and dimensions (see [`crate::global_param`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub global_params: Vec<crate::global_param::GlobalParam>,
+    /// Ways of measuring areas (see [`crate::area`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub area_schemes: Vec<crate::area::AreaScheme>,
     /// Phase filters views choose from.
     #[serde(default)]
     pub phase_filters: BTreeMap<crate::PhaseFilterId, crate::PhaseFilter>,
@@ -199,6 +205,8 @@ impl Project {
             phases: Vec::new(),
             revisions: Vec::new(),
             revision_numbering: Default::default(),
+            global_params: Vec::new(),
+            area_schemes: Vec::new(),
             phase_filters: BTreeMap::new(),
             phase_graphics: crate::PhaseGraphics::default(),
             graph_bindings: BTreeMap::new(),
@@ -1168,6 +1176,8 @@ impl Project {
             phases,
             revisions,
             revision_numbering,
+            global_params,
+            area_schemes,
             phase_filters,
             phase_graphics,
             graph_bindings,
@@ -1205,6 +1215,8 @@ impl Project {
             phases: phases.clone(),
             revisions: revisions.clone(),
             revision_numbering: *revision_numbering,
+            global_params: global_params.clone(),
+            area_schemes: area_schemes.clone(),
             phase_filters: phase_filters.clone(),
             phase_graphics: *phase_graphics,
             graph_bindings: graph_bindings.clone(),
@@ -1254,6 +1266,8 @@ impl Project {
         let finish_schemes = self.finish_schemes.keys().map(|k| k.0);
         let option_sets = self.option_sets.iter().map(|s| s.id.0);
         let revisions = self.revisions.iter().map(|r| r.id.0);
+        let globals = self.global_params.iter().map(|g| g.id.0);
+        let area_schemes = self.area_schemes.iter().map(|s| s.id.0);
         let options = self.option_sets.iter().flat_map(|s| s.options.iter().map(|o| o.id.0));
         let schemes = self.browser.schemes.iter().map(|s| s.id.0);
         let parameters = self.parameters.iter().map(|p| p.id.0);
@@ -1276,6 +1290,8 @@ impl Project {
             .chain(finish_schemes)
             .chain(option_sets)
             .chain(revisions)
+            .chain(globals)
+            .chain(area_schemes)
             .chain(options)
             .chain(schemes)
             .chain(parameters)

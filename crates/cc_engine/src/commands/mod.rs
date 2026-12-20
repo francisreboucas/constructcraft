@@ -3,6 +3,7 @@
 
 pub mod analytical;
 pub mod annotate;
+pub mod areas;
 pub mod auto_dimension;
 pub mod bar_marks;
 pub mod bracing;
@@ -29,6 +30,7 @@ pub mod fill_patterns;
 pub mod finishes;
 pub mod foundation;
 pub mod framing;
+pub mod global_params;
 pub mod graph;
 pub mod graphics;
 pub mod grid_frame;
@@ -67,6 +69,7 @@ pub mod render;
 pub mod revisions;
 pub mod roof_join;
 pub mod roofing;
+pub mod room_colors;
 pub mod schedule;
 pub mod section_box;
 pub mod shaft;
@@ -106,8 +109,10 @@ pub(crate) fn edit<R>(s: &mut Session, tx: String, f: impl FnOnce(&mut EditCtx) 
     let key = s.take_merge_key();
     // The clouds of issued revisions stay as they are.
     let locked = revisions::issued_clouds(s.project());
+    let driving = s.driving_globals;
     s.doc.try_edit_merged(tx, key, f, |p| {
         check(p)?;
+        global_params::check(driving, p)?;
         revisions::check_issued(&locked, p)
     })
 }

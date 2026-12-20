@@ -32,6 +32,8 @@ pub fn category_icon(category: Category) -> Icon {
         Category::Roof => Icon::Roof,
         Category::Room => Icon::Room,
         Category::RoomSeparator => Icon::RoomSeparator,
+        Category::AreaBoundary => Icon::AreaBoundary,
+        Category::Area => Icon::Area,
         Category::Grid => Icon::Grid,
         Category::Level => Icon::Levels,
         Category::Foundation | Category::Pile => Icon::Footing,
@@ -1287,6 +1289,11 @@ fn architecture_tab(ui: &mut Ui, state: &mut AppState) {
     group(ui, t!("group-horizontal"), |ui| command_buttons(ui, state, &buttons(&[Floor, Ceiling, Roof, Shaft])));
     group(ui, t!("group-circulation"), |ui| command_buttons(ui, state, &buttons(&[Stair, Ramp, Railing])));
     group(ui, t!("group-room"), |ui| command_buttons(ui, state, &buttons(&[Room, RoomSeparator])));
+    group(ui, t!("group-area"), |ui| {
+        command_button(ui, state, UiCommand::AreaPlan);
+        command_button(ui, state, UiCommand::AreaSchemes);
+        command_buttons(ui, state, &buttons(&[AreaBoundary, Area]));
+    });
     // Making, editing and loading components live in Insert.
     group(ui, t!("group-model"), |ui| command_buttons(ui, state, &buttons(&[Component, Sweep])));
     // Aligning grid ends is in Modify, with a grid selected.
@@ -1452,7 +1459,11 @@ fn annotate_tab(ui: &mut Ui, state: &mut AppState) {
     // Adding a leader is in Modify, with a text note selected.
     group(ui, t!("group-text"), |ui| command_button(ui, state, UiCommand::Text));
     group(ui, t!("group-level-marks"), |ui| {
-        command_buttons(ui, state, &[UiCommand::LevelMarkPlan, UiCommand::LevelMarkSection]);
+        command_buttons(
+            ui,
+            state,
+            &[UiCommand::LevelMarkPlan, UiCommand::LevelMarkSection, UiCommand::SpotCoordinates, UiCommand::SpotSlope],
+        );
     });
     let tag_types = launcher(state, UiCommand::TagTypes);
     group_with(ui, t!("group-tags"), false, tag_types, |ui| command_button(ui, state, UiCommand::StructureTags));
@@ -1675,7 +1686,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
 fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::*;
     group(ui, t!("group-project"), |ui| {
-        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters])
+        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters, GlobalParams])
     });
     // The project's definitions; line styles, tag types and the pipe catalog also open from launchers.
     group(ui, t!("group-standards"), |ui| {
@@ -2139,6 +2150,12 @@ pub fn options_bar(ui: &mut Ui, state: &mut AppState) {
             }
             Tool::RoomSeparator => {
                 ui.label(theme::muted(t!("hint-room-separator")));
+            }
+            Tool::AreaBoundary => {
+                ui.label(theme::muted(t!("hint-area-boundary")));
+            }
+            Tool::Area => {
+                ui.label(theme::muted(t!("hint-area")));
             }
             Tool::Grid { .. } => {
                 let pick = &mut state.grid_pick_walls;

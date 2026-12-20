@@ -93,6 +93,8 @@ pub enum Icon {
     BrowserOrganization,
     LevelMarkPlan,
     LevelMarkSection,
+    SpotCoordinates,
+    SpotSlope,
     Leader,
     ChevronDown,
     ChevronUp,
@@ -105,6 +107,9 @@ pub enum Icon {
     Close,
     Room,
     RoomSeparator,
+    AreaBoundary,
+    Area,
+    AreaPlan,
     PropertyLine,
     PropertyLineTable,
     Grid,
@@ -244,11 +249,12 @@ pub enum Icon {
     CadImport,
     Plugin,
     Graph,
+    GlobalParams,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 228] = [
+    pub const ALL: [Icon; 234] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -326,6 +332,8 @@ impl Icon {
         Icon::BrowserOrganization,
         Icon::LevelMarkPlan,
         Icon::LevelMarkSection,
+        Icon::SpotCoordinates,
+        Icon::SpotSlope,
         Icon::Leader,
         Icon::ChevronDown,
         Icon::ChevronUp,
@@ -338,6 +346,9 @@ impl Icon {
         Icon::Close,
         Icon::Room,
         Icon::RoomSeparator,
+        Icon::AreaBoundary,
+        Icon::Area,
+        Icon::AreaPlan,
         Icon::PropertyLine,
         Icon::PropertyLineTable,
         Icon::Grid,
@@ -477,6 +488,7 @@ impl Icon {
         Icon::CadImport,
         Icon::Plugin,
         Icon::Graph,
+        Icon::GlobalParams,
     ];
 
     /// The icon's SVG source.
@@ -559,6 +571,8 @@ impl Icon {
             Icon::BrowserOrganization => include_str!("../../../assets/icons/ui/browser-organization.svg"),
             Icon::LevelMarkPlan => include_str!("../../../assets/icons/ui/level-mark-plan.svg"),
             Icon::LevelMarkSection => include_str!("../../../assets/icons/ui/level-mark-section.svg"),
+            Icon::SpotCoordinates => include_str!("../../../assets/icons/ui/spot-coordinates.svg"),
+            Icon::SpotSlope => include_str!("../../../assets/icons/ui/spot-slope.svg"),
             Icon::Leader => include_str!("../../../assets/icons/ui/leader.svg"),
             Icon::ChevronDown => include_str!("../../../assets/icons/ui/chevron-down.svg"),
             Icon::ChevronUp => include_str!("../../../assets/icons/ui/chevron-up.svg"),
@@ -571,6 +585,9 @@ impl Icon {
             Icon::Close => include_str!("../../../assets/icons/ui/close.svg"),
             Icon::Room => include_str!("../../../assets/icons/ui/room.svg"),
             Icon::RoomSeparator => include_str!("../../../assets/icons/ui/room-separator.svg"),
+            Icon::AreaBoundary => include_str!("../../../assets/icons/ui/area-boundary.svg"),
+            Icon::Area => include_str!("../../../assets/icons/ui/area.svg"),
+            Icon::AreaPlan => include_str!("../../../assets/icons/ui/area-plan.svg"),
             Icon::PropertyLine => include_str!("../../../assets/icons/ui/property-line.svg"),
             Icon::PropertyLineTable => include_str!("../../../assets/icons/ui/property-line-table.svg"),
             Icon::Grid => include_str!("../../../assets/icons/ui/grid.svg"),
@@ -703,6 +720,7 @@ impl Icon {
             Icon::CadImport => include_str!("../../../assets/icons/ui/cad-import.svg"),
             Icon::Plugin => include_str!("../../../assets/icons/ui/plugin.svg"),
             Icon::Graph => include_str!("../../../assets/icons/ui/graph.svg"),
+            Icon::GlobalParams => include_str!("../../../assets/icons/ui/global_params.svg"),
             Icon::Library => include_str!("../../../assets/icons/ui/library.svg"),
             Icon::Settings => include_str!("../../../assets/icons/ui/settings.svg"),
             Icon::Keyboard => include_str!("../../../assets/icons/ui/keyboard.svg"),
