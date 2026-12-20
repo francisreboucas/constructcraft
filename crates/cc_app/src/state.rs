@@ -374,6 +374,8 @@ pub struct AppState {
     pub detail_draw: Option<crate::detail_ui::DetailDraw>,
     /// Options of the Detail Component tool (rotation, scale, mirror).
     pub detail_component: crate::detail_component_ui::PlaceOptions,
+    /// What the Level Mark tool places: levels, spot coordinates or spot slopes.
+    pub level_mark_spot: cc_core::level_mark::SpotKind,
     /// Options of the Callout tool (scale, drafting view pointed to).
     pub callout: crate::callout_ui::CalloutOptions,
     /// The Interior Elevation tool makes a view per wall of the space
@@ -484,6 +486,7 @@ impl AppState {
             detail: Default::default(),
             detail_draw: None,
             detail_component: Default::default(),
+            level_mark_spot: Default::default(),
             callout: Default::default(),
             interior_walls: false,
         }

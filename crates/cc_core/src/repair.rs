@@ -216,8 +216,8 @@ impl Project {
                     repairs += usize::from(fix_positive(text_size, 2.5)) + style.repair()
                 }
                 TypeData::Text { size, font, .. } => repairs += usize::from(fix_positive(size, 2.5)) + font.repair(),
-                TypeData::LevelMark { text_size, datum, font, .. } => {
-                    repairs += crate::level_mark::repair_type(text_size, datum) + font.repair()
+                TypeData::LevelMark { text_size, datum, font, origin, .. } => {
+                    repairs += crate::level_mark::repair_type(text_size, datum, origin) + font.repair()
                 }
                 TypeData::BarTag { text_size, font } => {
                     repairs += crate::bar_tag::repair_type(text_size) + font.repair()
@@ -602,6 +602,9 @@ impl Project {
             .filter(|e| matches!(e.kind, ElementKind::Stair(_) | ElementKind::Ramp(_)))
             .map(|e| e.id)
             .collect();
+        // Plans: the views where spot coordinates and slopes go.
+        let plans: std::collections::BTreeSet<crate::ViewId> =
+            self.views.values().filter(|v| v.is_plan()).map(|v| v.id).collect();
         // What a wall's top may be attached to.
         let slabs: std::collections::BTreeSet<crate::ElementId> = self
             .elements
@@ -628,7 +631,13 @@ impl Project {
                 ElementKind::Topography(t) => repairs += t.repair(),
                 ElementKind::Pad(p) => repairs += p.repair(),
                 ElementKind::Stair(s) => repairs += s.layout.repair(),
-                ElementKind::LevelMark(m) => repairs += m.repair(),
+                ElementKind::LevelMark(m) => {
+                    repairs += m.repair();
+                    if !m.spot.fits(plans.contains(&m.view)) {
+                        m.spot = crate::level_mark::SpotKind::Elevation;
+                        repairs += 1;
+                    }
+                }
                 ElementKind::BarTag(t) => repairs += t.repair(),
                 ElementKind::Pile(p) => repairs += p.repair(),
                 ElementKind::Ramp(r) => repairs += r.layout.repair(),

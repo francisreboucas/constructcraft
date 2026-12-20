@@ -541,6 +541,13 @@ pub enum TypeData {
         raw_suffix: String,
         #[serde(default, skip_serializing_if = "crate::TextFont::is_default")]
         font: crate::TextFont,
+        /// How spot slopes are written.
+        #[serde(default, skip_serializing_if = "crate::level_mark::SlopeFormat::is_default")]
+        slope_format: crate::level_mark::SlopeFormat,
+        /// The east and north coordinates spot coordinates give the project
+        /// origin (a survey grid's), meters.
+        #[serde(default, skip_serializing_if = "crate::level_mark::is_zero")]
+        origin: [f64; 2],
     },
     Column {
         section: ColumnSection,

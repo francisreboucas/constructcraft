@@ -3249,7 +3249,7 @@ No parameters.
 
 ### `level_mark_create`
 
-*edit* — Place a level mark in a plan, an elevation or a section: the finished level of a point above a shelf line and its raw (structural) level under it, each after the type's datum (the value written for the project's zero) is added. Plans draw a circle with two filled quarters on the point and measure the top of the highest floor of the plan's level under it (the level where there is none), with the top of that floor's structure as the raw level; elevations and sections draw a triangle pointing down to the point and measure its height (`position` y), with the raw level of a floor whose top the point lies on, in sections. `element_get` gives the levels and texts (`derived`); `element_set` changes the mark's `params`.
+*edit* — Place a level mark in a plan, an elevation or a section: the finished level of a point above a shelf line and its raw (structural) level under it, each after the type's datum (the value written for the project's zero) is added. Plans draw a circle with two filled quarters on the point and measure the top of the highest floor of the plan's level under it (the level where there is none), with the top of that floor's structure as the raw level; elevations and sections draw a triangle pointing down to the point and measure its height (`position` y), with the raw level of a floor whose top the point lies on, in sections. `element_get` gives the levels and texts (`derived`); `element_set` changes the mark's `params`. A mark is one of the spot dimensions (`spot`): `elevation` (the level, the default; in plans the top of the highest floor, roof, terrain, pad, stair or ramp of the plan's level under the point), or in plans `coordinates` (the point's north and east coordinates, from the type's `origin` along the site's true north, by a cross) or `slope` (the slope of that surface under the point as the type writes it, on an arrow pointing down it).
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -3259,6 +3259,7 @@ No parameters.
 | `flip` | boolean | optional | Write the values on the left of the symbol (default: on the right). |
 | `raw` | number | optional | Raw level to write instead of the measured one, meters. |
 | `show_raw` | boolean | optional | Write the raw level when there is one (default true). |
+| `spot` | string | optional | What it writes: `elevation` (default), `coordinates` or `slope` (plans only). |
 | `type` | id or name | optional | Level mark type id or name (default: the default level mark type). |
 
 ### `level_mark_type_create`
@@ -3270,7 +3271,9 @@ No parameters.
 | `datum` | number | optional | Value written for the project's zero, meters (default 0). |
 | `finished_suffix` | string | optional | Text after the finished level (default: the language's, e.g. "(N.A.)"). |
 | `name` | string | optional | Type name (default: the language's). |
+| `origin` | [x, y] | optional | The east and north coordinates of the project origin that spot coordinates start from, meters (default `[0, 0]`). |
 | `raw_suffix` | string | optional | Text after the raw level (default: the language's, e.g. "(N.O.)"). |
+| `slope_format` | string | optional | How spot slopes are written: `percent` (default), `degrees` or `ratio`. |
 | `text_size` | number | optional | Text size, paper millimeters (default 2.5; 3/32", 2.38125, in imperial projects). |
 
 ### `text_add_leader`
