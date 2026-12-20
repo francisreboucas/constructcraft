@@ -26,10 +26,13 @@
 //!   show their plain shading while the fronts, roofs and ground seen
 //!   beyond keep their shadows, an eave's on the wall under it among them.
 //!
-//! Bounded: a grid over the casters seen from the sun finds those over a
-//! face, and the faces that cast, the casters looked at, the points of one
-//! union and the points of a whole view are limited; past a limit the view
-//! gets no shadows at all.
+//! Bounded: a grid over the casters seen from the sun finds those whose
+//! boxes reach a face, and the faces that cast, the casters tested and
+//! looked at, the points of one union and the points of a whole view are
+//! limited. Past the limit of one union only its face goes without
+//! shadows; past a limit over the view the faces after it do (those found
+//! stay); past the casters' limit the view gets none. The drawing says
+//! when shadows were left out ([`crate::Drawing2D::shadows_left_out`]).
 
 use crate::projected::Frame;
 use cc_core::{Category, DetailLevel, ElementId, Project, ShadingSettings, VisualStyle};
@@ -54,8 +57,10 @@ const OPAQUE: f64 = 0.999;
 const MIN_AREA: f64 = 1e-8;
 /// Most faces that cast in one view.
 pub const MAX_CASTERS: usize = 200_000;
-/// Most points of the casters over one face (or the ground).
-pub const MAX_UNION_POINTS: usize = 60_000;
+/// Most points of the casters over one face (or the ground). The most
+/// shaded face of a two-storey house's elevation (issue #731) unites 70,000
+/// in about half a second.
+pub const MAX_UNION_POINTS: usize = 100_000;
 /// Most points of the casters over all the faces of one view.
 pub const MAX_POINTS: usize = 600_000;
 
@@ -76,8 +81,14 @@ fn union_limit() -> usize {
 fn union_limit() -> usize {
     UNION_LIMIT.with(std::cell::Cell::get)
 }
-/// Most casters looked at over all the faces of one view.
-pub const MAX_LOOKS: usize = 15_000_000;
+/// Most casters looked at (those whose boxes reach a face) over all the
+/// faces of one view. The elevation of a two-storey house of 130,000
+/// casting faces (issue #731) looks at about 10 million.
+pub const MAX_LOOKS: usize = 25_000_000;
+/// Most casters tested against the boxes of faces (those over the cells a
+/// face spans, and the large ones) over all the faces of one view; a test
+/// costs far less than a look. That elevation tests about 85 million.
+pub const MAX_TESTS: usize = 250_000_000;
 /// Most cells along a side of the grid over the casters.
 const GRID_SIDE: usize = 128;
 /// A caster over more cells than this is kept apart, compared with every face.
@@ -400,9 +411,10 @@ pub(crate) struct Scene<'a> {
     /// Units met by the current lookup carry its number.
     seen: Vec<u32>,
     lookup: u32,
-    /// Points given to unions, and casters looked at over faces, so far.
+    /// Points given to unions, casters looked at and tested over faces, so far.
     points: usize,
     looks: usize,
+    tests: usize,
     /// A limit over the whole view was passed: no more shadows (those
     /// already found stay).
     failed: bool,
@@ -670,6 +682,7 @@ impl<'a> Scene<'a> {
             lookup: 0,
             points: 0,
             looks: 0,
+            tests: 0,
             failed: false,
             left_out: 0,
         };
@@ -726,28 +739,38 @@ impl<'a> Scene<'a> {
         (at(lo), at(hi))
     }
 
-    /// The units whose boxes, seen from the sun, may reach `lo`..`hi`: the
-    /// large ones first.
+    /// The units whose boxes, seen from the sun, reach `lo`..`hi`: the
+    /// large ones first. Only those are looked at; every unit of the cells
+    /// the box spans, and every large one, is tested (issue #731: an
+    /// elevation passed the looks' limit by counting each large unit
+    /// against every face).
     fn around(&mut self, lo: DVec2, hi: DVec2) -> Vec<usize> {
         self.lookup = self.lookup.wrapping_add(1);
         if self.lookup == 0 {
             self.seen.fill(0);
             self.lookup = 1;
         }
-        let mut out: Vec<usize> = self.large.iter().map(|i| *i as usize).collect();
+        let units = &self.units;
+        let reaches = |i: usize| units.get(i).is_some_and(|u| !apart((u.lo, u.hi), (lo, hi)));
+        let mut tests = self.large.len();
+        let mut out: Vec<usize> = self.large.iter().map(|i| *i as usize).filter(|i| reaches(*i)).collect();
         let (a, z) = self.span(lo, hi);
         for y in a.1..=z.1 {
             for x in a.0..=z.0 {
                 for &i in self.cells.get(y * self.side + x).into_iter().flatten() {
+                    tests += 1;
                     if let Some(s) = self.seen.get_mut(i as usize)
                         && *s != self.lookup
                     {
                         *s = self.lookup;
-                        out.push(i as usize);
+                        if reaches(i as usize) {
+                            out.push(i as usize);
+                        }
                     }
                 }
             }
         }
+        self.tests = self.tests.saturating_add(tests);
         out
     }
 
@@ -944,7 +967,7 @@ impl<'a> Scene<'a> {
         let low = verts.iter().map(|p| p.dot(self.sun)).fold(f64::INFINITY, f64::min);
         let around = self.around(seen.0, seen.1);
         self.looks = self.looks.saturating_add(around.len());
-        if self.looks > MAX_LOOKS {
+        if self.looks > MAX_LOOKS || self.tests > MAX_TESTS {
             self.failed = true;
             self.left_out += 1;
             return Cast::Polygons(Vec::new());
@@ -1833,6 +1856,43 @@ mod tests {
         assert!(!d.shadows_left_out && !veils(&d.prims).is_empty());
     }
 
+    /// A large caster (over many cells of the grid) is looked at only by
+    /// the faces its box reaches, not by every face: an elevation of many
+    /// faces passed the looks' limit by counting each large caster against
+    /// each face, and lost its shadows (issue #731).
+    #[test]
+    fn large_casters_are_looked_at_only_where_they_reach() {
+        // Small boxes over 40 by 40 meters make a fine grid; a slab over
+        // half of them spans far more cells than a caster kept in them.
+        let mut solids: Vec<Solid> = Vec::new();
+        for i in 0..40u32 {
+            for j in 0..40u32 {
+                let at = DVec3::new(f64::from(i), f64::from(j), 0.0);
+                solids.push(solid(u64::from(10 + 40 * i + j), at, at + DVec3::new(0.5, 0.5, 0.5)));
+            }
+        }
+        solids.push(solid(5, DVec3::new(0.0, 0.0, 3.0), DVec3::new(40.0, 19.0, 3.2)));
+        let geom = model(solids);
+        let mut scene = Scene::new(&geom, DVec3::Z, None, &|_| true, None).unwrap();
+        assert!(!scene.large.is_empty(), "the slab is a large caster");
+        let slab = |scene: &Scene, around: &[usize]| {
+            around.iter().any(|i| scene.units.get(*i).is_some_and(|u| u.element == ElementId(5)))
+        };
+        // The top of a box under the slab sees it; one far from it does not.
+        let under = geom.solids[40 * 10 + 10].faces.iter().find(|f| f.normal.z > 0.9).unwrap().verts.clone();
+        let far = geom.solids[40 * 10 + 35].faces.iter().find(|f| f.normal.z > 0.9).unwrap().verts.clone();
+        let seen = |verts: &[DVec3]| box2(verts.iter().map(|p| DVec2::new(p.dot(scene.axes.0), p.dot(scene.axes.1))));
+        let (a, b) = (seen(&under), seen(&far));
+        let near = scene.around(a.0, a.1);
+        assert!(slab(&scene, &near));
+        let looked = scene.around(b.0, b.1);
+        assert!(!slab(&scene, &looked) && looked.len() < 10, "{}", looked.len());
+        // So the far face catches nothing, and looks at a handful of casters.
+        assert!(scene.on_face(&far, DVec3::Z, (40 * 10 + 35, 0), None).is_empty());
+        assert!(scene.looks < 10 && !scene.failed(), "{}", scene.looks);
+        assert!(!scene.on_face(&under, DVec3::Z, (40 * 10 + 10, 0), None).is_empty());
+    }
+
     /// Past a limit, and nothing panics: too many faces make no scene; a
     /// union too large leaves out its face alone (issue #731); too many
     /// points or looks over the view leave out the faces after them, and
@@ -1871,6 +1931,10 @@ mod tests {
         scene.looks = MAX_LOOKS;
         assert!(scene.on_face(&top, DVec3::Z, (0, 0), None).is_empty() && scene.failed());
         assert_eq!(scene.left_out(), 1);
+        // Too many casters tested.
+        let mut tested = Scene::new(&geom, DVec3::new(-1.0, 0.0, 1.0), None, &|_| true, None).unwrap();
+        tested.tests = MAX_TESTS;
+        assert!(tested.on_face(&top, DVec3::Z, (0, 0), None).is_empty() && tested.failed());
         // A face turned away from the sun catches none and is not left out.
         let bottom: Vec<DVec3> = top.iter().rev().copied().collect();
         assert!(scene.on_face(&bottom, -DVec3::Z, (0, 0), None).is_empty() && scene.left_out() == 1);
