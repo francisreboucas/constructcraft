@@ -92,6 +92,7 @@ mod property_line_ui;
 mod recovery;
 mod region_ui;
 mod render_ui;
+mod revisions_ui;
 mod ribbon;
 mod room_colors_ui;
 mod run_section_ui;

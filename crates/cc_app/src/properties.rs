@@ -1170,6 +1170,7 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
         ElementKind::DetailLine(l) => crate::detail_ui::props(ui, state, id, l),
         ElementKind::DetailComponent(c) => crate::detail_component_ui::props(ui, state, id, c),
         ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => crate::region_ui::props(ui, state, id, r),
+        ElementKind::RevisionCloud(r) => crate::revisions_ui::props(ui, state, id, r),
         ElementKind::Dimension(d) => {
             section(ui, "dimensions", t!("section-dimensions"), |ui| {
                 dimension_value_row(ui, state, id, d);

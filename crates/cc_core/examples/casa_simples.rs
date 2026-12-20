@@ -230,6 +230,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 title_block: p.title_blocks().first().copied(),
                 fields: Default::default(),
                 issue_date: String::new(),
+                revisions: Vec::new(),
                 viewports: vec![
                     Viewport::new(south, DVec2::new(130.0, 170.0)),
                     Viewport::new(section, DVec2::new(310.0, 170.0)),

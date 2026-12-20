@@ -86,6 +86,8 @@ pub enum Icon {
     DetailComponent,
     FilledRegion,
     MaskingRegion,
+    RevisionCloud,
+    Revisions,
     LineStyles,
     TagTypes,
     BrowserOrganization,
@@ -252,7 +254,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 232] = [
+    pub const ALL: [Icon; 234] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -323,6 +325,8 @@ impl Icon {
         Icon::DetailComponent,
         Icon::FilledRegion,
         Icon::MaskingRegion,
+        Icon::RevisionCloud,
+        Icon::Revisions,
         Icon::LineStyles,
         Icon::TagTypes,
         Icon::BrowserOrganization,
@@ -560,6 +564,8 @@ impl Icon {
             Icon::DetailComponent => include_str!("../../../assets/icons/ui/detail-component.svg"),
             Icon::FilledRegion => include_str!("../../../assets/icons/ui/filled-region.svg"),
             Icon::MaskingRegion => include_str!("../../../assets/icons/ui/masking-region.svg"),
+            Icon::RevisionCloud => include_str!("../../../assets/icons/ui/revision-cloud.svg"),
+            Icon::Revisions => include_str!("../../../assets/icons/ui/revisions.svg"),
             Icon::LineStyles => include_str!("../../../assets/icons/ui/line-styles.svg"),
             Icon::TagTypes => include_str!("../../../assets/icons/ui/tag-types.svg"),
             Icon::BrowserOrganization => include_str!("../../../assets/icons/ui/browser-organization.svg"),

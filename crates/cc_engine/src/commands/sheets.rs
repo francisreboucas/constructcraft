@@ -122,6 +122,10 @@ pub struct SheetSet {
     /// Issue date, `YYYY-MM-DD`; empty to clear.
     #[serde(default)]
     pub issue_date: Option<String>,
+    /// The revisions set on the sheet by hand (id, number as written or
+    /// description), besides those of the clouds in its views; `[]` clears them.
+    #[serde(default)]
+    pub revisions: Option<Vec<Ref>>,
 }
 
 impl Command for SheetSet {
@@ -142,6 +146,7 @@ impl Command for SheetSet {
             Some(d) => return Err(EngineError::invalid(format!("'{d}' is not a YYYY-MM-DD date"))),
             None => None,
         };
+        let revisions = self.revisions.as_deref().map(|r| super::revisions::revision_list(p, r)).transpose()?;
         let mut changes: Vec<(String, Option<String>)> = Vec::new();
         for (name, value) in self.fields.iter().flatten() {
             let name = name.trim();
@@ -159,8 +164,16 @@ impl Command for SheetSet {
             changes.push((name.to_string(), value));
         }
         edit(s, t!("tx-sheet-set"), |e| {
-            let Some(ViewKind::Sheet { number, size: sz, portrait, title_block: tb, fields, issue_date: date, .. }) =
-                e.view_mut(id).map(|v| &mut v.kind)
+            let Some(ViewKind::Sheet {
+                number,
+                size: sz,
+                portrait,
+                title_block: tb,
+                fields,
+                issue_date: date,
+                revisions: revs,
+                ..
+            }) = e.view_mut(id).map(|v| &mut v.kind)
             else {
                 return Err(EngineError::invalid("not a sheet"));
             };
@@ -178,6 +191,9 @@ impl Command for SheetSet {
             }
             if let Some(v) = issue_date {
                 *date = v;
+            }
+            if let Some(v) = revisions {
+                *revs = v;
             }
             for (name, value) in changes {
                 match value {

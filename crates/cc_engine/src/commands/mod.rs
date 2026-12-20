@@ -66,6 +66,7 @@ pub mod ramp;
 pub mod rebar;
 pub mod region;
 pub mod render;
+pub mod revisions;
 pub mod roof_join;
 pub mod roofing;
 pub mod room_colors;
@@ -106,10 +107,13 @@ use serde_json::{Value, json};
 /// project that needs no repair (no dangling references, no invalid numbers).
 pub(crate) fn edit<R>(s: &mut Session, tx: String, f: impl FnOnce(&mut EditCtx) -> Result<R>) -> Result<R> {
     let key = s.take_merge_key();
+    // The clouds of issued revisions stay as they are.
+    let locked = revisions::issued_clouds(s.project());
     let driving = s.driving_globals;
     s.doc.try_edit_merged(tx, key, f, |p| {
         check(p)?;
-        global_params::check(driving, p)
+        global_params::check(driving, p)?;
+        revisions::check_issued(&locked, p)
     })
 }
 

@@ -195,6 +195,7 @@ pub enum UiCommand {
     DetailLine,
     FilledRegion,
     MaskingRegion,
+    RevisionCloud,
     LineStyles,
     /// Opens the Tag Types dialog: tag and view mark types.
     TagTypes,
@@ -298,6 +299,7 @@ pub enum UiCommand {
     TempReset,
     TempPermanent,
     Phases,
+    Revisions,
     /// Make an area plan of the active level and open it.
     AreaPlan,
     /// The project's area schemes.
@@ -495,6 +497,7 @@ impl UiCommand {
             DetailLine,
             FilledRegion,
             MaskingRegion,
+            RevisionCloud,
             LineStyles,
             TagTypes,
             BrowserOrganization,
@@ -575,6 +578,7 @@ impl UiCommand {
             TempReset,
             TempPermanent,
             Phases,
+            Revisions,
             AreaPlan,
             AreaSchemes,
             ProjectParameters,
@@ -738,6 +742,7 @@ impl UiCommand {
             DetailComponent | CreateDetailComponent => Icon::DetailComponent,
             FilledRegion => Icon::FilledRegion,
             MaskingRegion => Icon::MaskingRegion,
+            RevisionCloud => Icon::RevisionCloud,
             LineStyles => Icon::LineStyles,
             TagTypes => Icon::TagTypes,
             BrowserOrganization => Icon::BrowserOrganization,
@@ -812,6 +817,7 @@ impl UiCommand {
             UnhideInView => Icon::Unhide,
             RevealHidden => Icon::RevealHidden,
             Phases => Icon::Phases,
+            Revisions => Icon::Revisions,
             AreaPlan => Icon::AreaPlan,
             AreaSchemes => Icon::Area,
             ProjectParameters => Icon::ProjectParameters,
@@ -998,6 +1004,7 @@ impl UiCommand {
             CreateDetailComponent => t!("action-create-detail-component"),
             FilledRegion => t!("tool-filled-region"),
             MaskingRegion => t!("tool-masking-region"),
+            RevisionCloud => t!("tool-revision-cloud"),
             LineStyles => t!("action-line-styles"),
             TagTypes => t!("action-tag-types"),
             BrowserOrganization => t!("action-browser-organization"),
@@ -1084,6 +1091,7 @@ impl UiCommand {
             TempReset => t!("action-temp-reset"),
             TempPermanent => t!("action-temp-permanent"),
             Phases => t!("action-phases"),
+            Revisions => t!("action-revisions"),
             AreaPlan => t!("action-area-plan"),
             AreaSchemes => t!("dlg-area-schemes"),
             ProjectParameters => t!("action-project-parameters"),
@@ -1271,6 +1279,7 @@ impl UiCommand {
             CreateDetailComponent => t!("cmd-desc-create-detail-component"),
             FilledRegion => t!("cmd-desc-filled-region"),
             MaskingRegion => t!("cmd-desc-masking-region"),
+            RevisionCloud => t!("cmd-desc-revision-cloud"),
             LineStyles => t!("cmd-desc-line-styles"),
             TagTypes => t!("cmd-desc-tag-types"),
             BrowserOrganization => t!("cmd-desc-browser-organization"),
@@ -1357,6 +1366,7 @@ impl UiCommand {
             TempReset => t!("cmd-desc-temp-reset"),
             TempPermanent => t!("cmd-desc-temp-permanent"),
             Phases => t!("cmd-desc-phases"),
+            Revisions => t!("cmd-desc-revisions"),
             AreaPlan => t!("cmd-desc-area-plan"),
             AreaSchemes => t!("cmd-desc-area-schemes"),
             ProjectParameters => t!("cmd-desc-project-parameters"),
@@ -1635,6 +1645,7 @@ impl UiCommand {
             CreateDetailComponent => "detail_component_create",
             FilledRegion => "filled_region_create",
             MaskingRegion => "masking_region_create",
+            RevisionCloud => "revision_cloud_create",
             LineStyles => "line_styles_list",
             TagTypes => "tag_type_create",
             BrowserOrganization => "browser_schemes_list",
@@ -1696,6 +1707,7 @@ impl UiCommand {
             }
             TempPermanent => "view_temporary_apply",
             Phases => "phase_set",
+            Revisions => "revision_set",
             AreaPlan => "area_plan_create",
             AreaSchemes => "area_schemes_list",
             ProjectParameters => "parameter_set",
@@ -1804,7 +1816,7 @@ impl UiCommand {
             ExportImage if actions::image_view(state).is_none() => Some(t!("hint-export-image")),
             ExportDxf if actions::image_view(state).is_none() => Some(t!("hint-export-dxf")),
             ExportGltf if actions::gltf_view(state).is_none() => Some(t!("hint-export-gltf")),
-            ImportCad | ImportImage | DetailLine | FilledRegion | MaskingRegion | DetailComponent
+            ImportCad | ImportImage | DetailLine | FilledRegion | MaskingRegion | RevisionCloud | DetailComponent
                 if crate::cad_ui::cad_view(state).is_none() =>
             {
                 Some(t!("why-cad-view"))
@@ -2045,6 +2057,7 @@ impl UiCommand {
             DetailComponent => matches!(tool, Tool::DetailComponent { .. }),
             FilledRegion => matches!(tool, Tool::Sketch { category: Category::FilledRegion, .. }),
             MaskingRegion => matches!(tool, Tool::Sketch { category: Category::MaskingRegion, .. }),
+            RevisionCloud => matches!(tool, Tool::Sketch { category: Category::RevisionCloud, .. }),
             LevelMarkPlan | LevelMarkSection => {
                 matches!(tool, Tool::LevelMark { .. }) && state.level_mark_spot == SpotKind::Elevation
             }
@@ -2159,6 +2172,7 @@ fn place_label(category: Category) -> String {
         Category::DetailComponent => t!("tool-detail-component"),
         Category::FilledRegion => t!("tool-filled-region"),
         Category::MaskingRegion => t!("tool-masking-region"),
+        Category::RevisionCloud => t!("tool-revision-cloud"),
         Category::LevelMark => t!("tool-level-mark"),
         Category::BarTag => t!("category-bar-tag"),
         Category::Tag => t!("category-tag"),
@@ -2220,6 +2234,7 @@ fn place_description(category: Category) -> String {
         Category::DetailComponent => t!("cmd-desc-detail-component"),
         Category::FilledRegion => t!("cmd-desc-filled-region"),
         Category::MaskingRegion => t!("cmd-desc-masking-region"),
+        Category::RevisionCloud => t!("cmd-desc-revision-cloud"),
         Category::LevelMark => t!("cmd-desc-level-mark-plan"),
         Category::BarTag => t!("category-bar-tag"),
         Category::Tag => t!("category-tag"),
@@ -2617,6 +2632,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         CreateDetailComponent => crate::detail_component_ui::create_from_selection(state),
         FilledRegion => crate::region_ui::start(state, Category::FilledRegion),
         MaskingRegion => crate::region_ui::start(state, Category::MaskingRegion),
+        RevisionCloud => crate::region_ui::start(state, Category::RevisionCloud),
         LineStyles => crate::line_styles_dialog::open(state),
         TagTypes => crate::tag_type_ui::open_list(state),
         BrowserOrganization => crate::browser_org_dialog::open(state),
@@ -2767,6 +2783,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         TempReset => actions::temporary(state, "reset"),
         TempPermanent => actions::temporary_permanent(state),
         Phases => crate::phases_dialog::open(state),
+        Revisions => crate::revisions_ui::open(state),
         AreaPlan => crate::area_ui::create_plan(state),
         AreaSchemes => crate::area_ui::open_schemes(state),
         ProjectParameters => crate::parameters_dialog::open(state),

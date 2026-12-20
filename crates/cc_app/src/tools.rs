@@ -223,6 +223,7 @@ impl Tool {
             Tool::Sketch { category: Category::Shaft, .. } => "tool-shaft",
             Tool::Sketch { category: Category::FilledRegion, .. } => "tool-filled-region",
             Tool::Sketch { category: Category::MaskingRegion, .. } => "tool-masking-region",
+            Tool::Sketch { category: Category::RevisionCloud, .. } => "tool-revision-cloud",
             Tool::Sketch { .. } => "tool-floor",
             Tool::Section => "tool-section",
             Tool::Callout => "tool-callout",
@@ -453,7 +454,8 @@ impl Tool {
             | Category::Pad
             | Category::PropertyLine
             | Category::FilledRegion
-            | Category::MaskingRegion => Tool::Sketch { category, type_id },
+            | Category::MaskingRegion
+            | Category::RevisionCloud => Tool::Sketch { category, type_id },
             Category::Room => Tool::Room { type_id },
             Category::RoomSeparator => Tool::RoomSeparator,
             Category::AreaBoundary => Tool::AreaBoundary,
@@ -1895,9 +1897,12 @@ pub fn handle(
         // Callouts go in plans, ceiling plans, sections and elevations.
         (Tool::Callout, _) if view.kind.holds_callouts() => crate::callout_ui::tool(ui, resp, painter, state, view, xf),
         // Regions are sketched in any view that holds drawings, in its coordinates.
-        (Tool::Sketch { category: Category::FilledRegion | Category::MaskingRegion, .. }, level)
-            if cc_views::hosts_cad(&view.kind) =>
-        {
+        (
+            Tool::Sketch {
+                category: Category::FilledRegion | Category::MaskingRegion | Category::RevisionCloud, ..
+            },
+            level,
+        ) if cc_views::hosts_cad(&view.kind) => {
             crate::sketch_mode::canvas(ui, resp, painter, state, level, xf);
         }
         // Detail lines go in any view that holds drawings.

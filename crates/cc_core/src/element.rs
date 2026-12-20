@@ -114,6 +114,8 @@ pub enum ElementKind {
     FilledRegion(crate::region::Region),
     /// A 2D area of one view that hides the model's linework under it.
     MaskingRegion(crate::region::Region),
+    /// A revision cloud: a region drawn with scalloped edges, of its `revision`.
+    RevisionCloud(crate::region::Region),
     /// The elevation of a point, written in one view.
     LevelMark(Box<crate::level_mark::LevelMark>),
     /// The count, mark, diameter, spacing and length of a reinforcement
@@ -172,6 +174,7 @@ impl Element {
             ElementKind::DetailLine(_) => Category::DetailLine,
             ElementKind::FilledRegion(_) => Category::FilledRegion,
             ElementKind::MaskingRegion(_) => Category::MaskingRegion,
+            ElementKind::RevisionCloud(_) => Category::RevisionCloud,
             ElementKind::LevelMark(_) => Category::LevelMark,
             ElementKind::BarTag(_) => Category::BarTag,
             ElementKind::Pile(_) => Category::Pile,
@@ -207,7 +210,9 @@ impl Element {
             ElementKind::Text(t) => Some(t.view),
             ElementKind::CadImport(c) => Some(c.view),
             ElementKind::DetailLine(l) => Some(l.view),
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => Some(r.view),
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                Some(r.view)
+            }
             ElementKind::LevelMark(m) => Some(m.view),
             ElementKind::BarTag(t) => Some(t.view),
             ElementKind::DetailComponent(c) => Some(c.view),
@@ -223,7 +228,7 @@ impl Element {
             ElementKind::Text(t) => &mut t.view,
             ElementKind::CadImport(c) => &mut c.view,
             ElementKind::DetailLine(l) => &mut l.view,
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => &mut r.view,
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => &mut r.view,
             ElementKind::LevelMark(m) => &mut m.view,
             ElementKind::BarTag(t) => &mut t.view,
             ElementKind::DetailComponent(c) => &mut c.view,
@@ -297,7 +302,9 @@ impl Element {
             ElementKind::Shaft(s) => Some(&mut s.sketch),
             ElementKind::Topography(t) => Some(&mut t.sketch),
             ElementKind::Pad(p) => Some(&mut p.sketch),
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => Some(&mut r.sketch),
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                Some(&mut r.sketch)
+            }
             _ => None,
         }
     }
@@ -313,7 +320,9 @@ impl Element {
             ElementKind::Shaft(s) => s.sketch.as_ref(),
             ElementKind::Topography(t) => t.sketch.as_ref(),
             ElementKind::Pad(p) => p.sketch.as_ref(),
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => r.sketch.as_ref(),
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                r.sketch.as_ref()
+            }
             _ => None,
         }
     }
@@ -333,7 +342,9 @@ impl Element {
             ElementKind::Shaft(s) => Some((&s.outline, &[])),
             ElementKind::Topography(t) => Some((&t.boundary, &[])),
             ElementKind::Pad(p) => Some((&p.outline, &[])),
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => Some((&r.outline, &r.openings)),
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                Some((&r.outline, &r.openings))
+            }
             _ => None,
         }
     }
@@ -463,7 +474,9 @@ impl Element {
             ElementKind::Foundation(f) => f.shape.points_mut().into_iter().for_each(|p| *p += delta),
             ElementKind::CadImport(c) => c.position += delta,
             ElementKind::DetailLine(l) => l.curve.transform(&t),
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => r.points_mut().for_each(|p| *p += delta),
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                r.points_mut().for_each(|p| *p += delta)
+            }
             ElementKind::Mass(m) => m.outline.iter_mut().chain(m.top.iter_mut().flatten()).for_each(|p| *p += delta),
             ElementKind::ShapedRebar(r) => r.points_mut().for_each(|p| *p += delta.extend(0.0)),
             // Placed by their hosts.

@@ -704,6 +704,14 @@ Os tipos que escrevem texto têm *Fonte*, *Negrito* e *Itálico* nas **Proprieda
 
 Títulos de vistas nas folhas, cabeças de chamadas e notas sem tipo próprio mantêm a fonte padrão.
 
+## Revisões
+
+*Vista → Revisões* lista as revisões do projeto em sequência: cada uma tem número, data, descrição, para quem e por quem é emitida, quantas nuvens a marcam e *Emitida*. *Adicionar revisão* põe uma no fim, com a data de hoje, e as setas a movem na sequência; os números acompanham. *Numeração* escreve-as como números (1, 2, 3…) ou letras (A, B… Z, AA…). Uma revisão com nuvens é excluída junto com elas, ou elas passam para a revisão anterior. OK mantém as alterações, Cancelar as desfaz.
+
+*Anotar → Nuvem de revisão* desenha uma nuvem na planta, elevação, corte, legenda ou vista de desenho ativa, como uma região preenchida. Ela é desenhada com bordas em arcos e o número da revisão num triângulo no canto superior direito. Uma nuvem nova marca a última revisão não emitida, e um projeto sem nenhuma ganha uma. As propriedades da nuvem escolhem a sua revisão. Enquanto uma revisão está emitida, as suas nuvens não podem ser movidas, alteradas nem excluídas, e nenhuma outra nuvem pode entrar nela; desmarque *Emitida* para alterá-las.
+
+Uma folha lista as revisões das nuvens nas vistas colocadas nela e as definidas nela com `sheet_set { revisions }`; `view_get` as mostra. Os textos do carimbo escrevem a última revisão da folha com `{revision}`, `{revision_date}` e `{revision_description}` (o grupo *Revisões* de *Inserir campo* no editor de carimbos).
+
 ## Folhas e carimbos
 
 As propriedades de uma folha definem o **número**, o **carimbo** (um tipo de carimbo do projeto, ou *Nenhum* para papel em branco), o **formato do papel** (A0 a A4, ANSI A a ANSI E, ARCH A a ARCH E1 e ARCH E, os do sistema do projeto primeiro; ou *Personalizado*, com largura × altura entre 50 e 5000 mm, em polegadas nos projetos imperiais), com *Retrato* para deixar o lado maior na vertical, e a **data de emissão** (digitada como `AAAA-MM-DD`; *Hoje* preenche a data de hoje). *Campos da folha* lista os campos por folha do carimbo: digite um valor para esta folha, ou deixe a linha vazia para usar o texto do próprio carimbo, mostrado em cinza. Quando uma peça do carimbo da folha ativa não pode ser desenhada (uma expressão que não se resolve), a barra de status a indica.

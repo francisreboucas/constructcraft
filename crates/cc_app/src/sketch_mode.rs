@@ -805,7 +805,7 @@ pub fn finish(state: &mut AppState) {
                 _ => type_id,
             };
             // Regions go in the active view, in its drawing coordinates.
-            if matches!(category, Category::FilledRegion | Category::MaskingRegion) {
+            if matches!(category, Category::FilledRegion | Category::MaskingRegion | Category::RevisionCloud) {
                 crate::region_ui::create(state, category, type_id, curves)
             } else {
                 let Some(level) = state.active_level() else {

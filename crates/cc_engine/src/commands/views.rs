@@ -327,6 +327,7 @@ impl Command for ViewCreate {
                     title_block,
                     fields: Default::default(),
                     issue_date: String::new(),
+                    revisions: Vec::new(),
                 };
                 (t!("default-sheet-name"), 1, kind, t!("tx-new-sheet"))
             }

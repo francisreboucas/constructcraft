@@ -94,6 +94,7 @@ mod rebar_in_views;
 mod regions;
 mod render;
 mod render_settings;
+mod revisions;
 mod ring_footings;
 mod roof_edge_overhangs;
 mod roof_join;
