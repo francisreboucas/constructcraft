@@ -135,3 +135,167 @@ pub fn area_props(ui: &mut Ui, state: &mut AppState, id: ElementId, a: &Area) {
         None => readonly_row(ui, &field_label(ScheduleField::Area), t!("area-not-enclosed")),
     });
 }
+
+/// A scheme text being typed, sent when its field loses focus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Draft {
+    Name(AreaSchemeId),
+    Description(AreaSchemeId),
+}
+
+/// The open Area Schemes dialog: its schemes, the one picked and the
+/// texts being typed. OK keeps its changes, Cancel undoes them.
+pub struct SchemesDialog {
+    selected: Option<AreaSchemeId>,
+    drafts: std::collections::BTreeMap<Draft, String>,
+    edits: crate::graphics_dialog::Edits,
+}
+
+pub fn open_schemes(state: &mut AppState) {
+    let selected = state.project().area_schemes.first().map(|s| s.id);
+    let edits = crate::graphics_dialog::Edits::begin(state);
+    state.dialogs.area_schemes = Some(SchemesDialog { selected, drafts: Default::default(), edits });
+}
+
+/// A text field that keeps a draft while focused; the text to send when
+/// it loses focus changed.
+fn draft_field(
+    ui: &mut Ui,
+    drafts: &mut std::collections::BTreeMap<Draft, String>,
+    which: Draft,
+    current: &str,
+    width: f32,
+) -> Option<String> {
+    let mut text = drafts.get(&which).cloned().unwrap_or_else(|| current.to_string());
+    crate::settings::framed(ui);
+    let r = ui.add(crate::settings::text_edit(&mut text, width));
+    if r.changed() {
+        drafts.insert(which, text);
+    }
+    if r.lost_focus() {
+        return drafts.remove(&which).filter(|t| t.trim() != current.trim() && !t.trim().is_empty());
+    }
+    None
+}
+
+pub fn show_schemes(ctx: &egui::Context, state: &mut AppState) {
+    use crate::graphics_dialog::run;
+    use crate::settings;
+    use crate::theme::PALETTE;
+    let Some(d) = state.dialogs.area_schemes.as_mut() else { return };
+    let mut selected = d.selected;
+    let mut drafts = std::mem::take(&mut d.drafts);
+    let schemes = state.project().area_schemes.clone();
+    selected = selected.filter(|id| schemes.iter().any(|s| s.id == *id));
+    // Areas, lines and plans of each scheme.
+    let counts: Vec<[usize; 3]> = {
+        let p = state.project();
+        schemes
+            .iter()
+            .map(|s| {
+                let of = |c| p.elements_of(c).filter(|e| cc_core::Project::scheme_of(e) == Some(s.id)).count();
+                let plans = p.views.values().filter(|v| v.kind.area_scheme() == Some(s.id)).count();
+                [of(cc_core::Category::Area), of(cc_core::Category::AreaBoundary), plans]
+            })
+            .collect()
+    };
+    let mut ok = 0;
+    let response = crate::dialog::Dialog::new("area-schemes", t!("dlg-area-schemes")).width(760.0).show(
+        ctx,
+        |ui| {
+            ui.label(egui::RichText::new(t!("as-hint")).size(12.0).color(PALETTE.text_muted));
+            ui.add_space(10.0);
+            settings::list_title(ui, &t!("dlg-area-schemes"), Some(schemes.len()), |ui| {
+                if settings::button(ui, true, &t!("as-add")).clicked() {
+                    let names: Vec<String> = schemes.iter().map(|s| s.name.to_lowercase()).collect();
+                    let name = (1..1000)
+                        .map(|n| t!("as-default-name", "n" => n))
+                        .find(|n| !names.contains(&n.to_lowercase()))
+                        .unwrap_or_default();
+                    let command = cmd::AreaSchemeCreate { name, description: String::new() };
+                    if let Some(out) = crate::actions::run_command(state, command) {
+                        selected = out["id"].as_u64().map(AreaSchemeId);
+                    }
+                }
+            });
+            let widths = [180.0, 290.0, 64.0, 64.0, 64.0];
+            settings::card(ui, |ui| {
+                let names = [t!("prop-name"), t!("ph-description"), t!("tool-area"), t!("as-lines"), t!("as-plans")];
+                let mut x = 0.0;
+                let columns: Vec<(f32, String)> = names
+                    .into_iter()
+                    .zip(widths)
+                    .map(|(n, w)| {
+                        let at = x;
+                        x += w + settings::CELL_GAP;
+                        (at, n)
+                    })
+                    .collect();
+                settings::card_header(ui, &columns);
+                let count = schemes.len();
+                for (i, s) in schemes.iter().enumerate() {
+                    let on = selected == Some(s.id);
+                    let (_, row) = settings::card_row(ui, s.id.0, 40.0, on, i + 1 == count, |ui| {
+                        settings::cell(ui, widths[0], |ui| {
+                            if let Some(name) = draft_field(ui, &mut drafts, Draft::Name(s.id), &s.name, widths[0]) {
+                                let command =
+                                    cmd::AreaSchemeSet { scheme: Ref::Id(s.id.0), name: Some(name), description: None };
+                                run(state, None, command);
+                            }
+                        });
+                        settings::cell(ui, widths[1], |ui| {
+                            let current = &s.description;
+                            if let Some(text) =
+                                draft_field(ui, &mut drafts, Draft::Description(s.id), current, widths[1])
+                            {
+                                let command =
+                                    cmd::AreaSchemeSet { scheme: Ref::Id(s.id.0), name: None, description: Some(text) };
+                                run(state, None, command);
+                            }
+                        });
+                        for (k, n) in counts.get(i).copied().unwrap_or_default().into_iter().enumerate() {
+                            settings::cell(ui, widths[k + 2], |ui| {
+                                let color = if n > 0 { PALETTE.text } else { PALETTE.text_faint };
+                                settings::badge(ui, &n.to_string(), color);
+                            });
+                        }
+                    });
+                    if row.clicked() {
+                        selected = Some(s.id);
+                    }
+                }
+            });
+            // Deleting a scheme takes its areas, lines and plans.
+            let Some(s) = selected.and_then(|id| schemes.iter().find(|s| s.id == id)) else { return };
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(t!("as-delete-note")).size(12.0).color(PALETTE.text_muted));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let label = t!("as-delete", "name" => s.name.clone());
+                    if crate::dialog::styled_button(ui, &label, crate::dialog::Style::Danger).clicked()
+                        && run(state, None, cmd::AreaSchemeDelete { scheme: Ref::Id(s.id.0) })
+                    {
+                        selected = None;
+                    }
+                });
+            });
+        },
+        |f| {
+            ok = f.primary(t!("action-ok"));
+            f.secondary(t!("action-cancel"));
+        },
+    );
+    if let Some(d) = state.dialogs.area_schemes.as_mut() {
+        (d.selected, d.drafts) = (selected, drafts);
+    }
+    let close = match response.clicked {
+        Some(i) => Some(i == ok),
+        None if response.dismissed => Some(false),
+        None => None,
+    };
+    if let Some(keep) = close
+        && let Some(d) = state.dialogs.area_schemes.take()
+    {
+        d.edits.finish(state, keep);
+    }
+}

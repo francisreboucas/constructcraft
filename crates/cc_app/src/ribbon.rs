@@ -1290,6 +1290,7 @@ fn architecture_tab(ui: &mut Ui, state: &mut AppState) {
     group(ui, t!("group-room"), |ui| command_buttons(ui, state, &buttons(&[Room, RoomSeparator])));
     group(ui, t!("group-area"), |ui| {
         command_button(ui, state, UiCommand::AreaPlan);
+        command_button(ui, state, UiCommand::AreaSchemes);
         command_buttons(ui, state, &buttons(&[AreaBoundary, Area]));
     });
     // Making, editing and loading components live in Insert.

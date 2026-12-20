@@ -1317,6 +1317,36 @@ fn phases_dialog_adds_a_phase_and_cancel_undoes() {
     assert!(harness.state().dialogs.phases.is_none());
 }
 
+/// The Area Schemes dialog adds a scheme, deletes one with its plan, and
+/// Cancel undoes it all.
+#[test]
+fn area_schemes_dialog_adds_and_deletes_and_cancel_undoes() {
+    let mut state = sample_state();
+    crate::area_ui::create_plan(&mut state);
+    let depth = state.session.doc.undo_depth();
+    let views = state.project().views.len();
+    assert_eq!(state.project().area_schemes.len(), 2);
+    crate::area_ui::open_schemes(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::area_ui::show_schemes(ui.ctx(), state)
+    });
+    // The first scheme, picked when the dialog opens, has the plan.
+    let first = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&t!("as-delete", "name" => first)).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 1);
+    assert_eq!(harness.state().project().views.len(), views - 1);
+    harness.get_by_label(&t!("as-add")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    assert_eq!(harness.state().project().views.len(), views);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+    assert!(harness.state().dialogs.area_schemes.is_none());
+}
+
 /// The Area Plan command makes an area plan of the active level and opens
 /// it; the area tools work only there, in its scheme, and an area's
 /// properties show its scheme and area.
@@ -5737,6 +5767,7 @@ fn every_dialog_keeps_its_body_inside() {
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
+        ("area-schemes".into(), Box::new(crate::area_ui::open_schemes)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),
         ("new project".into(), Box::new(crate::new_project_dialog::open)),
