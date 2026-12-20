@@ -1317,6 +1317,45 @@ fn phases_dialog_adds_a_phase_and_cancel_undoes() {
     assert!(harness.state().dialogs.phases.is_none());
 }
 
+/// The Area Plan command makes an area plan of the active level and opens
+/// it; the area tools work only there, in its scheme, and an area's
+/// properties show its scheme and area.
+#[test]
+fn area_plans_open_and_take_the_area_tools() {
+    use crate::commands::UiCommand;
+    let mut state = sample_state();
+    let plan = state
+        .project()
+        .views
+        .values()
+        .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+        .map(|v| v.id)
+        .unwrap();
+    state.active_view = Some(plan);
+    let area = UiCommand::Place(cc_core::Category::Area);
+    assert_eq!(area.unavailable(&state), Some(t!("why-area-plan")));
+    crate::area_ui::create_plan(&mut state);
+    // The new plan is asked to open (tabs open it on the next frame).
+    let view = *state.open_requests.last().unwrap();
+    state.active_view = Some(view);
+    let scheme = state.project().view(view).unwrap().kind.area_scheme();
+    assert!(scheme.is_some());
+    assert_eq!(crate::area_ui::active_scheme(&state), scheme);
+    assert_eq!(area.unavailable(&state), None);
+    assert_eq!(UiCommand::Place(cc_core::Category::AreaBoundary).unavailable(&state), None);
+
+    // The sample house gets its gross area at once; its properties show it.
+    let id = state.project().elements.values().find(|e| e.category() == cc_core::Category::Area).map(|e| e.id).unwrap();
+    assert!(state.session.geometry().areas.contains_key(&id));
+    state.selection = [id].into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(360.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    });
+    harness.run();
+    let scheme_name = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&scheme_name);
+}
+
 #[test]
 fn design_options_dialog_adds_a_set_and_cancel_undoes() {
     let mut state = sample_state();

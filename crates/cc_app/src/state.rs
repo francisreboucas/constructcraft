@@ -674,6 +674,7 @@ impl AppState {
             Tool::Wall { .. }
                 | Tool::Grid { .. }
                 | Tool::RoomSeparator
+                | Tool::AreaBoundary
                 | Tool::Move
                 | Tool::Copy
                 | Tool::Array

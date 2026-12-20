@@ -291,6 +291,8 @@ pub enum UiCommand {
     TempReset,
     TempPermanent,
     Phases,
+    /// Make an area plan of the active level and open it.
+    AreaPlan,
     DesignOptions,
     ActiveOption,
     Demolish,
@@ -335,7 +337,7 @@ pub const DEVICE_TOOLS: [cc_core::DeviceKind; 4] = [
 ];
 
 /// Model categories placed by a tool of their own (dimensions and text have their own commands).
-const PLACED: [Category; 29] = [
+const PLACED: [Category; 31] = [
     Category::Wall,
     Category::Door,
     Category::Window,
@@ -350,6 +352,8 @@ const PLACED: [Category; 29] = [
     Category::Sweep,
     Category::Room,
     Category::RoomSeparator,
+    Category::AreaBoundary,
+    Category::Area,
     Category::Component,
     Category::Grid,
     Category::Column,
@@ -555,6 +559,7 @@ impl UiCommand {
             TempReset,
             TempPermanent,
             Phases,
+            AreaPlan,
             DesignOptions,
             ActiveOption,
             Demolish,
@@ -785,6 +790,7 @@ impl UiCommand {
             UnhideInView => Icon::Unhide,
             RevealHidden => Icon::RevealHidden,
             Phases => Icon::Phases,
+            AreaPlan => Icon::AreaPlan,
             DesignOptions => Icon::DesignOptions,
             ActiveOption => Icon::ActiveOption,
             Demolish => Icon::Demolish,
@@ -1050,6 +1056,7 @@ impl UiCommand {
             TempReset => t!("action-temp-reset"),
             TempPermanent => t!("action-temp-permanent"),
             Phases => t!("action-phases"),
+            AreaPlan => t!("action-area-plan"),
             DesignOptions => t!("action-design-options"),
             ActiveOption => crate::design_options_ui::active_label(state),
             Demolish => t!("tool-demolish"),
@@ -1316,6 +1323,7 @@ impl UiCommand {
             TempReset => t!("cmd-desc-temp-reset"),
             TempPermanent => t!("cmd-desc-temp-permanent"),
             Phases => t!("cmd-desc-phases"),
+            AreaPlan => t!("cmd-desc-area-plan"),
             DesignOptions => t!("cmd-desc-design-options"),
             ActiveOption => t!("hint-active-option"),
             Demolish => t!("cmd-desc-demolish"),
@@ -1525,6 +1533,8 @@ impl UiCommand {
             Place(Category::Sweep) => "sweep_create",
             Place(Category::Room) => "room_create",
             Place(Category::RoomSeparator) => "room_separator_create",
+            Place(Category::AreaBoundary) => "area_boundary_create",
+            Place(Category::Area) => "area_create",
             Place(Category::Grid) => "grid_create",
             Place(Category::Column) => "column_create",
             Place(Category::Beam) => "beam_create",
@@ -1648,6 +1658,7 @@ impl UiCommand {
             }
             TempPermanent => "view_temporary_apply",
             Phases => "phase_set",
+            AreaPlan => "area_plan_create",
             DesignOptions => "option_set",
             ActiveOption => "option_active_set",
             Demolish => "elements_demolish",
@@ -1765,6 +1776,10 @@ impl UiCommand {
             }
             // Pads grade a terrain of the plan's level.
             Place(Category::Pad) if !actions::terrain_on_level(state) => Some(t!("why-no-terrain")),
+            // Areas and their lines go in the scheme of the active area plan.
+            Place(Category::AreaBoundary | Category::Area) if crate::area_ui::active_scheme(state).is_none() => {
+                Some(t!("why-area-plan"))
+            }
             // Valves go on pipes.
             Place(Category::Valve) if project.elements_of(Category::Pipe).next().is_none() => Some(t!("why-no-pipes")),
             // A project without a ramp, mass, sweep, shaft, terrain, pad, property line, cable tray, valve or wall opening type gets
@@ -2079,6 +2094,8 @@ fn place_label(category: Category) -> String {
         Category::Sweep => t!("tool-sweep"),
         Category::Room => t!("tool-room"),
         Category::RoomSeparator => t!("tool-room-separator"),
+        Category::AreaBoundary => t!("tool-area-boundary"),
+        Category::Area => t!("tool-area"),
         Category::Grid => t!("tool-grid"),
         Category::Column => t!("tool-column"),
         Category::Beam => t!("tool-beam"),
@@ -2138,6 +2155,8 @@ fn place_description(category: Category) -> String {
         Category::Sweep => t!("cmd-desc-sweep"),
         Category::Room => t!("cmd-desc-room"),
         Category::RoomSeparator => t!("cmd-desc-room-separator"),
+        Category::AreaBoundary => t!("cmd-desc-area-boundary"),
+        Category::Area => t!("cmd-desc-area"),
         Category::Grid => t!("cmd-desc-grid"),
         Category::Column => t!("cmd-desc-column"),
         Category::Beam => t!("cmd-desc-beam"),
@@ -2691,6 +2710,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         TempReset => actions::temporary(state, "reset"),
         TempPermanent => actions::temporary_permanent(state),
         Phases => crate::phases_dialog::open(state),
+        AreaPlan => crate::area_ui::create_plan(state),
         DesignOptions => crate::design_options_ui::open(state),
         // A menu in the ribbon; from the palette, the Design Options dialog.
         ActiveOption => crate::design_options_ui::open(state),
