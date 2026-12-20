@@ -357,6 +357,12 @@ Espaços abertos entre si, sem parede entre eles (um hall aberto para o corredor
 - Uma linha de separação delimita ambientes exatamente como uma parede que delimita ambientes: o ambiente de cada lado para nela, e os ambientes a acompanham quando ela é movida, aparada, estendida, arrastada por uma ponta ou apagada. Uma linha que não chega à parede não delimita nada.
 - Ela não tem altura nem corpo: as plantas do seu nível a desenham como uma linha fina; vistas 3D, cortes, elevações e exportações dos sólidos do modelo não a mostram. A sua categoria, *Linhas de separação de ambientes*, pode ser ocultada ou ter o traço alterado nos gráficos da vista.
 
+## Cores dos ambientes
+
+- **Cores dos ambientes** (nas propriedades de uma planta de piso) preenche os ambientes fechados da planta por um valor deles: *Nome*, *Número*, *Comentários* ou *Área* (faixas de área, de 10 m² cada por padrão). Ambientes com o mesmo valor têm a mesma cor; nomes e números são comparados sem diferenciar maiúsculas. Os preenchimentos ficam sob as paredes, portas e o resto das linhas, e saem na impressão e nas exportações da planta. *Nenhuma* os desliga.
+- Uma legenda lista os valores com suas cores, quantos ambientes têm cada um e a área total. Ela começa à direita dos ambientes (dentro do recorte, quando ficaria fora dele); arraste-a com a ferramenta Selecionar para posicioná-la.
+- **Editar cores…** abre o diálogo Cores dos ambientes: um botão de cor por valor, *Mostrar a legenda*, o *Título* dela (vazio: o nome do valor), *Ao lado dos ambientes* para trazer de volta uma legenda posicionada, e a *Faixa de área* quando a cor é por área. OK mantém as mudanças, Cancelar as desfaz. `room_colors_set` e `room_colors_get` fazem o mesmo pela linha de comando (cores pela chave ou pelo texto do valor, como `#rrggbb`).
+
 ## Shafts
 
 *Arquitetura → Pisos e coberturas → Shaft* (`SF`) esboça em planta o contorno de uma abertura vertical (um shaft de instalações, um poço de elevador ou de escada, um vazio de iluminação), como o contorno de um piso; ela sobe do seu nível até o nível mais alto acima (ou até um nível ou altura definidos nas propriedades). Um projeto sem tipo de shaft ganha um na primeira vez.

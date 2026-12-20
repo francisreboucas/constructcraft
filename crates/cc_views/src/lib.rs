@@ -38,6 +38,7 @@ pub mod property_line;
 pub mod raster;
 pub mod rebar_view;
 pub mod region;
+pub mod room_colors;
 mod schedule;
 mod shadow;
 pub mod shaping;
@@ -185,13 +186,21 @@ pub fn generate_temporary(
             let mut d = plan::plan_drawing(project, geom, *level, *cut_height, (ceiling, structural), marks, drawn);
             joins::merge(project, &mut d);
             let style = view.style();
+            // Where fills under the linework go: over the colored styles' underlay.
+            let mut under_count = 0;
             if !style.fills() {
                 plan::strip_fills(&mut d);
             } else if style.colored() {
                 let cut_z = project.level_elevation(*level) + cut_height;
                 let (under, left_out) = plan::style_underlay(geom, cut_z, ceiling, look, &project.fill_patterns);
+                under_count = under.len();
                 d.prims.splice(0..0, under);
                 d.shadows_left_out |= left_out;
+            }
+            // Rooms colored by a value, under the model's linework.
+            if !ceiling && style.fills() {
+                let fills = room_colors::fills(project, geom, view);
+                d.prims.splice(under_count..under_count, fills);
             }
             // The bars over the cut concrete, under the plan's marks and tags.
             rebar_view::draw_all(&mut d, project, geom, view);
@@ -207,6 +216,9 @@ pub fn generate_temporary(
                 plan::section_marks(&mut d, project, view.scale, &view.graphics);
             }
             annotate::plan_annotations(&mut d, project, geom, *level, ceiling, structural, view, label);
+            if !ceiling {
+                room_colors::legend(&mut d, project, geom, view, label);
+            }
             if tags {
                 let ctx = tag::TagCtx {
                     project,

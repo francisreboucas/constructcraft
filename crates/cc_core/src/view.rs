@@ -707,6 +707,10 @@ pub struct View {
     /// there ([`crate::tag::fitting_key`]).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub fitting_placements: std::collections::BTreeMap<String, crate::tag::TagPlacement>,
+    /// Floor plans: rooms filled in colors by a value of theirs, with a
+    /// legend (see [`crate::room_colors`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_colors: Option<crate::room_colors::RoomColors>,
 }
 
 /// How a view shades faces and casts shadows in the styles that show more
@@ -1146,6 +1150,7 @@ impl View {
             rebar: false,
             fitting_tags: false,
             fitting_placements: Default::default(),
+            room_colors: None,
         }
     }
 

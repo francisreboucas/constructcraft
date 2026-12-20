@@ -619,6 +619,12 @@ pub enum Drag {
         mark: cc_views::MarkHandle,
         start: DVec2,
     },
+    /// The room colors legend of a floor plan: its corners when the drag started.
+    RoomLegend {
+        lo: DVec2,
+        hi: DVec2,
+        start: DVec2,
+    },
     /// A section's mark in a plan: the whole mark, an end or a piece of
     /// its split line, grabbed at `start`.
     Section {
@@ -4851,6 +4857,29 @@ fn annotation_handles(
             }
             return true;
         }
+        Some(Drag::RoomLegend { lo, hi, start }) => {
+            if let Some(raw) = raw {
+                let d = raw - start;
+                let rect = egui::Rect::from_two_pos(xf.to_screen(lo + d), xf.to_screen(hi + d));
+                painter.rect_stroke(rect, 2.0, Stroke::new(1.5, PREVIEW), egui::StrokeKind::Middle);
+            }
+            if stopped {
+                state.interaction.drag = None;
+                if let Some(p) = end
+                    && p.distance(start) > 1e-6
+                {
+                    // The legend is placed by its top left corner.
+                    let corner = DVec2::new(lo.x, hi.y) + (p - start);
+                    let command = cc_engine::commands::room_colors::RoomColorsSet {
+                        view: Ref::Id(view_id.0),
+                        legend_at: Some(Some(corner.to_array())),
+                        ..Default::default()
+                    };
+                    crate::actions::run_command(state, command);
+                }
+            }
+            return true;
+        }
         Some(_) => return false,
         None => {}
     }
@@ -4882,6 +4911,13 @@ fn annotation_handles(
         }
         if marks_ok && let Some(mark) = drawing.mark_at(w) {
             return Some(Drag::Mark { mark, start: w });
+        }
+        if marks_ok
+            && let Some((lo, hi)) = drawing.room_legend
+            && w.cmpge(lo).all()
+            && w.cmple(hi).all()
+        {
+            return Some(Drag::RoomLegend { lo, hi, start: w });
         }
         None
     };
@@ -5402,7 +5438,8 @@ fn select(
                 | Drag::FittingTag { .. }
                 | Drag::Bubble { .. }
                 | Drag::LevelHead { .. }
-                | Drag::Mark { .. },
+                | Drag::Mark { .. }
+                | Drag::RoomLegend { .. },
             ) => {}
             Some(Drag::Box { start }) => {
                 let end = resp.interact_pointer_pos().or(resp.hover_pos()).unwrap_or(start);

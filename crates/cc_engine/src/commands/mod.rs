@@ -67,6 +67,7 @@ pub mod region;
 pub mod render;
 pub mod roof_join;
 pub mod roofing;
+pub mod room_colors;
 pub mod schedule;
 pub mod section_box;
 pub mod shaft;

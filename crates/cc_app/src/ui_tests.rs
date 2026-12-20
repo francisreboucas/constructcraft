@@ -9,6 +9,48 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
 /// The sample house, open in the editor.
+/// The first floor plan of the state's project.
+fn first_floor_plan(state: &AppState) -> cc_core::ViewId {
+    state
+        .project()
+        .views
+        .values()
+        .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+        .map(|v| v.id)
+        .unwrap()
+}
+
+/// Coloring a plan's rooms from its properties opens the colors to edit:
+/// a value's color is changed there, and Cancel undoes it all.
+#[test]
+fn room_colors_are_picked_in_the_plan_properties_and_edited_in_their_dialog() {
+    let mut state = sample_state();
+    let plan = first_floor_plan(&state);
+    state.active_view = Some(plan);
+    let depth = state.session.doc.undo_depth();
+    let command = cc_engine::commands::room_colors::RoomColorsSet {
+        view: cc_engine::Ref::Id(plan.0),
+        by: Some("number".into()),
+        ..Default::default()
+    };
+    crate::actions::run_command(&mut state, command);
+    assert!(state.project().view(plan).unwrap().room_colors.is_some());
+    crate::room_colors_ui::open(&mut state, plan);
+    let mut harness = themed_harness(state, egui::vec2(900.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::room_colors_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("room-colors-show-legend")).click();
+    harness.run();
+    let c = harness.state().project().view(plan).unwrap().room_colors.clone().unwrap();
+    assert!(!c.legend);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().project().view(plan).unwrap().room_colors.as_ref().unwrap().legend);
+    assert!(harness.state().dialogs.room_colors.is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+}
+
 fn sample_state() -> AppState {
     let project = crate::home::sample_project("casa_simples").unwrap();
     let mut state = AppState::new(cc_core::Document::new(project));
@@ -5822,6 +5864,20 @@ fn every_dialog_keeps_its_body_inside() {
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
+        (
+            "room colors".into(),
+            Box::new(|s: &mut AppState| {
+                let plan = first_floor_plan(s);
+                let by = Some("name".to_string());
+                let command = cc_engine::commands::room_colors::RoomColorsSet {
+                    view: cc_engine::Ref::Id(plan.0),
+                    by,
+                    ..Default::default()
+                };
+                s.session.run(command).unwrap();
+                crate::room_colors_ui::open(s, plan);
+            }),
+        ),
         ("area-schemes".into(), Box::new(crate::area_ui::open_schemes)),
         ("project parameters".into(), Box::new(crate::parameters_dialog::open)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
