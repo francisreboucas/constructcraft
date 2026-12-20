@@ -36,6 +36,7 @@ id_type!(PipeSeriesId, "PS");
 id_type!(FinishId, "FN");
 id_type!(FinishSchemeId, "FS");
 id_type!(BuildUpId, "BU");
+id_type!(ParameterId, "PA");
 
 impl Default for PhaseId {
     /// Unassigned: read as the last phase until one is given.

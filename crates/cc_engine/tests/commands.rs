@@ -708,6 +708,7 @@ fn merged_edits_are_one_undo_step() {
             mark: None,
             comments: None,
             params: Some(json!({"height": h})),
+            parameters: None,
         };
         s.run_merged(7, set).unwrap();
     }
@@ -733,6 +734,7 @@ fn recording_a_macro() {
             mark: None,
             comments: None,
             params: Some(json!({"height": h})),
+            parameters: None,
         };
         s.run_merged(9, set).unwrap();
     }

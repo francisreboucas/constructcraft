@@ -26,10 +26,42 @@ fn schedule_of(s: &Session, view: &Ref) -> Result<(ViewId, Category, ScheduleDef
     }
 }
 
-/// A field by its name, as the model writes it (`Mark`, `Type`, `Length`…).
-fn field(name: &str) -> Result<ScheduleField> {
+/// A field by its name, as the model writes it (`Mark`, `Type`, `Length`…),
+/// or a project parameter's name (a built-in field's name wins).
+fn field(p: &cc_core::Project, name: &str) -> Result<ScheduleField> {
     serde_json::from_value(Value::String(name.trim().to_string()))
-        .map_err(|_| EngineError::invalid(format!("unknown field `{name}` (see `schedule_get`'s `available`)")))
+        .ok()
+        .or_else(|| p.parameter_named(name).map(|x| ScheduleField::Parameter(x.id)))
+        .ok_or_else(|| EngineError::invalid(format!("unknown field `{name}` (see `schedule_get`'s `available`)")))
+}
+
+/// `value` (a list of objects with a `field`) with each field given by a
+/// project parameter's name written as the model keeps it.
+fn parameter_fields_in(p: &cc_core::Project, value: &Value) -> Value {
+    let mut value = value.clone();
+    for item in value.as_array_mut().into_iter().flatten() {
+        if let Some(f) = item.get_mut("field")
+            && let Some(name) = f.as_str()
+            && serde_json::from_value::<ScheduleField>(Value::String(name.to_string())).is_err()
+            && let Some(x) = p.parameter_named(name)
+        {
+            *f = serde_json::to_value(ScheduleField::Parameter(x.id)).unwrap_or(Value::Null);
+        }
+    }
+    value
+}
+
+/// `value` (a list of objects with a `field`) with project parameters'
+/// fields written by their names, as `fields` shows them.
+fn parameter_names_in(p: &cc_core::Project, mut value: Value) -> Value {
+    for item in value.as_array_mut().into_iter().flatten() {
+        if let Some(f) = item.get_mut("field")
+            && let Ok(field) = serde_json::from_value::<ScheduleField>(f.clone())
+        {
+            *f = name_of(p, field);
+        }
+    }
+    value
 }
 
 /// `value` read as part of a definition, with what it is in the message.
@@ -51,21 +83,26 @@ fn numbers_as_text(filters: &Value) -> Value {
     filters
 }
 
-fn name_of(f: ScheduleField) -> Value {
-    serde_json::to_value(f).unwrap_or(Value::Null)
+/// A field's name: the model's (`Width`), or a project parameter's own.
+fn name_of(p: &cc_core::Project, f: ScheduleField) -> Value {
+    match f.parameter().and_then(|id| p.parameter(id)) {
+        Some(x) => json!(x.name),
+        None => serde_json::to_value(f).unwrap_or(Value::Null),
+    }
 }
 
 /// A definition as the queries show it: every part written out, the older
 /// single filter and sort field read as the first of `filters` and `sorting`.
-fn def_json(category: Category, def: &ScheduleDef) -> Value {
+fn def_json(p: &cc_core::Project, category: Category, def: &ScheduleDef) -> Value {
     let fields = def.fields_for(category);
+    let named = |v: Value| parameter_names_in(p, v);
     json!({
-        "fields": fields.iter().map(|f| name_of(*f)).collect::<Vec<_>>(),
-        "filters": def.all_filters(),
-        "sorting": def.all_sorting(),
+        "fields": fields.iter().map(|f| name_of(p, *f)).collect::<Vec<_>>(),
+        "filters": named(json!(def.all_filters())),
+        "sorting": named(json!(def.all_sorting())),
         "itemize": !def.collapse,
         "totals": !def.hide_totals,
-        "columns": fields.iter().map(|f| def.format_of(*f)).collect::<Vec<_>>(),
+        "columns": named(json!(fields.iter().map(|f| def.format_of(*f)).collect::<Vec<_>>())),
         "appearance": def.appearance,
         "bending": def.bending,
     })
@@ -90,10 +127,11 @@ impl Command for ScheduleGet {
     const KIND: CommandKind = CommandKind::Query;
     fn run(self, s: &mut Session) -> Result<Value> {
         let (id, category, def) = schedule_of(s, &self.view)?;
-        let mut out = def_json(category, &def);
+        let p = s.project();
+        let mut out = def_json(p, category, &def);
         out["view"] = json!(id.0);
         out["category"] = json!(category);
-        out["available"] = ScheduleField::available(category).into_iter().map(name_of).collect();
+        out["available"] = ScheduleField::available_in(p, category).into_iter().map(|f| name_of(p, f)).collect();
         Ok(out)
     }
 }
@@ -166,15 +204,16 @@ impl Command for ScheduleSet {
     const KIND: CommandKind = CommandKind::Edit;
     fn run(self, s: &mut Session) -> Result<Value> {
         let (id, category, mut def) = schedule_of(s, &self.view)?;
-        let available = ScheduleField::available(category);
+        let p = s.project();
+        let available = ScheduleField::available_in(p, category);
         let known = |f: ScheduleField| match available.contains(&f) {
             true => Ok(f),
-            false => Err(EngineError::invalid(format!("schedules of this category have no `{}` field", name_of(f)))),
+            false => Err(EngineError::invalid(format!("schedules of this category have no `{}` field", name_of(p, f)))),
         };
         if let Some(names) = &self.fields {
             let mut fields = Vec::new();
             for name in names {
-                let f = known(field(name)?)?;
+                let f = known(field(p, name)?)?;
                 if fields.contains(&f) {
                     return Err(EngineError::invalid(format!("the field `{name}` is listed twice")));
                 }
@@ -186,7 +225,7 @@ impl Command for ScheduleSet {
             def.fields = fields;
         }
         if let Some(value) = &self.filters {
-            let filters: Vec<ScheduleFilter> = part(&numbers_as_text(value), "filters")?;
+            let filters: Vec<ScheduleFilter> = part(&numbers_as_text(&parameter_fields_in(p, value)), "filters")?;
             for f in &filters {
                 known(f.field)?;
             }
@@ -194,7 +233,7 @@ impl Command for ScheduleSet {
             (def.filters, def.filter) = (filters, None);
         }
         if let Some(value) = &self.sorting {
-            let sorting: Vec<SortLevel> = part(value, "sorting")?;
+            let sorting: Vec<SortLevel> = part(&parameter_fields_in(p, value), "sorting")?;
             for l in &sorting {
                 known(l.field)?;
             }
@@ -207,7 +246,7 @@ impl Command for ScheduleSet {
             def.hide_totals = !totals;
         }
         if let Some(value) = &self.columns {
-            let columns: Vec<ColumnFormat> = part(value, "columns")?;
+            let columns: Vec<ColumnFormat> = part(&parameter_fields_in(p, value), "columns")?;
             if columns.is_empty() {
                 def.columns.clear();
             }
@@ -251,7 +290,7 @@ impl Command for ScheduleSet {
             }
             Ok(())
         })?;
-        let mut out = def_json(category, &def);
+        let mut out = def_json(s.project(), category, &def);
         out["view"] = json!(id.0);
         Ok(out)
     }

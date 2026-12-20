@@ -276,6 +276,8 @@ pub enum UiCommand {
     SunSettings,
     /// Switch the active 3D view between perspective and orthographic projection.
     ToggleProjection,
+    /// The active 3D view's section box: around the selection, else on or off.
+    SectionBox,
     /// Path trace the active 3D view in the render window.
     Render,
     OverrideGraphics,
@@ -291,6 +293,8 @@ pub enum UiCommand {
     TempReset,
     TempPermanent,
     Phases,
+    /// The Project Parameters dialog.
+    ProjectParameters,
     DesignOptions,
     ActiveOption,
     Demolish,
@@ -543,6 +547,7 @@ impl UiCommand {
             ViewTemplates,
             SunSettings,
             ToggleProjection,
+            SectionBox,
             Render,
             OverrideGraphics,
             HideInView,
@@ -555,6 +560,7 @@ impl UiCommand {
             TempReset,
             TempPermanent,
             Phases,
+            ProjectParameters,
             DesignOptions,
             ActiveOption,
             Demolish,
@@ -777,6 +783,7 @@ impl UiCommand {
             ViewTemplates => Icon::ViewTemplate,
             SunSettings => Icon::Sun,
             ToggleProjection => Icon::Projection,
+            SectionBox => Icon::SectionBox,
             Render => Icon::Render,
             OverrideGraphics => Icon::OverrideGraphics,
             HideInView | TempHide | TempHideCategory | TempPermanent => Icon::Hide,
@@ -785,6 +792,7 @@ impl UiCommand {
             UnhideInView => Icon::Unhide,
             RevealHidden => Icon::RevealHidden,
             Phases => Icon::Phases,
+            ProjectParameters => Icon::ProjectParameters,
             DesignOptions => Icon::DesignOptions,
             ActiveOption => Icon::ActiveOption,
             Demolish => Icon::Demolish,
@@ -1038,6 +1046,7 @@ impl UiCommand {
             ViewTemplates => t!("action-view-templates"),
             SunSettings => t!("action-sun-settings"),
             ToggleProjection => t!("action-toggle-projection"),
+            SectionBox => t!("action-section-box"),
             Render => t!("action-render"),
             OverrideGraphics => t!("action-override-graphics"),
             HideInView => t!("action-hide-in-view"),
@@ -1050,6 +1059,7 @@ impl UiCommand {
             TempReset => t!("action-temp-reset"),
             TempPermanent => t!("action-temp-permanent"),
             Phases => t!("action-phases"),
+            ProjectParameters => t!("action-project-parameters"),
             DesignOptions => t!("action-design-options"),
             ActiveOption => crate::design_options_ui::active_label(state),
             Demolish => t!("tool-demolish"),
@@ -1304,6 +1314,7 @@ impl UiCommand {
             ViewTemplates => t!("cmd-desc-view-templates"),
             SunSettings => t!("cmd-desc-sun-settings"),
             ToggleProjection => t!("cmd-desc-toggle-projection"),
+            SectionBox => t!("cmd-desc-section-box"),
             Render => t!("cmd-desc-render"),
             OverrideGraphics => t!("cmd-desc-override-graphics"),
             HideInView => t!("cmd-desc-hide-in-view"),
@@ -1316,6 +1327,7 @@ impl UiCommand {
             TempReset => t!("cmd-desc-temp-reset"),
             TempPermanent => t!("cmd-desc-temp-permanent"),
             Phases => t!("cmd-desc-phases"),
+            ProjectParameters => t!("cmd-desc-project-parameters"),
             DesignOptions => t!("cmd-desc-design-options"),
             ActiveOption => t!("hint-active-option"),
             Demolish => t!("cmd-desc-demolish"),
@@ -1641,6 +1653,7 @@ impl UiCommand {
             ViewTemplates => "template_set",
             SunSettings | ToggleProjection => "view_set",
             Render => "view_render",
+            SectionBox => "section_box_set",
             OverrideGraphics => "element_override_set",
             HideInView | UnhideInView => "element_hide_in_view",
             TempHide | TempIsolate | TempHideCategory | TempIsolateCategory | TempReset | RevealHidden => {
@@ -1648,6 +1661,7 @@ impl UiCommand {
             }
             TempPermanent => "view_temporary_apply",
             Phases => "phase_set",
+            ProjectParameters => "parameter_set",
             DesignOptions => "option_set",
             ActiveOption => "option_active_set",
             Demolish => "elements_demolish",
@@ -1894,7 +1908,7 @@ impl UiCommand {
             Demolish if phase_view(state).is_none() => Some(t!("why-no-phase-view")),
             SunSettings if !active_view_is(state, |v| v.kind.takes_sun()) => Some(t!("why-sun-view")),
             Render if !active_view_is(state, |v| v.kind.takes_render()) => Some(t!("why-render-view")),
-            ToggleProjection if !crate::modify3d::active_3d(state) => Some(t!("why-projection-3d")),
+            ToggleProjection | SectionBox if !crate::modify3d::active_3d(state) => Some(t!("why-projection-3d")),
             ActiveOption if state.project().option_sets.is_empty() => Some(t!("why-no-option-sets")),
             Paint | RemovePaint if !crate::modify3d::active_3d(state) => Some(t!("why-paint-3d")),
             Paint if state.project().materials.is_empty() => Some(t!("why-no-materials")),
@@ -2680,6 +2694,11 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
                 crate::view3d::toggle_projection(state, view);
             }
         }
+        SectionBox => {
+            if let Some(view) = state.active_view {
+                crate::view3d::section_box_command(state, view);
+            }
+        }
         OverrideGraphics => crate::graphics_dialog::open_overrides(state),
         HideInView => actions::hide_in_view(state),
         UnhideInView => actions::unhide_in_view(state),
@@ -2691,6 +2710,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         TempReset => actions::temporary(state, "reset"),
         TempPermanent => actions::temporary_permanent(state),
         Phases => crate::phases_dialog::open(state),
+        ProjectParameters => crate::parameters_dialog::open(state),
         DesignOptions => crate::design_options_ui::open(state),
         // A menu in the ribbon; from the palette, the Design Options dialog.
         ActiveOption => crate::design_options_ui::open(state),

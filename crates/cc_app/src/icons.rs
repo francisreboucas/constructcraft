@@ -46,6 +46,7 @@ pub enum Icon {
     CeilingPlan,
     View3D,
     Projection,
+    SectionBox,
     Section,
     Callout,
     Elevation,
@@ -223,6 +224,7 @@ pub enum Icon {
     RevealHidden,
     Unhide,
     Phases,
+    ProjectParameters,
     DesignOptions,
     ActiveOption,
     Demolish,
@@ -244,7 +246,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 224] = [
+    pub const ALL: [Icon; 226] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -278,6 +280,7 @@ impl Icon {
         Icon::CeilingPlan,
         Icon::View3D,
         Icon::Projection,
+        Icon::SectionBox,
         Icon::Section,
         Icon::Callout,
         Icon::Elevation,
@@ -452,6 +455,7 @@ impl Icon {
         Icon::RevealHidden,
         Icon::Unhide,
         Icon::Phases,
+        Icon::ProjectParameters,
         Icon::DesignOptions,
         Icon::ActiveOption,
         Icon::Demolish,
@@ -507,6 +511,7 @@ impl Icon {
             Icon::CeilingPlan => include_str!("../../../assets/icons/ui/ceiling-plan.svg"),
             Icon::View3D => include_str!("../../../assets/icons/ui/view-3d.svg"),
             Icon::Projection => include_str!("../../../assets/icons/ui/projection.svg"),
+            Icon::SectionBox => include_str!("../../../assets/icons/ui/section_box.svg"),
             Icon::Section => include_str!("../../../assets/icons/ui/section.svg"),
             Icon::Callout => include_str!("../../../assets/icons/ui/callout.svg"),
             Icon::Elevation => include_str!("../../../assets/icons/ui/elevation.svg"),
@@ -681,6 +686,7 @@ impl Icon {
             Icon::RevealHidden => include_str!("../../../assets/icons/ui/reveal-hidden.svg"),
             Icon::Unhide => include_str!("../../../assets/icons/ui/unhide.svg"),
             Icon::Phases => include_str!("../../../assets/icons/ui/phases.svg"),
+            Icon::ProjectParameters => include_str!("../../../assets/icons/ui/project-parameters.svg"),
             Icon::DesignOptions => include_str!("../../../assets/icons/ui/design-options.svg"),
             Icon::ActiveOption => include_str!("../../../assets/icons/ui/active-option.svg"),
             Icon::Demolish => include_str!("../../../assets/icons/ui/demolish.svg"),

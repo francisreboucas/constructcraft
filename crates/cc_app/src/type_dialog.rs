@@ -399,6 +399,7 @@ fn parameters(ui: &mut Ui, state: &mut AppState, ty: &ElementType) {
     if matches!(ty.data, TypeData::Component { .. }) {
         component_parameters(ui, state, ty);
         identity(ui, state, tid, &ty.info);
+        crate::parameters_dialog::value_rows(ui, state, crate::parameters_dialog::Owner::Type(tid), ty.category());
         return;
     }
     let layered = !ty.layers().is_empty();
@@ -587,6 +588,7 @@ fn parameters(ui: &mut Ui, state: &mut AppState, ty: &ElementType) {
     }
 
     section(ui, "type-identity", t!("section-identity"), |ui| identity(ui, state, tid, &ty.info));
+    crate::parameters_dialog::value_rows(ui, state, crate::parameters_dialog::Owner::Type(tid), ty.category());
 
     section(ui, "type-ifc", t!("section-ifc"), |ui| {
         readonly_row(ui, &t!("prop-ifc-guid"), cc_ifc::guid::encode(ty.uid.0));

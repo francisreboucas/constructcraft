@@ -1641,6 +1641,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
                 UiCommand::ViewTemplates,
                 UiCommand::SunSettings,
                 UiCommand::ToggleProjection,
+                UiCommand::SectionBox,
                 UiCommand::Render,
             ],
         );
@@ -1668,7 +1669,9 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
 
 fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::*;
-    group(ui, t!("group-project"), |ui| command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels]));
+    group(ui, t!("group-project"), |ui| {
+        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters])
+    });
     // The project's definitions; line styles, tag types and the pipe catalog also open from launchers.
     group(ui, t!("group-standards"), |ui| {
         command_buttons(ui, state, &[Materials, FillPatterns, LineStyles, TagTypes, Profiles, PipeCatalog])

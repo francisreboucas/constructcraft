@@ -467,6 +467,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             e.add_element(el)
         });
@@ -574,6 +575,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         assert!((self::dim(&doc, id).value().to_degrees() - 90.0).abs() < 1e-9);
@@ -635,6 +637,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         let height = |doc: &Document| self::dim(doc, id).value();
@@ -698,6 +701,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 })
             });
             out.push((id, p));

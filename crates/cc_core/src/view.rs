@@ -526,6 +526,10 @@ pub enum ViewKind {
         /// Show the reinforcing bars over a faint model.
         #[serde(default)]
         rebar: bool,
+        /// The box the view shows the model inside of (see
+        /// [`crate::section_box`]); `None`: the whole model.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        section_box: Option<crate::section_box::SectionBox>,
     },
     Elevation {
         direction: Direction,
@@ -1290,6 +1294,16 @@ impl Underlay {
             }
         }
         n
+    }
+}
+
+impl ViewKind {
+    /// A 3D view's section box, whether on or off (see [`crate::section_box`]).
+    pub fn section_box(&self) -> Option<&crate::section_box::SectionBox> {
+        match self {
+            ViewKind::ThreeD { section_box, .. } => section_box.as_ref(),
+            _ => None,
+        }
     }
 }
 
