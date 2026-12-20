@@ -56,6 +56,10 @@ pub enum ElementKind {
     Room(Room),
     /// A line in plan that bounds rooms like a wall, with no body.
     RoomSeparator(RoomSeparator),
+    /// A line in plan that bounds the areas of its scheme.
+    AreaBoundary(crate::area::AreaBoundary),
+    /// An area of a scheme, around a point (see [`crate::area`]).
+    Area(crate::area::Area),
     /// The boundary of a lot on the site: a chain of lines and arcs (see [`crate::property_line`]).
     PropertyLine(crate::property_line::PropertyLine),
     Grid(Grid),
@@ -134,6 +138,8 @@ impl Element {
             ElementKind::Roof(_) => Category::Roof,
             ElementKind::Room(_) => Category::Room,
             ElementKind::RoomSeparator(_) => Category::RoomSeparator,
+            ElementKind::AreaBoundary(_) => Category::AreaBoundary,
+            ElementKind::Area(_) => Category::Area,
             ElementKind::PropertyLine(_) => Category::PropertyLine,
             ElementKind::Grid(_) => Category::Grid,
             ElementKind::Dimension(_) => Category::Dimension,
@@ -382,6 +388,11 @@ impl Element {
                 l.start += delta;
                 l.end += delta;
             }
+            ElementKind::AreaBoundary(l) => {
+                l.start += delta;
+                l.end += delta;
+            }
+            ElementKind::Area(a) => a.position += delta,
             ElementKind::PropertyLine(l) => l.translate(delta),
             ElementKind::Grid(g) => {
                 g.start += delta;

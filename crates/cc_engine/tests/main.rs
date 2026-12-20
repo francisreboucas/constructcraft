@@ -10,6 +10,7 @@ mod analytical_arcs;
 mod analytical_supports;
 mod arc_beams;
 mod arc_strip_footings;
+mod area_plans;
 mod auto_dimension;
 mod bar_marks;
 mod beam_anchorage;

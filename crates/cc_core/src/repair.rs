@@ -40,6 +40,8 @@ fn element_is_valid(e: &Element) -> bool {
         }
         ElementKind::Room(r) => r.height.is_finite() && r.position.is_finite(),
         ElementKind::RoomSeparator(l) => l.is_valid(),
+        ElementKind::AreaBoundary(l) => l.is_valid(),
+        ElementKind::Area(a) => a.position.is_finite(),
         ElementKind::PropertyLine(l) => l.is_valid(),
         ElementKind::Grid(g) => finite_points(&[g.start, g.end]),
         ElementKind::Dimension(d) => {
@@ -224,6 +226,8 @@ impl Project {
                 TypeData::Pile { section, .. } => repairs += usize::from(section.repair()),
                 TypeData::Room {}
                 | TypeData::RoomSeparator {}
+                | TypeData::AreaBoundary {}
+                | TypeData::Area {}
                 | TypeData::PropertyLine {}
                 | TypeData::CadImport {}
                 | TypeData::DetailLine {}
@@ -418,6 +422,7 @@ impl Project {
         // count; detail lines and region boundaries that use a style that is
         // gone fall back to the thin built-in style.
         repairs += self.repair_line_styles();
+        repairs += self.repair_area_schemes();
 
         // Browser schemes: distinct ids, names, bounded criteria, a scheme in use that exists.
         repairs += self.browser.repair();

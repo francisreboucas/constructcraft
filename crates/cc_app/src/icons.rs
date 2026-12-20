@@ -103,6 +103,9 @@ pub enum Icon {
     Close,
     Room,
     RoomSeparator,
+    AreaBoundary,
+    Area,
+    AreaPlan,
     PropertyLine,
     PropertyLineTable,
     Grid,
@@ -246,7 +249,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 226] = [
+    pub const ALL: [Icon; 229] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -334,6 +337,9 @@ impl Icon {
         Icon::Close,
         Icon::Room,
         Icon::RoomSeparator,
+        Icon::AreaBoundary,
+        Icon::Area,
+        Icon::AreaPlan,
         Icon::PropertyLine,
         Icon::PropertyLineTable,
         Icon::Grid,
@@ -565,6 +571,9 @@ impl Icon {
             Icon::Close => include_str!("../../../assets/icons/ui/close.svg"),
             Icon::Room => include_str!("../../../assets/icons/ui/room.svg"),
             Icon::RoomSeparator => include_str!("../../../assets/icons/ui/room-separator.svg"),
+            Icon::AreaBoundary => include_str!("../../../assets/icons/ui/area-boundary.svg"),
+            Icon::Area => include_str!("../../../assets/icons/ui/area.svg"),
+            Icon::AreaPlan => include_str!("../../../assets/icons/ui/area-plan.svg"),
             Icon::PropertyLine => include_str!("../../../assets/icons/ui/property-line.svg"),
             Icon::PropertyLineTable => include_str!("../../../assets/icons/ui/property-line-table.svg"),
             Icon::Grid => include_str!("../../../assets/icons/ui/grid.svg"),

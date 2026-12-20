@@ -3,6 +3,7 @@
 
 pub mod analytical;
 pub mod annotate;
+pub mod areas;
 pub mod auto_dimension;
 pub mod bar_marks;
 pub mod bracing;
