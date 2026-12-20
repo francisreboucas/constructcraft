@@ -30,6 +30,7 @@ pub mod fill_patterns;
 pub mod finishes;
 pub mod foundation;
 pub mod framing;
+pub mod global_params;
 pub mod graph;
 pub mod graphics;
 pub mod grid_frame;
@@ -105,7 +106,11 @@ use serde_json::{Value, json};
 /// project that needs no repair (no dangling references, no invalid numbers).
 pub(crate) fn edit<R>(s: &mut Session, tx: String, f: impl FnOnce(&mut EditCtx) -> Result<R>) -> Result<R> {
     let key = s.take_merge_key();
-    s.doc.try_edit_merged(tx, key, f, check)
+    let driving = s.driving_globals;
+    s.doc.try_edit_merged(tx, key, f, |p| {
+        check(p)?;
+        global_params::check(driving, p)
+    })
 }
 
 /// The project is consistent: repairing a copy would change nothing.

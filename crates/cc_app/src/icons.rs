@@ -247,11 +247,12 @@ pub enum Icon {
     CadImport,
     Plugin,
     Graph,
+    GlobalParams,
 }
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 231] = [
+    pub const ALL: [Icon; 232] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -483,6 +484,7 @@ impl Icon {
         Icon::CadImport,
         Icon::Plugin,
         Icon::Graph,
+        Icon::GlobalParams,
     ];
 
     /// The icon's SVG source.
@@ -712,6 +714,7 @@ impl Icon {
             Icon::CadImport => include_str!("../../../assets/icons/ui/cad-import.svg"),
             Icon::Plugin => include_str!("../../../assets/icons/ui/plugin.svg"),
             Icon::Graph => include_str!("../../../assets/icons/ui/graph.svg"),
+            Icon::GlobalParams => include_str!("../../../assets/icons/ui/global_params.svg"),
             Icon::Library => include_str!("../../../assets/icons/ui/library.svg"),
             Icon::Settings => include_str!("../../../assets/icons/ui/settings.svg"),
             Icon::Keyboard => include_str!("../../../assets/icons/ui/keyboard.svg"),

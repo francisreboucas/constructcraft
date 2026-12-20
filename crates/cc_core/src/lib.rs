@@ -30,6 +30,7 @@ mod element;
 pub mod expr;
 pub mod fill_pattern;
 pub mod finish;
+pub mod global_param;
 pub mod graph_binding;
 pub mod graphics;
 pub mod grid;
@@ -136,8 +137,8 @@ pub use graphics::{
 };
 pub use ids::{
     AreaSchemeId, BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
-    FinishSchemeId, GroupId, LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId,
-    PipeSeriesId, ProfileId, SystemId, TemplateId, Uid, ViewId,
+    FinishSchemeId, GlobalParamId, GroupId, LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId,
+    PhaseId, PipeSeriesId, ProfileId, SystemId, TemplateId, Uid, ViewId,
 };
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};
 pub use material::{Material, MaterialClass, Pattern, PatternFill};
