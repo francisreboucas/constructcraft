@@ -312,6 +312,7 @@ trait SceneSink {
     fn set_textures(&mut self, set: &cc_render::TextureSet);
     fn upload(&mut self, mesh: &SceneMesh);
     fn set_highlight(&mut self, highlight: Option<&cc_render::Highlight>);
+    fn set_caps(&mut self, caps: Option<&SceneMesh>);
 }
 
 struct Gpu<'a> {
@@ -329,6 +330,9 @@ impl SceneSink for Gpu<'_> {
     }
     fn set_highlight(&mut self, highlight: Option<&cc_render::Highlight>) {
         self.renderer.set_highlight(self.device, highlight);
+    }
+    fn set_caps(&mut self, caps: Option<&SceneMesh>) {
+        self.renderer.set_caps(self.device, caps);
     }
 }
 
@@ -350,7 +354,13 @@ struct Scene {
     analytical: Option<(u64, cc_geom::analytical::AnalyticalModel)>,
     /// How many base meshes were built.
     builds: usize,
+    /// The model state and box the caps of the section box were made for.
+    caps: Option<(u64, u64, Option<cc_core::section_box::SectionBox>)>,
 }
+
+/// How far inside the section box its caps lie, so the viewport's cut of
+/// the box keeps them (meters).
+const CAP_INSET: f64 = 5e-4;
 
 impl Scene {
     /// Bring the meshes in `sink` up to date with the session, `selection`
@@ -404,6 +414,40 @@ impl Scene {
         };
         sink.set_highlight(highlight.as_ref());
         self.highlight = Some((base, lit_hash));
+    }
+
+    /// Close the cuts of `section_box` (the view's, `None` while it is
+    /// dragged or off, or outside the model mode) with caps in the colors of
+    /// the elements cut, built again only when the model or the box changes.
+    fn update_caps(
+        &mut self,
+        session: &cc_engine::Session,
+        view_id: ViewId,
+        section_box: Option<cc_core::section_box::SectionBox>,
+        sink: &mut dyn SceneSink,
+    ) {
+        let key = (session.doc.revision(), session.temporary_revision(), section_box);
+        if self.caps == Some(key) {
+            return;
+        }
+        self.caps = Some(key);
+        let (project, geom) = (&session.doc.project, session.geom_for(view_id));
+        let (Some(b), Some(view)) = (section_box, project.view(view_id)) else {
+            sink.set_caps(None);
+            return;
+        };
+        let solids = cc_geom::section_box::cap_solids(geom, &b, CAP_INSET);
+        if solids.is_empty() {
+            sink.set_caps(None);
+            return;
+        }
+        let caps = cc_geom::ModelGeometry { solids, ..Default::default() };
+        let tess = cc_render::Tessellation::new(&caps);
+        let mut resolver = cc_views::graphics::Resolver::new(project, geom, view, session.temporary(view_id));
+        let style = &mut |e| resolver.style(e).map(|g| solid_style(&g));
+        let mesh =
+            SceneMesh::build_textured(&tess, &BTreeSet::new(), style, view.detail, view.style(), &self.textures.1);
+        sink.set_caps(Some(&mesh));
     }
 
     /// Build and upload the base mesh with `selected` built in (none but a scattered selection).
@@ -832,6 +876,9 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId, render_state: Op
     };
     let mut gpu = Gpu { renderer: &mut *renderer, device: &rs.device, queue: &rs.queue };
     v3.scene.update(&mut state.session, view_id, mode, &state.selection, hovered, &mut gpu);
+    // Caps close the cuts of the box once it stays put.
+    let caps_box = section_box.filter(|_| mode == Mode::Model && box_in.preview.is_none());
+    v3.scene.update_caps(&state.session, view_id, caps_box, &mut gpu);
     // The view's sun (else the camera's light), as the live camera sees it.
     let light = match state.session.doc.project.view(view_id) {
         Some(view) => {
@@ -1124,6 +1171,8 @@ mod tests {
         uploads: usize,
         /// Vertices and edge vertices of each highlight set (`None`: cleared).
         highlights: Vec<Option<(usize, usize)>>,
+        /// Face indices of each caps mesh set (`None`: cleared).
+        caps: Vec<Option<usize>>,
     }
 
     impl SceneSink for Recorder {
@@ -1134,6 +1183,29 @@ mod tests {
         fn set_highlight(&mut self, h: Option<&cc_render::Highlight>) {
             self.highlights.push(h.map(|h| (h.mesh.vertices.len(), h.mesh.edges.len())));
         }
+        fn set_caps(&mut self, caps: Option<&SceneMesh>) {
+            self.caps.push(caps.map(|m| m.indices.len()));
+        }
+    }
+
+    #[test]
+    fn the_section_box_is_capped_once_it_stays_put() {
+        let project = cc_core::from_ron(include_str!("../../../examples/casa_simples.ccad")).unwrap();
+        let mut session = cc_engine::Session::new(cc_core::Document::new(project));
+        let view = session.doc.project.views_of(cc_core::ViewCategory::ThreeD).next().unwrap().id;
+        session.view_geometry(view);
+        // A box through the middle of the house cuts its walls.
+        let b = cc_core::section_box::SectionBox::from_corners(
+            glam::DVec3::new(-5.0, -5.0, -1.0),
+            glam::DVec3::new(4.0, 20.0, 20.0),
+        );
+        let (mut scene, mut gpu) = (Scene::default(), Recorder::default());
+        scene.update_caps(&session, view, Some(b), &mut gpu);
+        scene.update_caps(&session, view, Some(b), &mut gpu);
+        scene.update_caps(&session, view, None, &mut gpu);
+        assert_eq!(gpu.caps.len(), 2, "the same box again builds nothing");
+        assert!(gpu.caps[0].is_some_and(|n| n > 0), "{:?}", gpu.caps);
+        assert_eq!(gpu.caps[1], None);
     }
 
     #[test]

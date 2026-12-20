@@ -177,6 +177,8 @@ pub struct Renderer3D {
     /// The generation of the textures uploaded (see [`TextureSet::generation`]).
     textures: Option<u64>,
     buffers: Option<Buffers>,
+    /// The faces closing what the section box cuts (see [`Self::set_caps`]).
+    caps: Option<Buffers>,
     highlight: Option<HighlightBuffers>,
     targets: Option<Targets>,
     /// Camera and size of the frame in the targets, while it is current:
@@ -283,6 +285,7 @@ impl Renderer3D {
             bind_group,
             textures: None,
             buffers: None,
+            caps: None,
             highlight: None,
             targets: None,
             drawn: None,
@@ -421,9 +424,21 @@ impl Renderer3D {
         self.highlight = None;
         self.bounds = Bounds::of(mesh.vertices.iter().map(|v| v.pos));
         self.shadows_current = false;
+        self.buffers = Self::buffers_of(device, mesh);
+    }
+
+    /// The faces closing the cuts of the section box, drawn with the base
+    /// mesh (`None`: none). Their mesh lies just inside the box, so its cut
+    /// keeps them.
+    pub fn set_caps(&mut self, device: &wgpu::Device, caps: Option<&SceneMesh>) {
+        self.drawn = None;
+        self.caps = caps.and_then(|m| Self::buffers_of(device, m));
+    }
+
+    /// A mesh's buffers, `None` when it is empty or too large for the device.
+    fn buffers_of(device: &wgpu::Device, mesh: &SceneMesh) -> Option<Buffers> {
         if mesh.indices.is_empty() && mesh.transparent_indices.is_empty() && mesh.edges.is_empty() {
-            self.buffers = None;
-            return;
+            return None;
         }
         // A buffer beyond the device's limit is a validation error, which
         // wgpu treats as fatal: draw nothing rather than abort the app.
@@ -437,8 +452,7 @@ impl Renderer3D {
         .max()
         .unwrap_or(0);
         if !fits(largest, device.limits().max_buffer_size) {
-            self.buffers = None;
-            return;
+            return None;
         }
         let init = |label, contents: &[u8], usage| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents, usage })
@@ -450,7 +464,7 @@ impl Renderer3D {
         let indices: &[u32] = if mesh.indices.is_empty() { &[0, 0, 0] } else { &mesh.indices };
         let transparent: &[u32] =
             if mesh.transparent_indices.is_empty() { &[0, 0, 0] } else { &mesh.transparent_indices };
-        self.buffers = Some(Buffers {
+        Some(Buffers {
             vertices: init("cc_render vertices", bytemuck::cast_slice(verts), wgpu::BufferUsages::VERTEX),
             indices: init("cc_render indices", bytemuck::cast_slice(indices), wgpu::BufferUsages::INDEX),
             index_count: mesh.indices.len() as u32,
@@ -458,7 +472,7 @@ impl Renderer3D {
             transparent_count: mesh.transparent_indices.len() as u32,
             edges: init("cc_render edges", bytemuck::cast_slice(edges), wgpu::BufferUsages::VERTEX),
             edge_count: mesh.edges.len() as u32,
-        });
+        })
     }
 
     /// Draw `highlight` (made for the mesh last uploaded) over that mesh, or
@@ -638,6 +652,12 @@ impl Renderer3D {
                     }
                 }
             }
+            if let Some(c) = self.caps.as_ref().filter(|c| c.index_count > 0) {
+                pass.set_pipeline(faces);
+                pass.set_vertex_buffer(0, c.vertices.slice(..));
+                pass.set_index_buffer(c.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..c.index_count, 0, 0..1);
+            }
             if let Some(h) = h
                 && h.index_count > 0
             {
@@ -655,6 +675,11 @@ impl Renderer3D {
                         pass.draw(r, 0..1);
                     }
                 }
+            }
+            if let Some(c) = self.caps.as_ref().filter(|c| c.edge_count > 0) {
+                pass.set_pipeline(edges);
+                pass.set_vertex_buffer(0, c.edges.slice(..));
+                pass.draw(0..c.edge_count, 0..1);
             }
             // After the base edges: lines the highlight shares with the base win the depth test.
             if let Some(h) = h
