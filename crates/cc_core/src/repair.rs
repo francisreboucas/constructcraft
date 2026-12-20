@@ -422,6 +422,8 @@ impl Project {
         // count; detail lines and region boundaries that use a style that is
         // gone fall back to the thin built-in style.
         repairs += self.repair_line_styles();
+        // Global parameters: valid names, bindings to what is still there.
+        repairs += self.repair_global_params();
         repairs += self.repair_area_schemes();
 
         // Browser schemes: distinct ids, names, bounded criteria, a scheme in use that exists.

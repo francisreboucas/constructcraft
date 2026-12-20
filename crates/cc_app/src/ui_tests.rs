@@ -5842,6 +5842,20 @@ fn every_dialog_keeps_its_body_inside() {
         ("project info".into(), Box::new(|s| s.dialogs.project_info = true)),
         ("units".into(), Box::new(|s| s.dialogs.units = true)),
         ("measurements".into(), Box::new(crate::measurements_dialog::open)),
+        (
+            "global parameters".into(),
+            Box::new(|s| {
+                let _ = s.session.run(cc_engine::commands::global_params::GlobalParamCreate {
+                    name: "ceiling".into(),
+                    kind: None,
+                    value: Some(2.8),
+                    formula: None,
+                    group: Some("Heights".into()),
+                    description: None,
+                });
+                crate::global_params_ui::open(s);
+            }),
+        ),
         ("levels".into(), Box::new(|s| s.dialogs.levels = true)),
         ("materials".into(), Box::new(|s| s.dialogs.materials = true)),
         ("about".into(), Box::new(|s| s.dialogs.about = true)),
@@ -11496,6 +11510,53 @@ fn measurements_harness(state: AppState) -> Harness<'static, AppState> {
     themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
         crate::measurements_dialog::show(ui.ctx(), state)
     })
+}
+
+/// The Global Parameters dialog over `state`.
+fn global_params_harness(state: AppState) -> Harness<'static, AppState> {
+    themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::global_params_ui::show(ui.ctx(), state)
+    })
+}
+
+#[test]
+fn global_parameters_are_created_bound_to_the_selection_and_cancelled() {
+    use cc_core::ElementKind;
+    let mut state = sample_state();
+    let wall =
+        state.project().elements.values().find(|e| matches!(e.kind, ElementKind::Wall(_))).map(|e| e.id).unwrap();
+    let height = |state: &AppState| match &state.project().element(wall).unwrap().kind {
+        ElementKind::Wall(w) => w.height,
+        _ => f64::NAN,
+    };
+    let before = height(&state);
+    let create = cc_engine::commands::global_params::GlobalParamCreate {
+        name: "ceiling".into(),
+        kind: None,
+        value: Some(2.45),
+        formula: None,
+        group: None,
+        description: None,
+    };
+    state.session.run(create).unwrap();
+    state.selection = [wall].into();
+    crate::global_params_ui::open(&mut state);
+    let mut harness = global_params_harness(state);
+    harness.run();
+    // The first parameter is selected: bind the wall's height (picked first).
+    harness.query_all_by_label(&t!("gp-bind")).next().unwrap().click();
+    harness.run();
+    assert_eq!(harness.state().project().global_params[0].bindings.len(), 1);
+    assert!((height(harness.state()) - 2.45).abs() < 1e-9, "the wall takes the parameter's value");
+    harness.get_by_role_and_label(Role::Button, &t!("gp-new")).click();
+    harness.run();
+    assert_eq!(harness.state().project().global_params[1].name, "param_1");
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.global_params.is_none());
+    assert_eq!(harness.state().project().global_params.len(), 1, "Cancel undoes the new parameter");
+    assert!(harness.state().project().global_params[0].bindings.is_empty(), "and the binding");
+    assert!((height(harness.state()) - before).abs() < 1e-9, "and the wall's height");
 }
 
 #[test]
