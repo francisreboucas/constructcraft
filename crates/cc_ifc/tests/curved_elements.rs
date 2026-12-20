@@ -729,6 +729,7 @@ fn this_programs_pads_and_strips_come_back_native() {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         p.elements.insert(id, e);
     }

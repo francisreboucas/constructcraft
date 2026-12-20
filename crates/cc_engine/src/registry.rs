@@ -394,6 +394,14 @@ registry![
         finishes::FinishMeasurementSet,
         finishes::FinishIndex,
     ],
+    "Project parameters" => [
+        parameters::ParametersList,
+        parameters::ParameterCreate,
+        parameters::ParameterSet,
+        parameters::ParameterDelete,
+        parameters::ParametersExport,
+        parameters::ParametersImport,
+    ],
     "Modifying elements" => [
         modify::ElementsDelete,
         modify::ElementsMove,

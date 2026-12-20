@@ -31,6 +31,7 @@ fn add(p: &mut Project, type_id: cc_core::ElementTypeId, kind: ElementKind) -> E
         design_option: None,
         paints: Vec::new(),
         plugin_data: Default::default(),
+        params: Default::default(),
     };
     p.elements.insert(id, e);
     id

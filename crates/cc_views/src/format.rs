@@ -380,6 +380,21 @@ pub fn parse_area_with(units: &Units, text: &str) -> Option<f64> {
     parse_number(t).map(|v| v / units.area.unit.per_square_meter())
 }
 
+/// Parse a volume typed in `units`: a number in the project's volume unit,
+/// or with a volume symbol (`m³`, `ft³`…) overriding it. Returns cubic
+/// metres.
+pub fn parse_volume_with(units: &Units, text: &str) -> Option<f64> {
+    let t = text.trim();
+    for unit in cc_core::VolumeUnit::ALL {
+        let symbol = unit.symbol();
+        let russian = russian_symbol(symbol);
+        if let Some(v) = t.strip_suffix(symbol).or_else(|| t.strip_suffix(russian)).and_then(parse_number) {
+            return Some(v / unit.per_cubic_meter());
+        }
+    }
+    parse_number(t).map(|v| v / units.volume.unit.per_cubic_meter())
+}
+
 /// Parse a slope as rise over run: a number in the slope unit (percent,
 /// degrees, or the rise per 12 of run), or with its unit typed: `8.3 %`,
 /// `5°`, a ratio `6:12` or `6/12` (`1 1/2:12` too). `None` for anything
@@ -1215,6 +1230,18 @@ mod tests {
                 assert!(back.is_some_and(|b| (b - mm).abs() <= tolerance), "{text}: {back:?} vs {mm}");
             }
         }
+    }
+
+    #[test]
+    fn volume_units_parse_and_override_the_project_unit() {
+        let mut u = Units::default();
+        assert_eq!(parse_volume_with(&u, "2"), Some(2.0));
+        assert!((parse_volume_with(&u, "250 L").unwrap() - 0.25).abs() < 1e-12);
+        u.volume.unit = cc_core::VolumeUnit::CubicYard;
+        let yd = parse_volume_with(&u, "1").unwrap();
+        assert!((yd * cc_core::VolumeUnit::CubicYard.per_cubic_meter() - 1.0).abs() < 1e-9);
+        assert_eq!(parse_volume_with(&u, "3 m³"), Some(3.0));
+        assert_eq!(parse_volume_with(&u, "x"), None);
     }
 
     #[test]

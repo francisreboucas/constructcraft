@@ -1317,6 +1317,59 @@ fn phases_dialog_adds_a_phase_and_cancel_undoes() {
     assert!(harness.state().dialogs.phases.is_none());
 }
 
+/// The Project Parameters dialog adds a parameter for the categories of
+/// the selection (Cancel takes it away, OK keeps it as one undo step), and
+/// the properties of a wall then show it and set its value.
+#[test]
+fn project_parameters_dialog_adds_a_parameter_the_properties_edit() {
+    let mut state = sample_state();
+    let level = state.project().levels[0].id.0;
+    let args = serde_json::json!({"level": level, "start": [100, 100], "end": [106, 100], "height": 3.0});
+    let wall = cc_core::ElementId(state.session.execute("wall_create", args).unwrap()["id"].as_u64().unwrap());
+    state.selection = [wall].into_iter().collect();
+    let depth = state.session.doc.undo_depth();
+    let dialog = |state: AppState| {
+        themed_harness(state, egui::vec2(1000.0, 760.0), egui::Theme::Light, |ui, state| {
+            crate::parameters_dialog::show(ui.ctx(), state)
+        })
+    };
+    crate::parameters_dialog::open(&mut state);
+    let mut harness = dialog(state);
+    harness.get_by_label(&t!("pp-add")).click();
+    harness.run();
+    assert_eq!(harness.state().project().parameters.len(), 1);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().project().parameters.is_empty());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+
+    let mut state = std::mem::replace(harness.state_mut(), sample_state());
+    crate::parameters_dialog::open(&mut state);
+    if let Some(d) = state.dialogs.parameters.as_mut() {
+        d.set_new_kind(cc_core::parameter::ParamType::YesNo);
+    }
+    let mut harness = dialog(state);
+    harness.get_by_label(&t!("pp-add")).click();
+    harness.run();
+    harness.get_by_label(&t!("action-ok")).click();
+    harness.run();
+    assert!(harness.state().dialogs.parameters.is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+    let param = harness.state().project().parameters[0].clone();
+    assert_eq!(param.categories, [cc_core::Category::Wall].into());
+    assert_eq!(param.kind, cc_core::parameter::ParamType::YesNo);
+
+    let state = std::mem::replace(harness.state_mut(), sample_state());
+    let mut harness = themed_harness(state, egui::vec2(360.0, 1800.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    });
+    harness.run();
+    harness.get_by_label(&format!("{}: {}", param.name, t!("value-no"))).click();
+    harness.run();
+    let value = harness.state().project().element(wall).unwrap().params.get(&param.id).cloned();
+    assert_eq!(value, Some(cc_core::parameter::ParamValue::Bool(true)));
+}
+
 #[test]
 fn design_options_dialog_adds_a_set_and_cancel_undoes() {
     let mut state = sample_state();
@@ -3453,6 +3506,7 @@ fn several_walls_share_constraints_and_identity_data() {
             params: Some(top),
             mark: None,
             comments: None,
+            parameters: None,
         })
         .unwrap();
     let free = serde_json::json!({ "top": "Unconnected", "height": 2.5 });
@@ -3464,6 +3518,7 @@ fn several_walls_share_constraints_and_identity_data() {
             params: Some(free),
             mark: None,
             comments: None,
+            parameters: None,
         })
         .unwrap();
     let heights: Vec<f64> = walls
@@ -5698,6 +5753,7 @@ fn every_dialog_keeps_its_body_inside() {
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
+        ("project parameters".into(), Box::new(crate::parameters_dialog::open)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),
         ("new project".into(), Box::new(crate::new_project_dialog::open)),
