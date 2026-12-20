@@ -1384,6 +1384,8 @@ fn area_plans_open_and_take_the_area_tools() {
     harness.run();
     let scheme_name = harness.state().project().area_schemes[0].name.clone();
     harness.get_by_label(&scheme_name);
+}
+
 /// The Project Parameters dialog adds a parameter for the categories of
 /// the selection (Cancel takes it away, OK keeps it as one undo step), and
 /// the properties of a wall then show it and set its value.
