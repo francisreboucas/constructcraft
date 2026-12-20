@@ -1089,6 +1089,10 @@ projection-orthographic = 正交
 prop-projection = 投影
 action-toggle-projection = 切换投影
 cmd-desc-toggle-projection = 在透视投影和正交投影之间切换当前 3D 视图。视图中心物体的大小保持不变。
+prop-section-box = 剖面框
+tip-section-box = 只显示框内的内容；使用选择工具拖动各面的控制点来移动它们。没有框时开启，会包住整个模型。
+action-section-box = 剖面框
+cmd-desc-section-box = 在活动 3D 视图中只显示框内的内容：有选择时框住所选；否则开启或关闭视图的剖面框（若没有，则框住整个模型）。
 why-projection-3d = 打开 3D 视图以切换其投影。
 
 # Components
@@ -3151,6 +3155,7 @@ why-select-cad = 请选择一个导入图纸。
 default-callout-name = 详图 { $n }
 tx-create-callout = 创建详图索引
 tx-remove-callout = 删除详图索引
+tx-section-box = 剖面框
 msg-callout-parent = 详图索引可放在平面图、天花板平面图、剖面图和立面图中。
 msg-callout-taken = 此绘图视图已有详图索引。
 msg-callout-needs-rect = 详图索引需要其矩形。

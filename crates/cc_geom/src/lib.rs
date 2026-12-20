@@ -40,6 +40,7 @@ pub mod roof_join;
 pub mod roofs;
 mod rooms;
 pub mod section;
+pub mod section_box;
 pub mod sizing;
 pub mod skeleton;
 mod slab_rebar;

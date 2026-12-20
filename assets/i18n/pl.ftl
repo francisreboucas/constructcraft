@@ -1089,6 +1089,10 @@ projection-orthographic = Ortogonalny
 prop-projection = Rzutowanie
 action-toggle-projection = Przełącz rzutowanie
 cmd-desc-toggle-projection = Przełącza aktywny widok 3D między rzutowaniem perspektywicznym a ortogonalnym. Rozmiar tego, co znajduje się w środku widoku, pozostaje taki sam.
+prop-section-box = Ramka przekroju
+tip-section-box = Pokazuje tylko to, co leży wewnątrz ramki; narzędziem Zaznacz przeciągnij uchwyty jej ścian, aby je przesunąć. Włączona bez ramki obejmuje cały model.
+action-section-box = Ramka przekroju
+cmd-desc-section-box = Pokazuje w aktywnym widoku 3D tylko to, co leży wewnątrz ramki: wokół zaznaczenia, jeśli jest; w przeciwnym razie włącza lub wyłącza ramkę widoku (wokół całego modelu, jeśli jej nie ma).
 why-projection-3d = Otwórz widok 3D, aby przełączyć jego rzutowanie.
 
 # Komponenty
@@ -3151,6 +3155,7 @@ why-select-cad = Zaznacz jeden zaimportowany rysunek.
 default-callout-name = Detal { $n }
 tx-create-callout = Utwórz odnośnik detalu
 tx-remove-callout = Usuń odnośnik detalu
+tx-section-box = Ramka przekroju
 msg-callout-parent = Odnośniki detali umieszcza się w rzutach, rzutach sufitu, przekrojach i elewacjach.
 msg-callout-taken = Ten widok rysunkowy ma już odnośnik detalu.
 msg-callout-needs-rect = Odnośnik detalu wymaga prostokąta.

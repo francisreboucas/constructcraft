@@ -1089,6 +1089,10 @@ projection-orthographic = 平行投影
 prop-projection = 投影
 action-toggle-projection = 投影を切り替え
 cmd-desc-toggle-projection = アクティブな 3D ビューを透視投影と平行投影で切り替えます。ビュー中央にあるものの大きさは変わりません。
+prop-section-box = 切断ボックス
+tip-section-box = ボックス内にあるものだけを表示します。選択ツールで各面のグリップをドラッグすると面を移動できます。ボックスがないときにオンにすると、モデル全体を囲みます。
+action-section-box = 切断ボックス
+cmd-desc-section-box = アクティブな 3D ビューでボックス内のものだけを表示します。選択があればその周りに、なければビューのボックスをオン・オフします（ボックスがなければモデル全体の周りに）。
 why-projection-3d = 3D ビューを開いて投影を切り替えてください。
 
 # Components
@@ -3151,6 +3155,7 @@ why-select-cad = 読み込み図面を 1 つ選択してください。
 default-callout-name = 詳細 { $n }
 tx-create-callout = 詳細コールアウトを作成
 tx-remove-callout = 詳細コールアウトを削除
+tx-section-box = 切断ボックス
 msg-callout-parent = 詳細コールアウトは平面図、天井伏図、断面図、立面図に配置します。
 msg-callout-taken = この製図ビューには既に詳細コールアウトがあります。
 msg-callout-needs-rect = 詳細コールアウトには矩形が必要です。
