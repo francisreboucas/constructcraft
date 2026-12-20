@@ -9,6 +9,48 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 
 /// The sample house, open in the editor.
+/// The first floor plan of the state's project.
+fn first_floor_plan(state: &AppState) -> cc_core::ViewId {
+    state
+        .project()
+        .views
+        .values()
+        .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+        .map(|v| v.id)
+        .unwrap()
+}
+
+/// Coloring a plan's rooms from its properties opens the colors to edit:
+/// a value's color is changed there, and Cancel undoes it all.
+#[test]
+fn room_colors_are_picked_in_the_plan_properties_and_edited_in_their_dialog() {
+    let mut state = sample_state();
+    let plan = first_floor_plan(&state);
+    state.active_view = Some(plan);
+    let depth = state.session.doc.undo_depth();
+    let command = cc_engine::commands::room_colors::RoomColorsSet {
+        view: cc_engine::Ref::Id(plan.0),
+        by: Some("number".into()),
+        ..Default::default()
+    };
+    crate::actions::run_command(&mut state, command);
+    assert!(state.project().view(plan).unwrap().room_colors.is_some());
+    crate::room_colors_ui::open(&mut state, plan);
+    let mut harness = themed_harness(state, egui::vec2(900.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::room_colors_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("room-colors-show-legend")).click();
+    harness.run();
+    let c = harness.state().project().view(plan).unwrap().room_colors.clone().unwrap();
+    assert!(!c.legend);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().project().view(plan).unwrap().room_colors.as_ref().unwrap().legend);
+    assert!(harness.state().dialogs.room_colors.is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+}
+
 fn sample_state() -> AppState {
     let project = crate::home::sample_project("casa_simples").unwrap();
     let mut state = AppState::new(cc_core::Document::new(project));
@@ -1326,6 +1368,37 @@ fn zones_dialog_makes_a_zone_of_the_selected_rooms() {
     assert_eq!(harness.state().session.doc.undo_depth(), depth);
 }
 
+/// The Revisions dialog adds revisions, numbers them by letters and
+/// issues one in one undo step; Cancel undoes it all.
+#[test]
+fn revisions_dialog_adds_and_issues_revisions() {
+    let mut state = sample_state();
+    let depth = state.session.doc.undo_depth();
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id.0).unwrap();
+    let curves = serde_json::json!([{"kind": "rectangle", "corner": [30, 0], "opposite": [32, 2]}]);
+    state.session.execute("revision_cloud_create", serde_json::json!({"view": plan, "curves": curves})).unwrap();
+    let depth_cloud = state.session.doc.undo_depth();
+    assert!(depth_cloud > depth);
+    crate::revisions_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
+        crate::revisions_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("rev-add")).click();
+    harness.run();
+    harness.get_by_label(&t!("rev-numbering-alphabetic")).click();
+    harness.run();
+    let p = harness.state().project();
+    assert_eq!(p.revisions.len(), 2);
+    assert_eq!(p.revision_number(p.revisions[1].id).as_deref(), Some("B"));
+    assert!(!p.revisions[1].date.is_empty(), "dated today");
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().project().revisions.len(), 1);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth_cloud);
+    assert!(harness.state().dialogs.revisions.is_none());
+}
+
 fn phases_harness(state: AppState) -> Harness<'static, AppState> {
     themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
         crate::phases_dialog::show(ui.ctx(), state)
@@ -1347,6 +1420,75 @@ fn phases_dialog_adds_a_phase_and_cancel_undoes() {
     assert_eq!(harness.state().project().phases.len(), phases);
     assert_eq!(harness.state().session.doc.undo_depth(), depth);
     assert!(harness.state().dialogs.phases.is_none());
+}
+
+/// The Area Schemes dialog adds a scheme, deletes one with its plan, and
+/// Cancel undoes it all.
+#[test]
+fn area_schemes_dialog_adds_and_deletes_and_cancel_undoes() {
+    let mut state = sample_state();
+    crate::area_ui::create_plan(&mut state);
+    let depth = state.session.doc.undo_depth();
+    let views = state.project().views.len();
+    assert_eq!(state.project().area_schemes.len(), 2);
+    crate::area_ui::open_schemes(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::area_ui::show_schemes(ui.ctx(), state)
+    });
+    // The first scheme, picked when the dialog opens, has the plan.
+    let first = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&t!("as-delete", "name" => first)).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 1);
+    assert_eq!(harness.state().project().views.len(), views - 1);
+    harness.get_by_label(&t!("as-add")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().project().area_schemes.len(), 2);
+    assert_eq!(harness.state().project().views.len(), views);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+    assert!(harness.state().dialogs.area_schemes.is_none());
+}
+
+/// The Area Plan command makes an area plan of the active level and opens
+/// it; the area tools work only there, in its scheme, and an area's
+/// properties show its scheme and area.
+#[test]
+fn area_plans_open_and_take_the_area_tools() {
+    use crate::commands::UiCommand;
+    let mut state = sample_state();
+    let plan = state
+        .project()
+        .views
+        .values()
+        .find(|v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. }))
+        .map(|v| v.id)
+        .unwrap();
+    state.active_view = Some(plan);
+    let area = UiCommand::Place(cc_core::Category::Area);
+    assert_eq!(area.unavailable(&state), Some(t!("why-area-plan")));
+    crate::area_ui::create_plan(&mut state);
+    // The new plan is asked to open (tabs open it on the next frame).
+    let view = *state.open_requests.last().unwrap();
+    state.active_view = Some(view);
+    let scheme = state.project().view(view).unwrap().kind.area_scheme();
+    assert!(scheme.is_some());
+    assert_eq!(crate::area_ui::active_scheme(&state), scheme);
+    assert_eq!(area.unavailable(&state), None);
+    assert_eq!(UiCommand::Place(cc_core::Category::AreaBoundary).unavailable(&state), None);
+
+    // The sample house gets its gross area at once; its properties show it.
+    let id = state.project().elements.values().find(|e| e.category() == cc_core::Category::Area).map(|e| e.id).unwrap();
+    assert!(state.session.geometry().areas.contains_key(&id));
+    state.selection = [id].into_iter().collect();
+    let mut harness = themed_harness(state, egui::vec2(360.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    });
+    harness.run();
+    let scheme_name = harness.state().project().area_schemes[0].name.clone();
+    harness.get_by_label(&scheme_name);
 }
 
 /// The Project Parameters dialog adds a parameter for the categories of
@@ -4222,6 +4364,37 @@ fn pipe_runs(state: &AppState) -> Vec<([i64; 2], [i64; 2], i64, i64)> {
 }
 
 #[test]
+fn the_spot_slope_command_places_slope_marks_on_the_terrain() {
+    let mut state = sample_state();
+    let level = state.project().levels.first().map(|l| l.id).unwrap();
+    let plan = state.project().views.values().find(|v| v.is_plan() && v.level() == Some(level)).unwrap().id;
+    state.active_view = Some(plan);
+    // Terrain away from the house falling 1 m over 10 m toward +x.
+    let points = serde_json::json!([[30, 0, 1], [40, 0, 0], [40, 10, 0], [30, 10, 1]]);
+    let boundary = serde_json::json!([[30, 0], [40, 0], [40, 10], [30, 10]]);
+    state.session.execute("topography_create", serde_json::json!({"points": points, "boundary": boundary})).unwrap();
+    crate::commands::run(&mut state, &egui::Context::default(), crate::commands::UiCommand::SpotSlope);
+    assert!(matches!(state.tool, crate::tools::Tool::LevelMark { .. }));
+    let mut harness = pick_harness(state);
+    harness.run();
+    click_plan(&mut harness, [35.0, 5.0]);
+    let marks: Vec<_> = harness
+        .state()
+        .project()
+        .elements
+        .values()
+        .filter_map(|e| match &e.kind {
+            cc_core::ElementKind::LevelMark(m) => Some((e.id, m.spot)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    assert_eq!(marks[0].1, cc_core::level_mark::SpotKind::Slope);
+    let got = harness.state_mut().session.execute("element_get", serde_json::json!({"id": marks[0].0 .0})).unwrap();
+    assert!(got["derived"]["slope"].as_f64().is_some_and(|v| (v - 0.1).abs() < 1e-6), "{got}");
+}
+
+#[test]
 fn the_pipe_tool_joins_runs_at_other_elevations_with_vertical_runs() {
     let mut state = sample_state();
     let level = state.project().levels.first().map(|l| l.id).unwrap();
@@ -5763,6 +5936,20 @@ fn every_dialog_keeps_its_body_inside() {
         ("project info".into(), Box::new(|s| s.dialogs.project_info = true)),
         ("units".into(), Box::new(|s| s.dialogs.units = true)),
         ("measurements".into(), Box::new(crate::measurements_dialog::open)),
+        (
+            "global parameters".into(),
+            Box::new(|s| {
+                let _ = s.session.run(cc_engine::commands::global_params::GlobalParamCreate {
+                    name: "ceiling".into(),
+                    kind: None,
+                    value: Some(2.8),
+                    formula: None,
+                    group: Some("Heights".into()),
+                    description: None,
+                });
+                crate::global_params_ui::open(s);
+            }),
+        ),
         ("levels".into(), Box::new(|s| s.dialogs.levels = true)),
         ("materials".into(), Box::new(|s| s.dialogs.materials = true)),
         ("about".into(), Box::new(|s| s.dialogs.about = true)),
@@ -5786,6 +5973,22 @@ fn every_dialog_keeps_its_body_inside() {
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
         ("zones".into(), Box::new(crate::zones_ui::open)),
+        ("revisions".into(), Box::new(crate::revisions_ui::open)),
+        (
+            "room colors".into(),
+            Box::new(|s: &mut AppState| {
+                let plan = first_floor_plan(s);
+                let by = Some("name".to_string());
+                let command = cc_engine::commands::room_colors::RoomColorsSet {
+                    view: cc_engine::Ref::Id(plan.0),
+                    by,
+                    ..Default::default()
+                };
+                s.session.run(command).unwrap();
+                crate::room_colors_ui::open(s, plan);
+            }),
+        ),
+        ("area-schemes".into(), Box::new(crate::area_ui::open_schemes)),
         ("project parameters".into(), Box::new(crate::parameters_dialog::open)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),
@@ -11403,6 +11606,53 @@ fn measurements_harness(state: AppState) -> Harness<'static, AppState> {
     themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
         crate::measurements_dialog::show(ui.ctx(), state)
     })
+}
+
+/// The Global Parameters dialog over `state`.
+fn global_params_harness(state: AppState) -> Harness<'static, AppState> {
+    themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::global_params_ui::show(ui.ctx(), state)
+    })
+}
+
+#[test]
+fn global_parameters_are_created_bound_to_the_selection_and_cancelled() {
+    use cc_core::ElementKind;
+    let mut state = sample_state();
+    let wall =
+        state.project().elements.values().find(|e| matches!(e.kind, ElementKind::Wall(_))).map(|e| e.id).unwrap();
+    let height = |state: &AppState| match &state.project().element(wall).unwrap().kind {
+        ElementKind::Wall(w) => w.height,
+        _ => f64::NAN,
+    };
+    let before = height(&state);
+    let create = cc_engine::commands::global_params::GlobalParamCreate {
+        name: "ceiling".into(),
+        kind: None,
+        value: Some(2.45),
+        formula: None,
+        group: None,
+        description: None,
+    };
+    state.session.run(create).unwrap();
+    state.selection = [wall].into();
+    crate::global_params_ui::open(&mut state);
+    let mut harness = global_params_harness(state);
+    harness.run();
+    // The first parameter is selected: bind the wall's height (picked first).
+    harness.query_all_by_label(&t!("gp-bind")).next().unwrap().click();
+    harness.run();
+    assert_eq!(harness.state().project().global_params[0].bindings.len(), 1);
+    assert!((height(harness.state()) - 2.45).abs() < 1e-9, "the wall takes the parameter's value");
+    harness.get_by_role_and_label(Role::Button, &t!("gp-new")).click();
+    harness.run();
+    assert_eq!(harness.state().project().global_params[1].name, "param_1");
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.global_params.is_none());
+    assert_eq!(harness.state().project().global_params.len(), 1, "Cancel undoes the new parameter");
+    assert!(harness.state().project().global_params[0].bindings.is_empty(), "and the binding");
+    assert!((height(harness.state()) - before).abs() < 1e-9, "and the wall's height");
 }
 
 #[test]

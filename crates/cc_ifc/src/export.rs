@@ -2489,6 +2489,8 @@ impl<'a> Exporter<'a> {
             // imported drawings, masses, shafts, steel buildings, trusses, pads and property lines have no IFC type object.
             TypeData::Room {}
             | TypeData::RoomSeparator {}
+            | TypeData::AreaBoundary {}
+            | TypeData::Area {}
             | TypeData::PropertyLine {}
             | TypeData::Grid { .. }
             | TypeData::Dimension { .. }
@@ -2502,6 +2504,7 @@ impl<'a> Exporter<'a> {
             | TypeData::DetailLine {}
             | TypeData::FilledRegion { .. }
             | TypeData::MaskingRegion {}
+            | TypeData::RevisionCloud {}
             | TypeData::Mass { .. }
             | TypeData::Shaft {}
             | TypeData::InteriorMarker {}

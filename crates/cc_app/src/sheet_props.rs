@@ -319,6 +319,7 @@ mod tests {
                 title_block: None,
                 fields: Default::default(),
                 issue_date: String::new(),
+                revisions: Vec::new(),
             },
         );
         make_custom(&mut v);

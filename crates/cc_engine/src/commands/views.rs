@@ -146,6 +146,7 @@ impl Command for ViewCreate {
                     mep: None,
                     underlay: Default::default(),
                     view_depth: None,
+                    area_scheme: None,
                 };
                 let name = t!("default-structural-plan-name", "level" => p.level_name(level));
                 (name, 50, kind, t!("tx-new-view"))
@@ -170,6 +171,7 @@ impl Command for ViewCreate {
                     mep: Some(discipline),
                     underlay: Default::default(),
                     view_depth: None,
+                    area_scheme: None,
                 };
                 (name, 50, kind, t!("tx-new-view"))
             }
@@ -325,6 +327,7 @@ impl Command for ViewCreate {
                     title_block,
                     fields: Default::default(),
                     issue_date: String::new(),
+                    revisions: Vec::new(),
                 };
                 (t!("default-sheet-name"), 1, kind, t!("tx-new-sheet"))
             }

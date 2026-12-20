@@ -5,6 +5,7 @@
 
 mod actions;
 mod app;
+mod area_ui;
 mod backstage;
 mod bracing_ui;
 mod browser;
@@ -33,6 +34,7 @@ mod drawing_fonts;
 mod engine_edit;
 mod fill_patterns_dialog;
 mod gestures;
+mod global_params_ui;
 mod gltf_export_ui;
 mod gpu;
 mod graph_ui;
@@ -90,7 +92,9 @@ mod property_line_ui;
 mod recovery;
 mod region_ui;
 mod render_ui;
+mod revisions_ui;
 mod ribbon;
+mod room_colors_ui;
 mod run_section_ui;
 mod scale_picker;
 mod schedule_ui;

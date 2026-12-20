@@ -125,6 +125,11 @@ impl Element {
                 p(&mut l.start);
                 p(&mut l.end);
             }
+            ElementKind::AreaBoundary(l) => {
+                p(&mut l.start);
+                p(&mut l.end);
+            }
+            ElementKind::Area(a) => p(&mut a.position),
             ElementKind::PropertyLine(l) => l.transform(t),
             ElementKind::ShapedRebar(r) => r.points_mut().for_each(|q| {
                 let plan = t.apply(q.truncate());
@@ -211,7 +216,9 @@ impl Element {
             ElementKind::CadImport(c) => c.transform(t),
             ElementKind::DetailLine(l) => l.curve.transform(t),
             ElementKind::DetailComponent(c) => c.transform(t),
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => r.points_mut().for_each(p),
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                r.points_mut().for_each(p)
+            }
             ElementKind::Mass(m) => {
                 m.outline.iter_mut().chain(m.top.iter_mut().flatten()).for_each(p);
             }
@@ -570,7 +577,9 @@ impl crate::Project {
             ElementKind::DetailComponent(c) => self.view(c.view).is_some(),
             ElementKind::CadImport(c) => self.view(c.view).is_some(),
             ElementKind::DetailLine(l) => self.view(l.view).is_some(),
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => self.view(r.view).is_some(),
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                self.view(r.view).is_some()
+            }
             ElementKind::Pad(p) => set
                 .iter()
                 .find(|t| t.id == p.host)

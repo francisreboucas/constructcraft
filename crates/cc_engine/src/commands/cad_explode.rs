@@ -160,8 +160,14 @@ fn explode(c: &CadImport, view: ViewId, scale: u32) -> Result<Exploded> {
             CadPrim::Fill { pts, color, .. } => {
                 let rgb = color.or_else(|| c.drawing.layer_of(prim).map(|l| l.color)).unwrap_or([0, 0, 0]);
                 let outline: Vec<DVec2> = pts.iter().map(|p| to(*p)).collect();
-                let region =
-                    Region { view, outline: outline.clone(), openings: Vec::new(), sketch: None, boundary: None };
+                let region = Region {
+                    view,
+                    outline: outline.clone(),
+                    openings: Vec::new(),
+                    sketch: None,
+                    boundary: None,
+                    revision: None,
+                };
                 if region.is_valid() {
                     out.fills.push((on_paper(rgb), outline));
                 }
@@ -383,7 +389,8 @@ impl Command for CadExplode {
                     }
                 };
                 fill_types.insert(rgb, type_id);
-                let region = Region { view, outline, openings: Vec::new(), sketch: None, boundary: None };
+                let region =
+                    Region { view, outline, openings: Vec::new(), sketch: None, boundary: None, revision: None };
                 regions.push(add_element(e, level, type_id, ElementKind::FilledRegion(region)));
             }
             // Text notes, a type per size.

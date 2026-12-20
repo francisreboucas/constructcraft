@@ -506,6 +506,10 @@ pub enum ViewKind {
         /// dashed as seen beyond. `None`: only what reaches the level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         view_depth: Option<f64>,
+        /// An area plan: the areas and area boundary lines of this scheme
+        /// over the plan, the areas filled in color (see [`crate::area`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        area_scheme: Option<crate::AreaSchemeId>,
     },
     CeilingPlan {
         level: LevelId,
@@ -601,6 +605,10 @@ pub enum ViewKind {
         /// Issue date, ISO `YYYY-MM-DD`; empty when not issued.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         issue_date: String,
+        /// Revisions set on the sheet by hand (besides those of its clouds;
+        /// see [`crate::Project::sheet_revisions`]).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        revisions: Vec<crate::RevisionId>,
     },
     /// The single-line diagram and load schedule of a distribution board.
     Diagram {
@@ -703,6 +711,10 @@ pub struct View {
     /// there ([`crate::tag::fitting_key`]).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub fitting_placements: std::collections::BTreeMap<String, crate::tag::TagPlacement>,
+    /// Floor plans: rooms filled in colors by a value of theirs, with a
+    /// legend (see [`crate::room_colors`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room_colors: Option<crate::room_colors::RoomColors>,
 }
 
 /// How a view shades faces and casts shadows in the styles that show more
@@ -1044,6 +1056,15 @@ impl ViewKind {
             mep: None,
             underlay: Underlay::default(),
             view_depth: None,
+            area_scheme: None,
+        }
+    }
+
+    /// The area scheme of an area plan (see [`ViewKind::FloorPlan`]).
+    pub fn area_scheme(&self) -> Option<crate::AreaSchemeId> {
+        match self {
+            ViewKind::FloorPlan { area_scheme, .. } => *area_scheme,
+            _ => None,
         }
     }
 
@@ -1133,6 +1154,7 @@ impl View {
             rebar: false,
             fitting_tags: false,
             fitting_placements: Default::default(),
+            room_colors: None,
         }
     }
 
@@ -1315,6 +1337,7 @@ mod paper_tests {
             title_block: None,
             fields: Default::default(),
             issue_date: String::new(),
+            revisions: Vec::new(),
         };
         View::new(ViewId(1), "S", 100, kind)
     }

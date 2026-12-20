@@ -86,8 +86,14 @@ pub fn draw_pieces(
         if let Some(fill) = &s.hatch
             && pts.len() >= 3
         {
-            let region =
-                Region { view: ViewId(0), outline: pts.clone(), openings: Vec::new(), sketch: None, boundary: None };
+            let region = Region {
+                view: ViewId(0),
+                outline: pts.clone(),
+                openings: Vec::new(),
+                sketch: None,
+                boundary: None,
+                revision: None,
+            };
             if region.is_valid() {
                 crate::region::draw_filled(d, &region, fill, &Default::default(), patterns, scale, id);
             }

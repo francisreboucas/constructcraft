@@ -40,6 +40,8 @@ fn element_is_valid(e: &Element) -> bool {
         }
         ElementKind::Room(r) => r.height.is_finite() && r.position.is_finite(),
         ElementKind::RoomSeparator(l) => l.is_valid(),
+        ElementKind::AreaBoundary(l) => l.is_valid(),
+        ElementKind::Area(a) => a.position.is_finite(),
         ElementKind::PropertyLine(l) => l.is_valid(),
         ElementKind::Grid(g) => finite_points(&[g.start, g.end]),
         ElementKind::Dimension(d) => {
@@ -101,7 +103,7 @@ fn element_is_valid(e: &Element) -> bool {
         ElementKind::CadImport(c) => c.is_valid(),
         ElementKind::DetailLine(l) => l.is_valid(),
         ElementKind::DetailComponent(c) => c.is_valid(),
-        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => r.is_valid(),
+        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => r.is_valid(),
         ElementKind::Mass(m) => m.is_valid(),
         ElementKind::Sweep(s) => s.is_valid(),
         ElementKind::Shaft(s) => s.is_valid() && top_ok(s.top),
@@ -214,8 +216,8 @@ impl Project {
                     repairs += usize::from(fix_positive(text_size, 2.5)) + style.repair()
                 }
                 TypeData::Text { size, font, .. } => repairs += usize::from(fix_positive(size, 2.5)) + font.repair(),
-                TypeData::LevelMark { text_size, datum, font, .. } => {
-                    repairs += crate::level_mark::repair_type(text_size, datum) + font.repair()
+                TypeData::LevelMark { text_size, datum, font, origin, .. } => {
+                    repairs += crate::level_mark::repair_type(text_size, datum, origin) + font.repair()
                 }
                 TypeData::BarTag { text_size, font } => {
                     repairs += crate::bar_tag::repair_type(text_size) + font.repair()
@@ -224,11 +226,14 @@ impl Project {
                 TypeData::Pile { section, .. } => repairs += usize::from(section.repair()),
                 TypeData::Room {}
                 | TypeData::RoomSeparator {}
+                | TypeData::AreaBoundary {}
+                | TypeData::Area {}
                 | TypeData::PropertyLine {}
                 | TypeData::CadImport {}
                 | TypeData::DetailLine {}
                 | TypeData::FilledRegion { .. }
                 | TypeData::MaskingRegion {}
+                | TypeData::RevisionCloud {}
                 | TypeData::Mass { .. }
                 | TypeData::Shaft {}
                 | TypeData::InteriorMarker {}
@@ -418,6 +423,9 @@ impl Project {
         // count; detail lines and region boundaries that use a style that is
         // gone fall back to the thin built-in style.
         repairs += self.repair_line_styles();
+        // Global parameters: valid names, bindings to what is still there.
+        repairs += self.repair_global_params();
+        repairs += self.repair_area_schemes();
 
         // Browser schemes: distinct ids, names, bounded criteria, a scheme in use that exists.
         repairs += self.browser.repair();
@@ -519,7 +527,9 @@ impl Project {
                         ElementKind::CadImport(c) => self.view(c.view).is_some(),
                         ElementKind::DetailLine(l) => self.view(l.view).is_some(),
                         ElementKind::DetailComponent(c) => self.view(c.view).is_some(),
-                        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => self.view(r.view).is_some(),
+                        ElementKind::FilledRegion(r)
+                        | ElementKind::MaskingRegion(r)
+                        | ElementKind::RevisionCloud(r) => self.view(r.view).is_some(),
                         ElementKind::Pad(p) => {
                             self.element(p.host).is_some_and(|t| matches!(t.kind, ElementKind::Topography(_)))
                         }
@@ -595,6 +605,9 @@ impl Project {
             .filter(|e| matches!(e.kind, ElementKind::Stair(_) | ElementKind::Ramp(_)))
             .map(|e| e.id)
             .collect();
+        // Plans: the views where spot coordinates and slopes go.
+        let plans: std::collections::BTreeSet<crate::ViewId> =
+            self.views.values().filter(|v| v.is_plan()).map(|v| v.id).collect();
         // What a wall's top may be attached to.
         let slabs: std::collections::BTreeSet<crate::ElementId> = self
             .elements
@@ -621,7 +634,13 @@ impl Project {
                 ElementKind::Topography(t) => repairs += t.repair(),
                 ElementKind::Pad(p) => repairs += p.repair(),
                 ElementKind::Stair(s) => repairs += s.layout.repair(),
-                ElementKind::LevelMark(m) => repairs += m.repair(),
+                ElementKind::LevelMark(m) => {
+                    repairs += m.repair();
+                    if !m.spot.fits(plans.contains(&m.view)) {
+                        m.spot = crate::level_mark::SpotKind::Elevation;
+                        repairs += 1;
+                    }
+                }
                 ElementKind::BarTag(t) => repairs += t.repair(),
                 ElementKind::Pile(p) => repairs += p.repair(),
                 ElementKind::Ramp(r) => repairs += r.layout.repair(),
@@ -921,6 +940,14 @@ impl Project {
         let type_ids: Vec<_> = self.types.keys().copied().collect();
         let title_blocks = self.title_blocks();
         for view in self.views.values_mut() {
+            // Room colors are a floor plan's, within their limits.
+            if view.room_colors.is_some() && !matches!(view.kind, ViewKind::FloorPlan { .. }) {
+                view.room_colors = None;
+                repairs += 1;
+            }
+            if let Some(c) = &mut view.room_colors {
+                repairs += c.repair();
+            }
             match &mut view.kind {
                 // A schedule's filters, sorting, formats and appearance within their limits.
                 ViewKind::Schedule { def, .. } => {
@@ -1034,6 +1061,7 @@ impl Project {
         repairs += self.repair_phases();
         repairs += self.repair_parameters();
         repairs += self.repair_zones();
+        repairs += self.repair_revisions();
         repairs += self.repair_options();
         for t in self.templates.values_mut() {
             repairs += t.repair(&self.filters, &self.phase_filters, &levels);
@@ -1147,10 +1175,12 @@ impl Project {
         for e in self.elements.values_mut() {
             let style = match &mut e.kind {
                 ElementKind::DetailLine(l) => &mut l.style,
-                ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => match &mut r.boundary {
-                    Some(b) => b,
-                    None => continue,
-                },
+                ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                    match &mut r.boundary {
+                        Some(b) => b,
+                        None => continue,
+                    }
+                }
                 _ => continue,
             };
             if !style.exists(styles) {
@@ -1417,6 +1447,7 @@ mod tests {
             title_block: Some(other_id),
             fields: Default::default(),
             issue_date: String::new(),
+            revisions: Vec::new(),
         };
         p.views.insert(kept, crate::View::new(kept, "B1", 1, kind));
         let fixes = p.repair();
@@ -1596,7 +1627,14 @@ mod tests {
         let curve = crate::sketch::SketchCurve::Line { a: DVec2::ZERO, b: DVec2::X };
         let line = add(&mut p, line_t, ElementKind::DetailLine(crate::DetailLine { view, curve, style: gone }));
         let square = vec![DVec2::ZERO, DVec2::X, DVec2::ONE, DVec2::Y];
-        let region = |boundary| Region { view, outline: square.clone(), openings: vec![], sketch: None, boundary };
+        let region = |boundary| Region {
+            view,
+            outline: square.clone(),
+            openings: vec![],
+            sketch: None,
+            boundary,
+            revision: None,
+        };
         let good = add(&mut p, region_t, ElementKind::FilledRegion(region(Some(gone))));
         let mut nan = region(None);
         nan.outline[1].y = f64::NAN;

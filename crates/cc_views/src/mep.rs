@@ -722,6 +722,7 @@ mod tests {
                     mep,
                     underlay: Default::default(),
                     view_depth: None,
+                    area_scheme: None,
                 },
             )
         };
@@ -797,6 +798,7 @@ mod tests {
                 mep: Some(MepDiscipline::Plumbing),
                 underlay: Default::default(),
                 view_depth: None,
+                area_scheme: None,
             },
             ..plan(None)
         };
@@ -900,6 +902,7 @@ mod tests {
                     mep: Some(mep),
                     underlay: Default::default(),
                     view_depth: None,
+                    area_scheme: None,
                 },
             )
         };
@@ -996,6 +999,7 @@ mod tests {
                 mep: Some(mep),
                 underlay: Default::default(),
                 view_depth: None,
+                area_scheme: None,
             };
             cc_core::View::new(cc_core::ViewId(999), "", 50, kind)
         };
