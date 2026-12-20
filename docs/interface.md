@@ -682,6 +682,14 @@ Types that write text have *Font*, *Bold* and *Italic* in their **Type Propertie
 
 Titles of views on sheets, callout heads and room-by-room notes with no type of their own keep the default font.
 
+## Revisions
+
+*View → Revisions* lists the project's revisions in sequence: each has a number, a date, a description, who it is issued to and by, how many clouds mark it, and *Issued*. *Add revision* puts one at the end, dated today, and the arrows move one in the sequence; the numbers follow. *Numbering* writes them as numbers (1, 2, 3…) or letters (A, B… Z, AA…). A revision with clouds is deleted with them, or they go to the revision before it. OK keeps the changes, Cancel undoes them.
+
+*Annotate → Revision Cloud* sketches a cloud in the active plan, elevation, section, legend or drafting view, like a filled region. It is drawn with scalloped edges and the revision's number in a triangle at its top right corner. A new cloud marks the last revision not issued, and a project without one gets one. The cloud's properties pick its revision. While a revision is issued its clouds cannot be moved, changed or deleted, and no other cloud can join it; clear *Issued* to change them.
+
+A sheet lists the revisions of the clouds in the views placed on it, and those set on it with `sheet_set { revisions }`; `view_get` shows them. Title block texts write the sheet's latest revision with `{revision}`, `{revision_date}` and `{revision_description}` (the *Revisions* group of *Insert field* in the title block editor).
+
 ## Sheets and title blocks
 
 A sheet's properties set its **number**, its **title block** (a title block type of the project, or *None* for blank paper), its **paper size** (A0 to A4, ANSI A to ANSI E, ARCH A to ARCH E1 and ARCH E, the project's own listed first; or *Custom* with a width × height between 50 and 5000 mm, in inches in imperial projects) with *Portrait* to put the long side up, and its **issue date** (typed as `YYYY-MM-DD`; *Today* fills it in). *Sheet Fields* lists the title block's per-sheet fields: type a value for this sheet, or leave the row empty to use the title block's own text, shown greyed. When a piece of the active sheet's title block cannot be drawn (an expression that does not resolve), the status bar names it.

@@ -28,6 +28,7 @@ id_type!(PhaseId, "PH");
 id_type!(PhaseFilterId, "PF");
 id_type!(LineStyleId, "LS");
 id_type!(OptionSetId, "OS");
+id_type!(RevisionId, "RV");
 id_type!(OptionId, "OP");
 id_type!(FillPatternId, "FP");
 id_type!(ProfileId, "PR");

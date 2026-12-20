@@ -58,6 +58,7 @@ pub fn category_icon(category: Category) -> Icon {
         Category::DetailComponent => Icon::DetailComponent,
         Category::FilledRegion => Icon::FilledRegion,
         Category::MaskingRegion => Icon::MaskingRegion,
+        Category::RevisionCloud => Icon::RevisionCloud,
         Category::Mass => Icon::Mass,
         Category::Shaft => Icon::Shaft,
         Category::InteriorMarker => Icon::Elevation,
@@ -1440,7 +1441,11 @@ fn annotate_tab(ui: &mut Ui, state: &mut AppState) {
     // Line styles and tag types (in Manage) open from the groups' launchers too.
     let styles = launcher(state, UiCommand::LineStyles);
     group_with(ui, t!("group-detail"), false, styles, |ui| {
-        command_buttons(ui, state, &[UiCommand::DetailLine, UiCommand::FilledRegion, UiCommand::MaskingRegion])
+        command_buttons(
+            ui,
+            state,
+            &[UiCommand::DetailLine, UiCommand::FilledRegion, UiCommand::MaskingRegion, UiCommand::RevisionCloud],
+        )
     });
     // Making a detail component lives in Insert, with the other reusable types.
     group(ui, t!("group-detail-components"), |ui| command_button(ui, state, UiCommand::DetailComponent));
@@ -1629,7 +1634,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
                 }
             }
         });
-        command_button(ui, state, UiCommand::Sheet);
+        command_buttons(ui, state, &[UiCommand::Sheet, UiCommand::Revisions]);
     });
     group(ui, t!("group-graphics"), |ui| {
         command_buttons(

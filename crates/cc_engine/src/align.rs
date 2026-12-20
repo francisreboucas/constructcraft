@@ -329,6 +329,7 @@ fn has_center(kind: &ElementKind) -> bool {
             | CableTray(_)
             | FilledRegion(_)
             | MaskingRegion(_)
+            | RevisionCloud(_)
             | DetailComponent(_)
     )
 }

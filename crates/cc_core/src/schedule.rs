@@ -382,6 +382,7 @@ impl ScheduleField {
             | Category::DetailLine
             | Category::FilledRegion
             | Category::MaskingRegion
+            | Category::RevisionCloud
             | Category::DetailComponent
             | Category::LevelMark
             | Category::BarTag
@@ -485,6 +486,7 @@ impl ScheduleField {
             | Category::DetailLine
             | Category::FilledRegion
             | Category::MaskingRegion
+            | Category::RevisionCloud
             | Category::DetailComponent
             | Category::LevelMark
             | Category::BarTag

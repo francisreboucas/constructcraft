@@ -324,7 +324,12 @@ fn is_detail_item(e: &cc_core::Element) -> bool {
     use cc_core::ElementKind as K;
     matches!(
         e.kind,
-        K::DetailLine(_) | K::FilledRegion(_) | K::MaskingRegion(_) | K::DetailComponent(_) | K::CadImport(_)
+        K::DetailLine(_)
+            | K::FilledRegion(_)
+            | K::MaskingRegion(_)
+            | K::RevisionCloud(_)
+            | K::DetailComponent(_)
+            | K::CadImport(_)
     )
 }
 

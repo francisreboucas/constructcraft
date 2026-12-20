@@ -1294,6 +1294,37 @@ fn graphics_dialog_snapshots() {
     results.unwrap();
 }
 
+/// The Revisions dialog adds revisions, numbers them by letters and
+/// issues one in one undo step; Cancel undoes it all.
+#[test]
+fn revisions_dialog_adds_and_issues_revisions() {
+    let mut state = sample_state();
+    let depth = state.session.doc.undo_depth();
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id.0).unwrap();
+    let curves = serde_json::json!([{"kind": "rectangle", "corner": [30, 0], "opposite": [32, 2]}]);
+    state.session.execute("revision_cloud_create", serde_json::json!({"view": plan, "curves": curves})).unwrap();
+    let depth_cloud = state.session.doc.undo_depth();
+    assert!(depth_cloud > depth);
+    crate::revisions_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
+        crate::revisions_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("rev-add")).click();
+    harness.run();
+    harness.get_by_label(&t!("rev-numbering-alphabetic")).click();
+    harness.run();
+    let p = harness.state().project();
+    assert_eq!(p.revisions.len(), 2);
+    assert_eq!(p.revision_number(p.revisions[1].id).as_deref(), Some("B"));
+    assert!(!p.revisions[1].date.is_empty(), "dated today");
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().project().revisions.len(), 1);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth_cloud);
+    assert!(harness.state().dialogs.revisions.is_none());
+}
+
 fn phases_harness(state: AppState) -> Harness<'static, AppState> {
     themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
         crate::phases_dialog::show(ui.ctx(), state)
@@ -5753,6 +5784,7 @@ fn every_dialog_keeps_its_body_inside() {
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
+        ("revisions".into(), Box::new(crate::revisions_ui::open)),
         ("project parameters".into(), Box::new(crate::parameters_dialog::open)),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),

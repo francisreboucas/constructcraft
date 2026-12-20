@@ -69,6 +69,7 @@ pub mod recovery;
 pub mod region;
 pub mod render_settings;
 mod repair;
+pub mod revision;
 pub mod roofing;
 pub mod scale;
 pub mod schedule;
@@ -135,7 +136,7 @@ pub use graphics::{
 pub use ids::{
     BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId, FinishSchemeId, GroupId,
     LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId, PipeSeriesId, ProfileId,
-    SystemId, TemplateId, Uid, ViewId,
+    RevisionId, SystemId, TemplateId, Uid, ViewId,
 };
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};
 pub use material::{Material, MaterialClass, Pattern, PatternFill};

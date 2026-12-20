@@ -64,6 +64,8 @@ pub enum Category {
     FilledRegion,
     /// Masking regions: 2D areas of one view hiding the model under them.
     MaskingRegion,
+    /// Revision clouds: scalloped outlines of one view marking a revision's changes.
+    RevisionCloud,
     /// Level marks: the elevation of a point in a plan, elevation or section.
     LevelMark,
     /// Bar tags: the bars of a reinforcement set written in a view.
@@ -102,7 +104,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 50] = [
+    pub const ALL: [Category; 51] = [
         Category::Wall,
         Category::Door,
         Category::Window,
@@ -137,6 +139,7 @@ impl Category {
         Category::DetailLine,
         Category::FilledRegion,
         Category::MaskingRegion,
+        Category::RevisionCloud,
         Category::DetailComponent,
         Category::LevelMark,
         Category::BarTag,
@@ -298,6 +301,7 @@ impl Category {
             Category::DetailLine => "category-detail-line",
             Category::FilledRegion => "category-filled-region",
             Category::MaskingRegion => "category-masking-region",
+            Category::RevisionCloud => "category-revision-cloud",
             Category::DetailComponent => "category-detail-component",
         }
     }
@@ -683,6 +687,8 @@ pub enum TypeData {
     },
     /// Masking regions have no type parameters (they are opaque white).
     MaskingRegion {},
+    /// Revision clouds have no type parameters (drawn in the annotation pen).
+    RevisionCloud {},
     /// Conceptual masses, shown in `material`.
     Mass {
         material: String,
@@ -820,6 +826,7 @@ impl TypeData {
             | TypeData::DetailLine {}
             | TypeData::FilledRegion { .. }
             | TypeData::MaskingRegion {}
+            | TypeData::RevisionCloud {}
             | TypeData::Shaft {}
             | TypeData::InteriorMarker {}
             | TypeData::SteelBuilding {}
@@ -906,6 +913,7 @@ impl TypeData {
             | TypeData::DetailLine {}
             | TypeData::FilledRegion { .. }
             | TypeData::MaskingRegion {}
+            | TypeData::RevisionCloud {}
             | TypeData::Shaft {}
             | TypeData::InteriorMarker {}
             | TypeData::SteelBuilding {}
@@ -1153,6 +1161,7 @@ impl ElementType {
             TypeData::DetailLine {} => Category::DetailLine,
             TypeData::FilledRegion { .. } => Category::FilledRegion,
             TypeData::MaskingRegion {} => Category::MaskingRegion,
+            TypeData::RevisionCloud {} => Category::RevisionCloud,
             TypeData::Mass { .. } => Category::Mass,
             TypeData::Sweep { .. } => Category::Sweep,
             TypeData::Shaft {} => Category::Shaft,
@@ -1357,6 +1366,7 @@ impl ElementType {
             | TypeData::DetailLine {}
             | TypeData::FilledRegion { .. }
             | TypeData::MaskingRegion {}
+            | TypeData::RevisionCloud {}
             | TypeData::Shaft {}
             | TypeData::InteriorMarker {}
             | TypeData::SteelBuilding {}

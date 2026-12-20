@@ -33,6 +33,8 @@ struct Settings {
     finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
     finish_measurement: crate::finish::FinishMeasurement,
     option_sets: Vec<crate::OptionSet>,
+    revisions: Vec<crate::revision::Revision>,
+    revision_numbering: crate::revision::RevisionNumbering,
     parameters: Vec<crate::parameter::ProjectParameter>,
     browser: crate::browser::BrowserOrganization,
     bar_marking: crate::bar_marks::BarMarking,
@@ -66,6 +68,8 @@ impl Settings {
             finish_surfaces: p.finish_surfaces.clone(),
             finish_measurement: p.finish_measurement.clone(),
             option_sets: p.option_sets.clone(),
+            revisions: p.revisions.clone(),
+            revision_numbering: p.revision_numbering,
             parameters: p.parameters.clone(),
             browser: p.browser.clone(),
             bar_marking: p.bar_marking.clone(),
@@ -98,6 +102,8 @@ impl Settings {
         p.finish_surfaces = self.finish_surfaces;
         p.finish_measurement = self.finish_measurement;
         p.option_sets = self.option_sets;
+        p.revisions = self.revisions;
+        p.revision_numbering = self.revision_numbering;
         p.parameters = self.parameters;
         p.browser = self.browser;
         p.bar_marking = self.bar_marking;
@@ -1230,6 +1236,18 @@ impl<'a> EditCtx<'a> {
     pub fn option_sets_mut(&mut self) -> &mut Vec<crate::OptionSet> {
         self.touch_settings();
         &mut self.project.option_sets
+    }
+
+    /// The project's revisions (see [`crate::revision`]).
+    pub fn revisions_mut(&mut self) -> &mut Vec<crate::revision::Revision> {
+        self.touch_settings();
+        &mut self.project.revisions
+    }
+
+    /// How the project's revisions are numbered.
+    pub fn revision_numbering_mut(&mut self) -> &mut crate::revision::RevisionNumbering {
+        self.touch_settings();
+        &mut self.project.revision_numbering
     }
 
     /// Keep design options consistent: model elements added by this edit

@@ -90,6 +90,7 @@ mod property_line_ui;
 mod recovery;
 mod region_ui;
 mod render_ui;
+mod revisions_ui;
 mod ribbon;
 mod run_section_ui;
 mod scale_picker;

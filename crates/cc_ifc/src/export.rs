@@ -2481,6 +2481,7 @@ impl<'a> Exporter<'a> {
             | TypeData::DetailLine {}
             | TypeData::FilledRegion { .. }
             | TypeData::MaskingRegion {}
+            | TypeData::RevisionCloud {}
             | TypeData::Mass { .. }
             | TypeData::Shaft {}
             | TypeData::InteriorMarker {}

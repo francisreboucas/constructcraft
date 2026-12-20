@@ -384,7 +384,7 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
             derived.insert("style_name".into(), json!(l.style.code(&p.line_styles)));
         }
         ElementKind::DetailComponent(_) => super::detail_component::derived(p, &e, &mut derived),
-        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => {
+        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
             derived.insert("area".into(), json!(r.area()));
             derived.insert("perimeter".into(), json!(r.perimeter()));
             derived.insert("boundary_name".into(), json!(r.boundary.map(|b| b.code(&p.line_styles))));
@@ -683,6 +683,11 @@ pub(crate) fn view_json(s: &Session, id: ViewId) -> Option<Value> {
         "crop": crop,
         "crop_settings": if v.kind.croppable() { crate::commands::views::crop_settings_arg(&v.crop_settings) } else { Value::Null },
         "callout": callout,
+        "revisions": if matches!(v.kind, cc_core::ViewKind::Sheet { .. }) {
+            super::revisions::sheet_revisions_json(s.project(), v.id)
+        } else {
+            Value::Null
+        },
         "sun": super::sun::view_sun_json(s.project(), v),
         "render": serde_json::to_value(&v.render).unwrap_or(Value::Null),
         "shading": if v.kind.takes_sun() { serde_json::to_value(v.shading).unwrap_or(Value::Null) } else { Value::Null },

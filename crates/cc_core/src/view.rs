@@ -601,6 +601,10 @@ pub enum ViewKind {
         /// Issue date, ISO `YYYY-MM-DD`; empty when not issued.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         issue_date: String,
+        /// Revisions set on the sheet by hand (besides those of its clouds;
+        /// see [`crate::Project::sheet_revisions`]).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        revisions: Vec<crate::RevisionId>,
     },
     /// The single-line diagram and load schedule of a distribution board.
     Diagram {
@@ -1315,6 +1319,7 @@ mod paper_tests {
             title_block: None,
             fields: Default::default(),
             issue_date: String::new(),
+            revisions: Vec::new(),
         };
         View::new(ViewId(1), "S", 100, kind)
     }

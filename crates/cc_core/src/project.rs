@@ -88,6 +88,12 @@ pub struct Project {
     /// Construction phases, in time order (see [`crate::phase`]).
     #[serde(default)]
     pub phases: Vec<crate::Phase>,
+    /// The project's revisions, in sequence (see [`crate::revision`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revisions: Vec<crate::revision::Revision>,
+    /// How revisions are numbered.
+    #[serde(default, skip_serializing_if = "crate::revision::RevisionNumbering::is_default")]
+    pub revision_numbering: crate::revision::RevisionNumbering,
     /// Phase filters views choose from.
     #[serde(default)]
     pub phase_filters: BTreeMap<crate::PhaseFilterId, crate::PhaseFilter>,
@@ -191,6 +197,8 @@ impl Project {
             filters: BTreeMap::new(),
             templates: BTreeMap::new(),
             phases: Vec::new(),
+            revisions: Vec::new(),
+            revision_numbering: Default::default(),
             phase_filters: BTreeMap::new(),
             phase_graphics: crate::PhaseGraphics::default(),
             graph_bindings: BTreeMap::new(),
@@ -528,6 +536,7 @@ impl Project {
                 title_block: None,
                 fields: Default::default(),
                 issue_date: String::new(),
+                revisions: Vec::new(),
                 viewports: vec![Viewport::new(plan, plan_at), Viewport::new(threed, threed_at)],
             },
         );
@@ -1157,6 +1166,8 @@ impl Project {
             filters,
             templates,
             phases,
+            revisions,
+            revision_numbering,
             phase_filters,
             phase_graphics,
             graph_bindings,
@@ -1192,6 +1203,8 @@ impl Project {
             filters: filters.clone(),
             templates: templates.clone(),
             phases: phases.clone(),
+            revisions: revisions.clone(),
+            revision_numbering: *revision_numbering,
             phase_filters: phase_filters.clone(),
             phase_graphics: *phase_graphics,
             graph_bindings: graph_bindings.clone(),
@@ -1240,6 +1253,7 @@ impl Project {
         let build_ups = self.finish_types.values().filter_map(|d| d.build_up.as_ref().map(|b| b.id.0));
         let finish_schemes = self.finish_schemes.keys().map(|k| k.0);
         let option_sets = self.option_sets.iter().map(|s| s.id.0);
+        let revisions = self.revisions.iter().map(|r| r.id.0);
         let options = self.option_sets.iter().flat_map(|s| s.options.iter().map(|o| o.id.0));
         let schemes = self.browser.schemes.iter().map(|s| s.id.0);
         let parameters = self.parameters.iter().map(|p| p.id.0);
@@ -1261,6 +1275,7 @@ impl Project {
             .chain(build_ups)
             .chain(finish_schemes)
             .chain(option_sets)
+            .chain(revisions)
             .chain(options)
             .chain(schemes)
             .chain(parameters)
@@ -1636,7 +1651,9 @@ impl Project {
             .values()
             .filter(|e| match &e.kind {
                 ElementKind::DetailLine(l) => Some(l.style) == wanted,
-                ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => r.boundary == wanted,
+                ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                    r.boundary == wanted
+                }
                 _ => false,
             })
             .map(|e| e.id)
@@ -2052,6 +2069,7 @@ mod sheet_order_tests {
                 title_block: None,
                 fields: Default::default(),
                 issue_date: String::new(),
+                revisions: Vec::new(),
             };
             p.views.insert(ViewId(id), View::new(ViewId(id), n, 100, kind));
         }

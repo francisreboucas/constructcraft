@@ -64,6 +64,7 @@ pub mod ramp;
 pub mod rebar;
 pub mod region;
 pub mod render;
+pub mod revisions;
 pub mod roof_join;
 pub mod roofing;
 pub mod schedule;
@@ -103,7 +104,12 @@ use serde_json::{Value, json};
 /// project that needs no repair (no dangling references, no invalid numbers).
 pub(crate) fn edit<R>(s: &mut Session, tx: String, f: impl FnOnce(&mut EditCtx) -> Result<R>) -> Result<R> {
     let key = s.take_merge_key();
-    s.doc.try_edit_merged(tx, key, f, check)
+    // The clouds of issued revisions stay as they are.
+    let locked = revisions::issued_clouds(s.project());
+    s.doc.try_edit_merged(tx, key, f, |p| {
+        check(p)?;
+        revisions::check_issued(&locked, p)
+    })
 }
 
 /// The project is consistent: repairing a copy would change nothing.

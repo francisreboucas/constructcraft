@@ -189,8 +189,26 @@ pub fn sheet(state: &mut AppState, id: ViewId, key: Option<u64>, f: impl FnOnce(
     let mut new = old.clone();
     f(&mut new);
     let (
-        ViewKind::Sheet { number: n0, size: s0, portrait: p0, title_block: t0, fields: f0, issue_date: d0, .. },
-        ViewKind::Sheet { number: n1, size: s1, portrait: p1, title_block: t1, fields: f1, issue_date: d1, .. },
+        ViewKind::Sheet {
+            number: n0,
+            size: s0,
+            portrait: p0,
+            title_block: t0,
+            fields: f0,
+            issue_date: d0,
+            revisions: r0,
+            ..
+        },
+        ViewKind::Sheet {
+            number: n1,
+            size: s1,
+            portrait: p1,
+            title_block: t1,
+            fields: f1,
+            issue_date: d1,
+            revisions: r1,
+            ..
+        },
     ) = (&old.kind, &new.kind)
     else {
         return false;
@@ -216,13 +234,15 @@ pub fn sheet(state: &mut AppState, id: ViewId, key: Option<u64>, f: impl FnOnce(
         title_block: (t1 != t0).then(|| t1.map(|t| Ref::Id(t.0))),
         fields: (!fields.is_empty()).then_some(fields),
         issue_date: (d1 != d0).then(|| d1.clone()),
+        revisions: (r1 != r0).then(|| r1.iter().map(|r| Ref::Id(r.0)).collect()),
     };
     let nothing = command.number.is_none()
         && command.size.is_none()
         && command.portrait.is_none()
         && command.title_block.is_none()
         && command.fields.is_none()
-        && command.issue_date.is_none();
+        && command.issue_date.is_none()
+        && command.revisions.is_none();
     !nothing && run(state, key, command)
 }
 

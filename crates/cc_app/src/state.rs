@@ -107,6 +107,7 @@ pub struct Dialogs {
     pub templates: Option<crate::graphics_dialog::TemplateManager>,
     /// Phases, phase filters and phase graphics.
     pub phases: Option<crate::phases_dialog::PhasesDialog>,
+    pub revisions: Option<crate::revisions_ui::RevisionsDialog>,
     pub parameters: Option<crate::parameters_dialog::ParametersDialog>,
     /// Design option sets and their options.
     pub design_options: Option<crate::design_options_ui::OptionsDialog>,
