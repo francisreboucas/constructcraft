@@ -69,6 +69,7 @@ pub mod region;
 pub mod render_settings;
 mod repair;
 pub mod roofing;
+pub mod room_colors;
 pub mod scale;
 pub mod schedule;
 pub mod section_props;

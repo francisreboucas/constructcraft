@@ -921,6 +921,14 @@ impl Project {
         let type_ids: Vec<_> = self.types.keys().copied().collect();
         let title_blocks = self.title_blocks();
         for view in self.views.values_mut() {
+            // Room colors are a floor plan's, within their limits.
+            if view.room_colors.is_some() && !matches!(view.kind, ViewKind::FloorPlan { .. }) {
+                view.room_colors = None;
+                repairs += 1;
+            }
+            if let Some(c) = &mut view.room_colors {
+                repairs += c.repair();
+            }
             match &mut view.kind {
                 // A schedule's filters, sorting, formats and appearance within their limits.
                 ViewKind::Schedule { def, .. } => {

@@ -95,6 +95,7 @@ mod ring_footings;
 mod roof_edge_overhangs;
 mod roof_join;
 mod roof_notch;
+mod room_colors;
 mod room_separators;
 mod rvt;
 mod schedule_def;

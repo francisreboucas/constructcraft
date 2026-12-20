@@ -551,6 +551,8 @@ registry![
         schedule::ScheduleGet,
         schedule::ScheduleSet,
         views::ViewDuplicate,
+        room_colors::RoomColorsSet,
+        room_colors::RoomColorsGet,
         views::ViewDelete,
         callout::CalloutCreate,
         callout::CalloutRemove,
