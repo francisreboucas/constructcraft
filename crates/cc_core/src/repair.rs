@@ -40,6 +40,8 @@ fn element_is_valid(e: &Element) -> bool {
         }
         ElementKind::Room(r) => r.height.is_finite() && r.position.is_finite(),
         ElementKind::RoomSeparator(l) => l.is_valid(),
+        ElementKind::AreaBoundary(l) => l.is_valid(),
+        ElementKind::Area(a) => a.position.is_finite(),
         ElementKind::PropertyLine(l) => l.is_valid(),
         ElementKind::Grid(g) => finite_points(&[g.start, g.end]),
         ElementKind::Dimension(d) => {
@@ -224,6 +226,8 @@ impl Project {
                 TypeData::Pile { section, .. } => repairs += usize::from(section.repair()),
                 TypeData::Room {}
                 | TypeData::RoomSeparator {}
+                | TypeData::AreaBoundary {}
+                | TypeData::Area {}
                 | TypeData::PropertyLine {}
                 | TypeData::CadImport {}
                 | TypeData::DetailLine {}
@@ -418,6 +422,7 @@ impl Project {
         // count; detail lines and region boundaries that use a style that is
         // gone fall back to the thin built-in style.
         repairs += self.repair_line_styles();
+        repairs += self.repair_area_schemes();
 
         // Browser schemes: distinct ids, names, bounded criteria, a scheme in use that exists.
         repairs += self.browser.repair();
@@ -930,6 +935,14 @@ impl Project {
         let type_ids: Vec<_> = self.types.keys().copied().collect();
         let title_blocks = self.title_blocks();
         for view in self.views.values_mut() {
+            // Room colors are a floor plan's, within their limits.
+            if view.room_colors.is_some() && !matches!(view.kind, ViewKind::FloorPlan { .. }) {
+                view.room_colors = None;
+                repairs += 1;
+            }
+            if let Some(c) = &mut view.room_colors {
+                repairs += c.repair();
+            }
             match &mut view.kind {
                 // A schedule's filters, sorting, formats and appearance within their limits.
                 ViewKind::Schedule { def, .. } => {
@@ -976,7 +989,14 @@ impl Project {
                     repairs += before - types.len();
                 }
                 // A camera with a value that is not a number starts over; such a home is dropped.
-                ViewKind::ThreeD { camera, home, .. } => {
+                ViewKind::ThreeD { camera, home, section_box, .. } => {
+                    // A section box with a value that is not a number is dropped, one out of range bounded.
+                    if let Some(b) = *section_box
+                        && !b.is_valid()
+                    {
+                        *section_box = b.repaired();
+                        repairs += 1;
+                    }
                     if !camera.is_finite() {
                         *camera = crate::CameraState { projection: camera.projection, ..Default::default() };
                         repairs += 1;
@@ -1034,6 +1054,7 @@ impl Project {
             repairs += before - f.rules.len();
         }
         repairs += self.repair_phases();
+        repairs += self.repair_parameters();
         repairs += self.repair_options();
         for t in self.templates.values_mut() {
             repairs += t.repair(&self.filters, &self.phase_filters, &levels);
@@ -1334,6 +1355,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             ids.push(id);
@@ -1481,6 +1503,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 },
             );
             id
@@ -1502,6 +1525,39 @@ mod tests {
             assert!(p.element(id).is_none());
         }
         assert_eq!(p.repair(), 0, "repair is idempotent");
+    }
+
+    /// A crafted 3D view's section box: one with a value that is not a
+    /// number is dropped, one turned too far and with a negative size is
+    /// brought into range.
+    #[test]
+    fn section_boxes_are_repaired() {
+        use crate::ViewKind;
+        use crate::section_box::SectionBox;
+        use glam::DVec3;
+        let mut p = Project::from_template();
+        let view = p.views.values().find(|v| matches!(v.kind, ViewKind::ThreeD { .. })).unwrap().id;
+        let set = |p: &mut Project, b: SectionBox| {
+            if let Some(ViewKind::ThreeD { section_box, .. }) = p.views.get_mut(&view).map(|v| &mut v.kind) {
+                *section_box = Some(b);
+            }
+        };
+        let get = |p: &Project| match p.views[&view].kind {
+            ViewKind::ThreeD { section_box, .. } => section_box,
+            _ => None,
+        };
+        let mut b = SectionBox::from_corners(DVec3::ZERO, DVec3::ONE);
+        b.half.x = -2.0;
+        b.rotation = 300.0;
+        set(&mut p, b);
+        assert!(p.repair() > 0);
+        let fixed = get(&p).unwrap();
+        assert!(fixed.is_valid() && fixed.half.x == 2.0 && fixed.rotation == -60.0, "{fixed:?}");
+        b.center.z = f64::NAN;
+        set(&mut p, b);
+        assert!(p.repair() > 0);
+        assert_eq!(get(&p), None);
+        assert_eq!(p.repair(), 0);
     }
 
     /// Crafted line styles and regions: a style stored under another id and
@@ -1552,6 +1608,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 },
             );
             id
@@ -1601,6 +1658,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             ids.push(id);
@@ -1637,6 +1695,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             id
@@ -1698,6 +1757,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             ids.push(id);
@@ -1742,6 +1802,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         p.elements.insert(id, e);
         assert_eq!(p.repair(), 6, "slopes: one too many, a NaN, a negative; overhangs: too many, inf, negative");
@@ -1775,6 +1836,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             id
@@ -1839,6 +1901,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             p.elements.insert(id, e);
             id
@@ -1912,6 +1975,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 },
             );
         }

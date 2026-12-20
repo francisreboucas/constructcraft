@@ -1158,6 +1158,8 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
                 readonly_row(ui, &t!("prop-length"), format::length(l.length()));
             });
         }
+        ElementKind::AreaBoundary(l) => crate::area_ui::boundary_props(ui, state, l),
+        ElementKind::Area(a) => crate::area_ui::area_props(ui, state, id, a),
         ElementKind::PropertyLine(l) => property_line_props(ui, state, id, l),
         ElementKind::Text(note) => text_props(ui, state, id, note),
         ElementKind::LevelMark(m) => crate::level_mark_ui::props(ui, state, id, m),
@@ -1295,6 +1297,7 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
             crate::actions::run_command(state, cc_engine::commands::modify::ElementsPin { ids: vec![id.0], pinned });
         }
     });
+    crate::parameters_dialog::value_rows(ui, state, crate::parameters_dialog::Owner::Element(id), category);
     // Its tag in the active view (moved, turned, retyped, hidden, reset there).
     crate::tag_type_ui::element_section(ui, state, &el);
     crate::phases_dialog::element_rows(ui, state, &el);
@@ -1524,6 +1527,14 @@ pub fn field_label(field: cc_core::ScheduleField) -> String {
     crate::i18n::tr(field.key_in(format::system()))
 }
 
+/// [`field_label`], where a project parameter's field is named as the parameter.
+pub fn field_name(project: &cc_core::Project, field: cc_core::ScheduleField) -> String {
+    match field.parameter().and_then(|id| project.parameter(id)) {
+        Some(p) => p.name.clone(),
+        None => field_label(field),
+    }
+}
+
 /// Drag value for a slope stored as rise over run, shown and typed in the
 /// project's slope unit (`8,3 %`, `4,76°`, `6:12`; a typed unit or ratio
 /// overrides it, see [`format::parse_slope`]).
@@ -1664,6 +1675,28 @@ pub fn param_editor(
 /// the field then shows the model's value in place of the text being typed
 /// (issue 319: `1` read `5`, `0.9` over `0.80` gave `0.9.80`). Dragging
 /// still changes the value as it moves.
+/// Drag value for an area stored in square metres, shown and typed in the
+/// project's area unit (another unit's symbol may be typed).
+pub fn area_drag(value: &mut f64) -> DragValue<'_> {
+    let (units, comma) = format::current();
+    let parse_units = units.clone();
+    number_drag(value)
+        .speed(0.05)
+        .custom_formatter(move |v, _| format::area_with(&units, comma, v))
+        .custom_parser(move |s| format::parse_area_with(&parse_units, s))
+}
+
+/// Drag value for a volume stored in cubic metres, shown and typed in the
+/// project's volume unit (see [`area_drag`]).
+pub fn volume_drag(value: &mut f64) -> DragValue<'_> {
+    let (units, comma) = format::current();
+    let parse_units = units.clone();
+    number_drag(value)
+        .speed(0.05)
+        .custom_formatter(move |v, _| format::volume_with(&units, comma, v))
+        .custom_parser(move |s| format::parse_volume_with(&parse_units, s))
+}
+
 pub fn number_drag(value: &mut f64) -> DragValue<'_> {
     DragValue::new(value).update_while_editing(false)
 }
@@ -3590,6 +3623,8 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
                     crate::engine_edit::view(state, id, None, |v| v.rebar = on);
                 }
             }
+            // Floor plans can color their rooms by a value.
+            crate::room_colors_ui::rows(ui, state, id);
             // Services plans can label their fittings.
             if view.takes_fitting_tags() {
                 let mut on = view.fitting_tags;
@@ -3645,6 +3680,13 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
                             *analytical = on;
                         }
                     });
+                }
+                // The section box: on fits one around the model when the view has none.
+                let boxed = view.kind.section_box().copied();
+                let mut on = boxed.is_some_and(|b| b.active);
+                let r = row(ui, &t!("prop-section-box"), |ui| crate::table::checkbox(ui, &mut on));
+                if r.on_hover_text(t!("tip-section-box")).changed() {
+                    crate::view3d::set_section_box(state, id, on);
                 }
                 let clicked = row(ui, "", |ui| ui.button(t!("action-zoom-fit")).clicked());
                 if clicked && let Some(v3) = state.view3d.get_mut(&id) {

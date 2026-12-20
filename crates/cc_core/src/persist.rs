@@ -356,6 +356,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 },
             );
             ids.push(id);
@@ -427,6 +428,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         p.elements.insert(id, e);
         let text = to_ron(&p).unwrap();

@@ -185,6 +185,8 @@ impl Command for GltfExport {
         let geom = s.geom_for(id);
         let view = project.view(id).ok_or_else(|| EngineError::not_found("view"))?;
         let draco = self.draco;
+        // A section box cuts away what lies outside it.
+        let geom = &*cc_geom::section_box::shown(geom, view.kind.section_box());
         let out = guard(|| crate::gltf_export::export(project, geom, view, draco))?.map_err(EngineError::invalid)?;
         write(&self.path, &out.bytes)?;
         Ok(json!({

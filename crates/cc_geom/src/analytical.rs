@@ -565,6 +565,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 });
                 ids.push(id);
             };

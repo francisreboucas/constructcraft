@@ -135,7 +135,7 @@ fn target_category(target: TagTarget) -> Category {
 
 /// The `{Field}`s a tag of `target` may write: its name in braces and its
 /// label, the tag keys first, then the target's schedule fields.
-pub fn tag_fields(target: TagTarget) -> Vec<(String, String)> {
+pub fn tag_fields(project: &cc_core::Project, target: TagTarget) -> Vec<(String, String)> {
     let mut out = vec![("Mark".to_string(), tr("col-mark")), ("TypeName".to_string(), t!("tag-field-type-name"))];
     if matches!(target, TagTarget::Column | TagTarget::Beam | TagTarget::Foundation) {
         out.push(("Section".into(), t!("tag-field-section")));
@@ -165,6 +165,13 @@ pub fn tag_fields(target: TagTarget) -> Vec<(String, String)> {
         let Some(name) = serde_json::to_value(f).ok().and_then(|v| v.as_str().map(str::to_string)) else { continue };
         if !out.iter().any(|(k, _)| *k == name) {
             out.push((name, crate::properties::field_label(f)));
+        }
+    }
+    // The project parameters of the category, by name (after the fields a name could hide).
+    let usable = |q: &&cc_core::parameter::ProjectParameter| !q.name.contains(['{', '}']);
+    for q in project.parameters.iter().filter(|q| q.applies_to(target_category(target)) && usable(q)) {
+        if !out.iter().any(|(k, _)| k.eq_ignore_ascii_case(q.name.trim())) {
+            out.push((q.name.trim().to_string(), q.name.trim().to_string()));
         }
     }
     out
@@ -311,7 +318,7 @@ fn tag_sections(ui: &mut Ui, state: &mut AppState, tid: ElementTypeId, target: T
     use cc_core::tag::{MAX_LINES, MAX_PADDING, MAX_SYMBOL_SIZE, MAX_TEXT, MAX_TEXT_SIZE, MIN_TEXT_SIZE};
     let mut s = style.clone();
     let mut edits = Edits::default();
-    let fields = tag_fields(target);
+    let fields = tag_fields(state.project(), target);
     section(ui, "tag-type-target", t!("section-identity"), |ui| {
         readonly_row(ui, &t!("tag-target"), target_label(target));
     });

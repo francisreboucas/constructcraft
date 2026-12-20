@@ -205,6 +205,7 @@ pub fn line_of(e: &Element) -> Option<(DVec2, DVec2)> {
         ElementKind::Beam(b) => Some((b.start, b.end)),
         ElementKind::Grid(g) => Some((g.start, g.end)),
         ElementKind::RoomSeparator(l) => Some((l.start, l.end)),
+        ElementKind::AreaBoundary(l) => Some((l.start, l.end)),
         _ => None,
     }
 }
@@ -215,6 +216,7 @@ fn set_line(e: &mut Element, start: DVec2, end: DVec2) {
         ElementKind::Beam(b) => (b.start, b.end) = (start, end),
         ElementKind::Grid(g) => (g.start, g.end) = (start, end),
         ElementKind::RoomSeparator(l) => (l.start, l.end) = (start, end),
+        ElementKind::AreaBoundary(l) => (l.start, l.end) = (start, end),
         _ => {}
     }
 }
@@ -678,6 +680,7 @@ mod tests {
                         design_option: None,
                         paints: Vec::new(),
                         plugin_data: Default::default(),
+                        params: Default::default(),
                     })
                 })
                 .collect()
@@ -804,6 +807,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         // Split at x = 6: the door (at 8) moves to the second wall at 2.
@@ -950,6 +954,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         let outer = path(&doc.project, ids[1]).unwrap();

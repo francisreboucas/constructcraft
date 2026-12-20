@@ -3,6 +3,7 @@
 
 pub mod analytical;
 pub mod annotate;
+pub mod areas;
 pub mod auto_dimension;
 pub mod bar_marks;
 pub mod bracing;
@@ -47,6 +48,7 @@ pub mod modify;
 pub mod niche;
 pub mod pad;
 pub mod paint;
+pub mod parameters;
 pub mod phases;
 pub mod pile_rebar;
 pub mod piles;
@@ -65,7 +67,9 @@ pub mod region;
 pub mod render;
 pub mod roof_join;
 pub mod roofing;
+pub mod room_colors;
 pub mod schedule;
+pub mod section_box;
 pub mod shaft;
 pub mod sheets;
 pub mod site;
@@ -133,6 +137,7 @@ pub(crate) fn add_element(e: &mut EditCtx, level: LevelId, type_id: ElementTypeI
         design_option: None,
         paints: Vec::new(),
         plugin_data: Default::default(),
+        params: Default::default(),
     };
     if matches!(element.category(), Category::Door | Category::Window) {
         element.mark = e.project().next_mark(element.category());

@@ -281,6 +281,8 @@ pub enum UiCommand {
     SunSettings,
     /// Switch the active 3D view between perspective and orthographic projection.
     ToggleProjection,
+    /// The active 3D view's section box: around the selection, else on or off.
+    SectionBox,
     /// Path trace the active 3D view in the render window.
     Render,
     OverrideGraphics,
@@ -296,6 +298,12 @@ pub enum UiCommand {
     TempReset,
     TempPermanent,
     Phases,
+    /// Make an area plan of the active level and open it.
+    AreaPlan,
+    /// The project's area schemes.
+    AreaSchemes,
+    /// The Project Parameters dialog.
+    ProjectParameters,
     DesignOptions,
     ActiveOption,
     Demolish,
@@ -340,7 +348,7 @@ pub const DEVICE_TOOLS: [cc_core::DeviceKind; 4] = [
 ];
 
 /// Model categories placed by a tool of their own (dimensions and text have their own commands).
-const PLACED: [Category; 29] = [
+const PLACED: [Category; 31] = [
     Category::Wall,
     Category::Door,
     Category::Window,
@@ -355,6 +363,8 @@ const PLACED: [Category; 29] = [
     Category::Sweep,
     Category::Room,
     Category::RoomSeparator,
+    Category::AreaBoundary,
+    Category::Area,
     Category::Component,
     Category::Grid,
     Category::Column,
@@ -550,6 +560,7 @@ impl UiCommand {
             ViewTemplates,
             SunSettings,
             ToggleProjection,
+            SectionBox,
             Render,
             OverrideGraphics,
             HideInView,
@@ -562,6 +573,9 @@ impl UiCommand {
             TempReset,
             TempPermanent,
             Phases,
+            AreaPlan,
+            AreaSchemes,
+            ProjectParameters,
             DesignOptions,
             ActiveOption,
             Demolish,
@@ -786,6 +800,7 @@ impl UiCommand {
             ViewTemplates => Icon::ViewTemplate,
             SunSettings => Icon::Sun,
             ToggleProjection => Icon::Projection,
+            SectionBox => Icon::SectionBox,
             Render => Icon::Render,
             OverrideGraphics => Icon::OverrideGraphics,
             HideInView | TempHide | TempHideCategory | TempPermanent => Icon::Hide,
@@ -794,6 +809,9 @@ impl UiCommand {
             UnhideInView => Icon::Unhide,
             RevealHidden => Icon::RevealHidden,
             Phases => Icon::Phases,
+            AreaPlan => Icon::AreaPlan,
+            AreaSchemes => Icon::Area,
+            ProjectParameters => Icon::ProjectParameters,
             DesignOptions => Icon::DesignOptions,
             ActiveOption => Icon::ActiveOption,
             Demolish => Icon::Demolish,
@@ -1049,6 +1067,7 @@ impl UiCommand {
             ViewTemplates => t!("action-view-templates"),
             SunSettings => t!("action-sun-settings"),
             ToggleProjection => t!("action-toggle-projection"),
+            SectionBox => t!("action-section-box"),
             Render => t!("action-render"),
             OverrideGraphics => t!("action-override-graphics"),
             HideInView => t!("action-hide-in-view"),
@@ -1061,6 +1080,9 @@ impl UiCommand {
             TempReset => t!("action-temp-reset"),
             TempPermanent => t!("action-temp-permanent"),
             Phases => t!("action-phases"),
+            AreaPlan => t!("action-area-plan"),
+            AreaSchemes => t!("dlg-area-schemes"),
+            ProjectParameters => t!("action-project-parameters"),
             DesignOptions => t!("action-design-options"),
             ActiveOption => crate::design_options_ui::active_label(state),
             Demolish => t!("tool-demolish"),
@@ -1317,6 +1339,7 @@ impl UiCommand {
             ViewTemplates => t!("cmd-desc-view-templates"),
             SunSettings => t!("cmd-desc-sun-settings"),
             ToggleProjection => t!("cmd-desc-toggle-projection"),
+            SectionBox => t!("cmd-desc-section-box"),
             Render => t!("cmd-desc-render"),
             OverrideGraphics => t!("cmd-desc-override-graphics"),
             HideInView => t!("cmd-desc-hide-in-view"),
@@ -1329,6 +1352,9 @@ impl UiCommand {
             TempReset => t!("cmd-desc-temp-reset"),
             TempPermanent => t!("cmd-desc-temp-permanent"),
             Phases => t!("cmd-desc-phases"),
+            AreaPlan => t!("cmd-desc-area-plan"),
+            AreaSchemes => t!("cmd-desc-area-schemes"),
+            ProjectParameters => t!("cmd-desc-project-parameters"),
             DesignOptions => t!("cmd-desc-design-options"),
             ActiveOption => t!("hint-active-option"),
             Demolish => t!("cmd-desc-demolish"),
@@ -1538,6 +1564,8 @@ impl UiCommand {
             Place(Category::Sweep) => "sweep_create",
             Place(Category::Room) => "room_create",
             Place(Category::RoomSeparator) => "room_separator_create",
+            Place(Category::AreaBoundary) => "area_boundary_create",
+            Place(Category::Area) => "area_create",
             Place(Category::Grid) => "grid_create",
             Place(Category::Column) => "column_create",
             Place(Category::Beam) => "beam_create",
@@ -1654,6 +1682,7 @@ impl UiCommand {
             ViewTemplates => "template_set",
             SunSettings | ToggleProjection => "view_set",
             Render => "view_render",
+            SectionBox => "section_box_set",
             OverrideGraphics => "element_override_set",
             HideInView | UnhideInView => "element_hide_in_view",
             TempHide | TempIsolate | TempHideCategory | TempIsolateCategory | TempReset | RevealHidden => {
@@ -1661,6 +1690,9 @@ impl UiCommand {
             }
             TempPermanent => "view_temporary_apply",
             Phases => "phase_set",
+            AreaPlan => "area_plan_create",
+            AreaSchemes => "area_schemes_list",
+            ProjectParameters => "parameter_set",
             DesignOptions => "option_set",
             ActiveOption => "option_active_set",
             Demolish => "elements_demolish",
@@ -1778,6 +1810,10 @@ impl UiCommand {
             }
             // Pads grade a terrain of the plan's level.
             Place(Category::Pad) if !actions::terrain_on_level(state) => Some(t!("why-no-terrain")),
+            // Areas and their lines go in the scheme of the active area plan.
+            Place(Category::AreaBoundary | Category::Area) if crate::area_ui::active_scheme(state).is_none() => {
+                Some(t!("why-area-plan"))
+            }
             // Valves go on pipes.
             Place(Category::Valve) if project.elements_of(Category::Pipe).next().is_none() => Some(t!("why-no-pipes")),
             // A project without a ramp, mass, sweep, shaft, terrain, pad, property line, cable tray, valve or wall opening type gets
@@ -1909,7 +1945,7 @@ impl UiCommand {
             Demolish if phase_view(state).is_none() => Some(t!("why-no-phase-view")),
             SunSettings if !active_view_is(state, |v| v.kind.takes_sun()) => Some(t!("why-sun-view")),
             Render if !active_view_is(state, |v| v.kind.takes_render()) => Some(t!("why-render-view")),
-            ToggleProjection if !crate::modify3d::active_3d(state) => Some(t!("why-projection-3d")),
+            ToggleProjection | SectionBox if !crate::modify3d::active_3d(state) => Some(t!("why-projection-3d")),
             ActiveOption if state.project().option_sets.is_empty() => Some(t!("why-no-option-sets")),
             Paint | RemovePaint if !crate::modify3d::active_3d(state) => Some(t!("why-paint-3d")),
             Paint if state.project().materials.is_empty() => Some(t!("why-no-materials")),
@@ -2098,6 +2134,8 @@ fn place_label(category: Category) -> String {
         Category::Sweep => t!("tool-sweep"),
         Category::Room => t!("tool-room"),
         Category::RoomSeparator => t!("tool-room-separator"),
+        Category::AreaBoundary => t!("tool-area-boundary"),
+        Category::Area => t!("tool-area"),
         Category::Grid => t!("tool-grid"),
         Category::Column => t!("tool-column"),
         Category::Beam => t!("tool-beam"),
@@ -2157,6 +2195,8 @@ fn place_description(category: Category) -> String {
         Category::Sweep => t!("cmd-desc-sweep"),
         Category::Room => t!("cmd-desc-room"),
         Category::RoomSeparator => t!("cmd-desc-room-separator"),
+        Category::AreaBoundary => t!("cmd-desc-area-boundary"),
+        Category::Area => t!("cmd-desc-area"),
         Category::Grid => t!("cmd-desc-grid"),
         Category::Column => t!("cmd-desc-column"),
         Category::Beam => t!("cmd-desc-beam"),
@@ -2704,6 +2744,11 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
                 crate::view3d::toggle_projection(state, view);
             }
         }
+        SectionBox => {
+            if let Some(view) = state.active_view {
+                crate::view3d::section_box_command(state, view);
+            }
+        }
         OverrideGraphics => crate::graphics_dialog::open_overrides(state),
         HideInView => actions::hide_in_view(state),
         UnhideInView => actions::unhide_in_view(state),
@@ -2715,6 +2760,9 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         TempReset => actions::temporary(state, "reset"),
         TempPermanent => actions::temporary_permanent(state),
         Phases => crate::phases_dialog::open(state),
+        AreaPlan => crate::area_ui::create_plan(state),
+        AreaSchemes => crate::area_ui::open_schemes(state),
+        ProjectParameters => crate::parameters_dialog::open(state),
         DesignOptions => crate::design_options_ui::open(state),
         // A menu in the ribbon; from the palette, the Design Options dialog.
         ActiveOption => crate::design_options_ui::open(state),

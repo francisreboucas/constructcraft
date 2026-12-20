@@ -277,7 +277,11 @@ pub(crate) fn pick_element(state: &AppState, view_id: ViewId, ray: Ray) -> Optio
         Some(view) => {
             let temporary = state.session.temporary(view_id);
             let mut resolver = cc_views::graphics::Resolver::new(project, geom, view, temporary);
-            geom.pick_where(ray, &mut |e| resolver.style(e).is_some())
+            let mut shown = |e| resolver.style(e).is_some();
+            match view.kind.section_box().filter(|b| b.active && b.is_valid()) {
+                Some(b) => cc_geom::section_box::pick(geom, ray, b, &mut shown),
+                None => geom.pick_where(ray, &mut shown),
+            }
         }
         None => geom.pick(ray, &[]),
     };

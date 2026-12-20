@@ -1553,6 +1553,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         (doc, id)
@@ -2011,6 +2012,7 @@ mod slab_layer_tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             });
             (id, layers)
         })

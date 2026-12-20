@@ -177,6 +177,22 @@ impl Value {
     }
 }
 
+/// A project parameter's value in a schedule, written as its kind says.
+fn parameter_value(kind: cc_core::parameter::ParamType, v: &cc_core::parameter::ParamValue) -> Value {
+    use cc_core::parameter::{ParamType as T, ParamValue as V};
+    match (kind, v) {
+        (_, V::Text(s)) if s.is_empty() => Value::Missing,
+        (_, V::Text(s)) => Value::Text(s.clone()),
+        (_, V::Integer(i)) => Value::Measured(i.to_string(), *i as f64),
+        (_, V::Bool(b)) => Value::Key(if *b { "value-yes" } else { "value-no" }),
+        (T::Length, V::Number(x)) => Value::Length(*x),
+        (T::Area, V::Number(x)) => Value::Area(*x),
+        (T::Volume, V::Number(x)) => Value::Volume(*x),
+        (T::Angle, V::Number(x)) => Value::Measured(format!("{}°", format::number(*x, 2)), *x),
+        (_, V::Number(x)) => Value::Number(*x),
+    }
+}
+
 /// Natural order: numbers numerically (so "10" follows "9"), then text.
 fn natural(a: &str, b: &str) -> Ordering {
     match (a.trim().parse::<f64>(), b.trim().parse::<f64>()) {
@@ -421,6 +437,10 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
     let text = |s: &str| if s.is_empty() { Value::Missing } else { Value::Text(s.to_string()) };
     let room_boundary = geom.rooms.get(&e.id);
     match field {
+        F::Parameter(id) => match (project.parameter(id), project.param_value(e, id)) {
+            (Some(p), Some(v)) => parameter_value(p.kind, v),
+            _ => Value::Missing,
+        },
         F::Mark => text(&e.mark),
         F::Count => Value::Count(1),
         F::Type => text(project.type_name(e.type_id)),
@@ -510,6 +530,7 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
         F::Area => match &e.kind {
             ElementKind::Wall(w) => Value::Area(wall_area(project, e, w, cache)),
             ElementKind::Room(_) => room_boundary.map_or(Value::Missing, |b| Value::Area(polygon::area(b))),
+            ElementKind::Area(_) => geom.areas.get(&e.id).map_or(Value::Missing, |b| Value::Area(polygon::area(b))),
             ElementKind::Foundation(_) => geom.foundations.get(&e.id).map_or(Value::Missing, |g| Value::Area(g.area())),
             // A joined roof counts the part it keeps (within its walls and its partners').
             ElementKind::Roof(r) => {
@@ -525,6 +546,9 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
         },
         F::Perimeter => match &e.kind {
             ElementKind::Room(_) => room_boundary.map_or(Value::Missing, |b| Value::Length(polygon::perimeter(b))),
+            ElementKind::Area(_) => {
+                geom.areas.get(&e.id).map_or(Value::Missing, |b| Value::Length(polygon::perimeter(b)))
+            }
             ElementKind::PropertyLine(l) => Value::Length(l.perimeter()),
             _ => e.sketch().map_or(Value::Missing, |s| Value::Length(polygon::perimeter(s))),
         },
@@ -741,10 +765,16 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
         | F::BaseFinishLength => finish_value(project, geom, e, field),
         F::Number => match &e.kind {
             ElementKind::Room(r) => text(&r.number),
+            ElementKind::Area(a) => text(&a.number),
             _ => Value::Missing,
         },
         F::Name => match &e.kind {
             ElementKind::Room(r) => text(&r.name),
+            ElementKind::Area(a) => text(&a.name),
+            _ => Value::Missing,
+        },
+        F::AreaScheme => match &e.kind {
+            ElementKind::Area(a) => project.area_scheme(a.scheme).map_or(Value::Missing, |s| text(&s.name)),
             _ => Value::Missing,
         },
         F::Risers | F::RiserHeight | F::Run => match &e.kind {
@@ -963,7 +993,20 @@ pub fn schedule_where(
         (Some(field), Some(format)) => format.total.unwrap_or_else(|| summable(*field)),
         _ => false,
     };
-    let total_text = |i: usize, sum: f64| fields.get(i).map_or_else(String::new, |f| format_total(*f, sum));
+    let total_text = |i: usize, sum: f64| {
+        fields.get(i).map_or_else(String::new, |f| match f.parameter().and_then(|id| project.parameter(id)) {
+            // A project parameter's total is written as its values are.
+            Some(p) => {
+                use cc_core::parameter::{ParamType, ParamValue};
+                let v = match p.kind {
+                    ParamType::Integer => ParamValue::Integer(sum.round() as i64),
+                    _ => ParamValue::Number(sum),
+                };
+                parameter_value(p.kind, &v).cell().raw().to_string()
+            }
+            None => format_total(*f, sum),
+        })
+    };
 
     // The rows: one per element, or one per run of elements alike in every sorting level.
     let mut items: Vec<Item> = Vec::new();
@@ -1107,7 +1150,12 @@ pub fn schedule_where(
         caption: None,
         titles: shown
             .iter()
-            .map(|&i| formats.get(i).and_then(|f| f.heading.clone()).filter(|h| !h.trim().is_empty()))
+            .map(|&i| {
+                let own = formats.get(i).and_then(|f| f.heading.clone()).filter(|h| !h.trim().is_empty());
+                // A project parameter's column is headed by its name.
+                let param = || fields.get(i)?.parameter().and_then(|id| project.parameter(id)).map(|p| p.name.clone());
+                own.or_else(param)
+            })
             .collect(),
         align: shown.iter().map(|&i| formats.get(i).map(|f| f.align).unwrap_or_default()).collect(),
         appearance: def.appearance.clone(),

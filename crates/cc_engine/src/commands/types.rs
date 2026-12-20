@@ -198,6 +198,11 @@ pub struct TypeSet {
     /// clears it), `color` and `background` (`[r, g, b]`, 0–255).
     #[serde(default)]
     pub coarse_fill: Option<CoarseFill>,
+    /// Values of project parameters to change, by parameter name or id
+    /// (`null` removes a value; see `parameters_list`): text, a whole number,
+    /// a number (meters, m², m³ or degrees for measures) or true/false.
+    #[serde(default)]
+    pub parameters: Option<serde_json::Map<String, Value>>,
 }
 
 /// How the cut of a layered type is filled at the coarse detail level.
@@ -281,7 +286,15 @@ impl Command for TypeSet {
         if data.as_ref().is_some_and(|d| std::mem::discriminant(d) != std::mem::discriminant(&ty.data)) {
             return Err(EngineError::invalid("params cannot change the type's category"));
         }
+        if self.info.as_ref().and_then(Value::as_object).is_some_and(|o| o.contains_key("params")) {
+            return Err(EngineError::invalid("set project parameters with `parameters`, not in `info`"));
+        }
         let mut info = self.info.as_ref().map(|patch| patch_value(&ty.info, patch)).transpose()?;
+        if let Some(patch) = &self.parameters {
+            let mut i = info.unwrap_or_else(|| ty.info.clone());
+            i.params = super::parameters::patch_values(p, ty.category(), true, &ty.info.params, patch)?;
+            info = Some(i);
+        }
         if let Some(arg) = &self.coarse_fill {
             let probe = ElementType { data: data.clone().unwrap_or_else(|| ty.data.clone()), ..ty.clone() };
             if !probe.takes_coarse_fill() {
