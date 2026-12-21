@@ -608,7 +608,14 @@ fn connection_pieces(
 }
 
 /// A mesh as it cuts and shows (see [`draw_plan`]), hiding nothing.
-fn draw_mesh(d: &mut Drawing2D, faces: &[Vec<DVec3>], smooth: &[bool], cut_z: f64, ceiling: bool, id: ElementId) {
+pub(crate) fn draw_mesh(
+    d: &mut Drawing2D,
+    faces: &[Vec<DVec3>],
+    smooth: &[bool],
+    cut_z: f64,
+    ceiling: bool,
+    id: ElementId,
+) {
     draw_plan(d, &cc_geom::mesh_plan(faces, smooth, cut_z), ceiling, id, None);
 }
 
@@ -1516,6 +1523,17 @@ fn draw_curtain(
     for p in &c.panels {
         let Some(cell) = c.layout.panels.get(p.cell) else { continue };
         match &cell.panel {
+            // Fine plans show the pane's thickness, in thin lines where cut.
+            CurtainPanel::Glass { thickness, .. } if detail == DetailLevel::Fine && *thickness > 1e-4 => {
+                let (_, n) = p.frame();
+                let t = n * (thickness * 0.5);
+                let style = match state(p.z) {
+                    Some(LineStyle::Cut) => LineStyle::Thin,
+                    Some(style) => style,
+                    None => continue,
+                };
+                d.polyline(&[p.start - t, p.end - t, p.end + t, p.start + t], true, style, id);
+            }
             CurtainPanel::Glass { .. } => {
                 if let Some(style) = state(p.z) {
                     d.line(p.start, p.end, style, id);
@@ -1592,10 +1610,16 @@ fn draw_openings(
         }
         let width = o.u1 - o.u0;
         let side = if host.flip_facing { -1.0 } else { 1.0 };
+        // Fine plans draw doors and windows the plan cuts from their pieces (issue 588).
+        let fine = detail == DetailLevel::Fine && !ceiling;
         match e.kind {
             ElementKind::Door(_) if !ceiling => {
                 // A swing per leaf: a double door's two meet in the middle.
                 let hinges = opening.map(|o| o.door_operation).unwrap_or_default().hinges();
+                let leaves = crate::fine_openings::Swing { hinges, flip_hand: host.flip_hand, side };
+                if fine && crate::fine_openings::draw(d, project, geom, (g, o, e), Some(leaves), (cut_z, scale)) {
+                    continue;
+                }
                 let leaf = width / hinges.len().max(1) as f64;
                 for &(at, toward) in hinges {
                     let (at, toward) = if host.flip_hand { (1.0 - at, -toward) } else { (at, toward) };
@@ -1615,15 +1639,19 @@ fn draw_openings(
                     }
                     continue;
                 }
-                if operation == cc_core::WindowOperation::Sliding {
-                    // Two panels on their tracks, overlapping in the middle.
-                    let (mid, lap) = ((o.u0 + o.u1) * 0.5, SLIDING_LAP.min(width / 4.0));
-                    let (first, second) = if host.flip_hand { (0.02, -0.02) } else { (-0.02, 0.02) };
-                    d.polyline(&g.path(o.u0, mid + lap, first), false, LineStyle::Thin, id);
-                    d.polyline(&g.path(mid - lap, o.u1, second), false, LineStyle::Thin, id);
-                } else {
-                    for v in [-0.01, 0.01] {
-                        d.polyline(&g.path(o.u0, o.u1, v), false, LineStyle::Thin, id);
+                // Drawn from its pieces, the swings below still show how it opens.
+                let pieces = fine && crate::fine_openings::draw(d, project, geom, (g, o, e), None, (cut_z, scale));
+                if !pieces {
+                    if operation == cc_core::WindowOperation::Sliding {
+                        // Two panels on their tracks, overlapping in the middle.
+                        let (mid, lap) = ((o.u0 + o.u1) * 0.5, SLIDING_LAP.min(width / 4.0));
+                        let (first, second) = if host.flip_hand { (0.02, -0.02) } else { (-0.02, 0.02) };
+                        d.polyline(&g.path(o.u0, mid + lap, first), false, LineStyle::Thin, id);
+                        d.polyline(&g.path(mid - lap, o.u1, second), false, LineStyle::Thin, id);
+                    } else {
+                        for v in [-0.01, 0.01] {
+                            d.polyline(&g.path(o.u0, o.u1, v), false, LineStyle::Thin, id);
+                        }
                     }
                 }
                 if ceiling {
@@ -1667,7 +1695,7 @@ const SLIDING_LAP: f64 = 0.05;
 /// wall's face on `side`, square to the wall at `center_u` (an arc wall's
 /// chord), and the arc (in style `arc`: windows dash it) its free end runs
 /// back to the wall `toward` the opening's other end (+1 along the wall).
-fn swing(
+pub(crate) fn swing(
     d: &mut Drawing2D,
     g: &WallGeom,
     center_u: f64,
