@@ -97,6 +97,7 @@ pub mod wall_profile;
 pub mod wall_rebar;
 pub(crate) mod wall_slant;
 pub(crate) mod wall_spline;
+pub mod zones;
 
 use crate::error::{EngineError, Result};
 use crate::session::Session;

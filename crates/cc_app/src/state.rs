@@ -109,6 +109,7 @@ pub struct Dialogs {
     pub templates: Option<crate::graphics_dialog::TemplateManager>,
     /// Phases, phase filters and phase graphics.
     pub phases: Option<crate::phases_dialog::PhasesDialog>,
+    pub zones: Option<crate::zones_ui::ZonesDialog>,
     pub revisions: Option<crate::revisions_ui::RevisionsDialog>,
     /// The room colors of a floor plan.
     pub room_colors: Option<crate::room_colors_ui::RoomColorsDialog>,

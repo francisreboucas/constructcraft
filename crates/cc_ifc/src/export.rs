@@ -359,6 +359,7 @@ impl<'a> Exporter<'a> {
         let fittings = self.write_fittings();
         self.write_systems(&fittings);
         self.write_spaces();
+        self.write_zones();
         self.write_phasing(project_id);
         self.write_design_options();
         self.write_parameters();
@@ -512,6 +513,26 @@ impl<'a> Exporter<'a> {
         for (level, spaces) in by_storey {
             let Some(&(storey, _)) = self.storeys.get(&level) else { continue };
             self.aggregate(&format!("agg-spaces-{level}"), storey, spaces);
+        }
+    }
+
+    /// Zones of rooms as `IfcZone`s grouping their spaces.
+    fn write_zones(&mut self) {
+        let project = self.project;
+        for z in &project.zones {
+            let members: Vec<Id> =
+                project.zone_rooms(z.id).into_iter().filter_map(|r| self.products.get(&r).copied()).collect();
+            if members.is_empty() {
+                continue;
+            }
+            let n = Value::Null;
+            let gid = self.guid(&format!("zone-{}", z.id.0));
+            let zone = self.w.add(
+                "IFCZONE",
+                args![gid, n.clone(), z.name.as_str(), opt_str(&z.description), n.clone(), opt_str(&z.number)],
+            );
+            let gid = self.guid(&format!("zone-rel-{}", z.id.0));
+            self.w.add("IFCRELASSIGNSTOGROUP", args![gid, n.clone(), n.clone(), n.clone(), members, n.clone(), zone]);
         }
     }
 

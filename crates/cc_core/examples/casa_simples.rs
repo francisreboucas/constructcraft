@@ -163,6 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 name: name.into(),
                 height: 3.0,
                 finishes: Default::default(),
+                zone: None,
             };
             add(e, room_t, "", ElementKind::Room(room));
         }

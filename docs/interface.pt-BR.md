@@ -359,6 +359,10 @@ Espaços abertos entre si, sem parede entre eles (um hall aberto para o corredor
 - Uma linha de separação delimita ambientes exatamente como uma parede que delimita ambientes: o ambiente de cada lado para nela, e os ambientes a acompanham quando ela é movida, aparada, estendida, arrastada por uma ponta ou apagada. Uma linha que não chega à parede não delimita nada.
 - Ela não tem altura nem corpo: as plantas do seu nível a desenham como uma linha fina; vistas 3D, cortes, elevações e exportações dos sólidos do modelo não a mostram. A sua categoria, *Linhas de separação de ambientes*, pode ser ocultada ou ter o traço alterado nos gráficos da vista.
 
+## Zonas
+
+*Gerenciar → Zonas* agrupa os ambientes em zonas (social e íntima, um compartimento de incêndio, uma zona de ventilação…), cada uma com cor, nome, número e descrição; a área e o volume da zona são os dos seus ambientes. *Adicionar zona* cria uma com os ambientes selecionados, *Pôr … na zona* e *Tirar … da zona* movem os ambientes selecionados, e o X exclui uma zona (os ambientes ficam). Um ambiente pertence a uma zona no máximo: as suas propriedades têm a linha *Zona*. As tabelas de ambientes têm a coluna *Zona* (`RoomZone`), e a exportação IFC escreve cada zona com ambientes como uma `IfcZone` que agrupa os seus espaços. OK mantém as alterações, Cancelar as desfaz.
+
 ## Cores dos ambientes
 
 - **Cores dos ambientes** (nas propriedades de uma planta de piso) preenche os ambientes fechados da planta por um valor deles: *Nome*, *Número*, *Comentários* ou *Área* (faixas de área, de 10 m² cada por padrão). Ambientes com o mesmo valor têm a mesma cor; nomes e números são comparados sem diferenciar maiúsculas. Os preenchimentos ficam sob as paredes, portas e o resto das linhas, e saem na impressão e nas exportações da planta. *Nenhuma* os desliga.

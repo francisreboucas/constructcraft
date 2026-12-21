@@ -88,6 +88,9 @@ pub struct Project {
     /// Construction phases, in time order (see [`crate::phase`]).
     #[serde(default)]
     pub phases: Vec<crate::Phase>,
+    /// Zones of rooms (see [`crate::zone`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zones: Vec<crate::zone::Zone>,
     /// The project's revisions, in sequence (see [`crate::revision`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revisions: Vec<crate::revision::Revision>,
@@ -203,6 +206,7 @@ impl Project {
             filters: BTreeMap::new(),
             templates: BTreeMap::new(),
             phases: Vec::new(),
+            zones: Vec::new(),
             revisions: Vec::new(),
             revision_numbering: Default::default(),
             global_params: Vec::new(),
@@ -1174,6 +1178,7 @@ impl Project {
             filters,
             templates,
             phases,
+            zones,
             revisions,
             revision_numbering,
             global_params,
@@ -1213,6 +1218,7 @@ impl Project {
             filters: filters.clone(),
             templates: templates.clone(),
             phases: phases.clone(),
+            zones: zones.clone(),
             revisions: revisions.clone(),
             revision_numbering: *revision_numbering,
             global_params: global_params.clone(),
@@ -1265,6 +1271,7 @@ impl Project {
         let build_ups = self.finish_types.values().filter_map(|d| d.build_up.as_ref().map(|b| b.id.0));
         let finish_schemes = self.finish_schemes.keys().map(|k| k.0);
         let option_sets = self.option_sets.iter().map(|s| s.id.0);
+        let zones = self.zones.iter().map(|z| z.id.0);
         let revisions = self.revisions.iter().map(|r| r.id.0);
         let globals = self.global_params.iter().map(|g| g.id.0);
         let area_schemes = self.area_schemes.iter().map(|s| s.id.0);
@@ -1289,6 +1296,7 @@ impl Project {
             .chain(build_ups)
             .chain(finish_schemes)
             .chain(option_sets)
+            .chain(zones)
             .chain(revisions)
             .chain(globals)
             .chain(area_schemes)

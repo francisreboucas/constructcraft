@@ -37,6 +37,7 @@ pub fn show(ctx: &Context, state: &mut AppState) {
     crate::lps_cabling_ui::show(ctx, state);
     crate::graphics_dialog::show(ctx, state);
     crate::phases_dialog::show(ctx, state);
+    crate::zones_ui::show(ctx, state);
     crate::revisions_ui::show(ctx, state);
     crate::room_colors_ui::show(ctx, state);
     crate::area_ui::show_schemes(ctx, state);

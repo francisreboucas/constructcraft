@@ -786,6 +786,9 @@ pub struct RoomCreate {
     /// Upper limit above the level (default: the level's height).
     #[serde(default)]
     pub height: Option<f64>,
+    /// The zone it belongs to: id, name or number (default: none).
+    #[serde(default)]
+    pub zone: Option<Ref>,
 }
 
 impl Command for RoomCreate {
@@ -808,7 +811,8 @@ impl Command for RoomCreate {
         });
         let height = positive(self.height.unwrap_or_else(|| p.level_height(level, p.defaults().story)), "height")?;
         let name = self.name.unwrap_or_else(|| t!("room-default-name"));
-        let room = Room { position, number, name, height, finishes: Default::default() };
+        let zone = self.zone.as_ref().map(|z| super::zones::zone(p, z)).transpose()?;
+        let room = Room { position, number, name, height, finishes: Default::default(), zone };
         create(s, t!("tx-create-room"), level, Category::Room, None, ElementKind::Room(room))
     }
 }

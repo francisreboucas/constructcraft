@@ -1336,6 +1336,38 @@ fn graphics_dialog_snapshots() {
     results.unwrap();
 }
 
+/// The Zones dialog makes a zone of the selected rooms; Cancel undoes it.
+#[test]
+fn zones_dialog_makes_a_zone_of_the_selected_rooms() {
+    let mut state = sample_state();
+    let rooms: Vec<cc_core::ElementId> = state
+        .project()
+        .elements
+        .values()
+        .filter(|e| matches!(e.kind, cc_core::ElementKind::Room(_)))
+        .map(|e| e.id)
+        .take(2)
+        .collect();
+    assert_eq!(rooms.len(), 2, "the sample has rooms");
+    state.selection = rooms.iter().copied().collect();
+    let depth = state.session.doc.undo_depth();
+    crate::zones_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(960.0, 640.0), egui::Theme::Light, |ui, state| {
+        crate::zones_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("zone-add")).click();
+    harness.run();
+    let p = harness.state().project();
+    assert_eq!(p.zones.len(), 1);
+    assert_eq!(p.zone_rooms(p.zones[0].id).len(), 2);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().project().zones.is_empty());
+    assert!(harness.state().project().room_zone(rooms[0]).is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+}
+
 /// The Revisions dialog adds revisions, numbers them by letters and
 /// issues one in one undo step; Cancel undoes it all.
 #[test]
@@ -5940,6 +5972,7 @@ fn every_dialog_keeps_its_body_inside() {
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
+        ("zones".into(), Box::new(crate::zones_ui::open)),
         ("revisions".into(), Box::new(crate::revisions_ui::open)),
         (
             "room colors".into(),

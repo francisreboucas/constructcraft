@@ -132,6 +132,8 @@ fn patched(
             patch_variant(kind, &super::revisions::normalize_patch(p, patch)?)?
         }
         // A pile's length stands for its toe; a pile cap's piles follow their cap.
+        // The zone may be given by id, name or number.
+        kind @ cc_core::ElementKind::Room(_) => patch_variant(kind, &super::zones::normalize_patch(p, patch)?)?,
         kind @ cc_core::ElementKind::Pile(_) => patch_variant(kind, &super::piles::normalize_patch(element, patch)?)?,
         kind => patch_variant(kind, patch)?,
     };

@@ -149,6 +149,7 @@ mod wall_opening;
 mod wall_profiles;
 mod wall_rebar;
 mod window_operation;
+mod zones;
 
 /// Every `.rs` file of `tests/` is declared above, so none is skipped.
 #[test]

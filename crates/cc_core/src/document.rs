@@ -33,6 +33,7 @@ struct Settings {
     finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
     finish_measurement: crate::finish::FinishMeasurement,
     option_sets: Vec<crate::OptionSet>,
+    zones: Vec<crate::zone::Zone>,
     revisions: Vec<crate::revision::Revision>,
     revision_numbering: crate::revision::RevisionNumbering,
     global_params: Vec<crate::global_param::GlobalParam>,
@@ -70,6 +71,7 @@ impl Settings {
             finish_surfaces: p.finish_surfaces.clone(),
             finish_measurement: p.finish_measurement.clone(),
             option_sets: p.option_sets.clone(),
+            zones: p.zones.clone(),
             revisions: p.revisions.clone(),
             revision_numbering: p.revision_numbering,
             global_params: p.global_params.clone(),
@@ -106,6 +108,7 @@ impl Settings {
         p.finish_surfaces = self.finish_surfaces;
         p.finish_measurement = self.finish_measurement;
         p.option_sets = self.option_sets;
+        p.zones = self.zones;
         p.revisions = self.revisions;
         p.revision_numbering = self.revision_numbering;
         p.global_params = self.global_params;
@@ -1268,6 +1271,12 @@ impl<'a> EditCtx<'a> {
     pub fn option_sets_mut(&mut self) -> &mut Vec<crate::OptionSet> {
         self.touch_settings();
         &mut self.project.option_sets
+    }
+
+    /// The project's zones (see [`crate::zone`]).
+    pub fn zones_mut(&mut self) -> &mut Vec<crate::zone::Zone> {
+        self.touch_settings();
+        &mut self.project.zones
     }
 
     /// The project's revisions (see [`crate::revision`]).

@@ -2072,6 +2072,7 @@ mod tests {
                 name: "D".into(),
                 height: 3.0,
                 finishes: Default::default(),
+                zone: None,
             };
             let room = add(e, room_t, ElementKind::Room(room));
             (arc, door, room)

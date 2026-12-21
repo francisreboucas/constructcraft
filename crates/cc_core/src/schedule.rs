@@ -79,6 +79,8 @@ pub enum ScheduleField {
     PhaseCreated,
     /// The phase the element is demolished in.
     PhaseDemolished,
+    /// The zone of a room.
+    RoomZone,
     /// Gross floor area of a mass: the sum of its mass floors.
     FloorArea,
     /// Number of tiles on a roof.
@@ -210,6 +212,7 @@ impl ScheduleField {
             ScheduleField::DrainUnits => "col-drain-units",
             ScheduleField::PhaseCreated => "col-phase-created",
             ScheduleField::PhaseDemolished => "col-phase-demolished",
+            ScheduleField::RoomZone => "col-zone",
             ScheduleField::FloorArea => "col-floor-area",
             ScheduleField::FloorCount => "col-floor-count",
             ScheduleField::TileCount => "col-tile-count",
@@ -370,6 +373,7 @@ impl ScheduleField {
                     F::Comments,
                     F::PhaseCreated,
                     F::PhaseDemolished,
+                    F::RoomZone,
                     F::FloorFinishName,
                     F::WallFinishName,
                     F::CeilingFinishName,

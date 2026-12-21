@@ -1686,7 +1686,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
 fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::*;
     group(ui, t!("group-project"), |ui| {
-        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters, GlobalParams])
+        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters, GlobalParams, Zones])
     });
     // The project's definitions; line styles, tag types and the pipe catalog also open from launchers.
     group(ui, t!("group-standards"), |ui| {

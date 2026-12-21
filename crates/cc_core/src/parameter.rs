@@ -329,6 +329,7 @@ mod tests {
             name: "R".into(),
             height: 2.5,
             finishes: Default::default(),
+            zone: None,
         };
         let door = add(&mut p, Category::Room, crate::ElementKind::Room(room));
         let e = p.elements.get_mut(&wall).unwrap();
