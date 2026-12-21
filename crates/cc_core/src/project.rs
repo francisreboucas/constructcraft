@@ -147,6 +147,12 @@ pub struct Project {
     /// Parameters the project adds to elements and types (see [`crate::parameter`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parameters: Vec<crate::parameter::ProjectParameter>,
+    /// Clash tests and what their runs found (see [`crate::clash`]; tracked as settings).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clash_tests: Vec<crate::clash::ClashTest>,
+    /// Linked models (see [`crate::link`]; tracked as settings).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::link::ModelLink>,
     /// How the project browser groups the views (see [`crate::browser`]).
     #[serde(default, skip_serializing_if = "crate::browser::BrowserOrganization::is_default")]
     pub browser: crate::browser::BrowserOrganization,
@@ -224,6 +230,8 @@ impl Project {
             finish_measurement: Default::default(),
             option_sets: Vec::new(),
             parameters: Vec::new(),
+            clash_tests: Vec::new(),
+            links: Vec::new(),
             browser: Default::default(),
             bar_marking: Default::default(),
             sun_presets: Vec::new(),
@@ -1190,6 +1198,8 @@ impl Project {
             fill_patterns,
             option_sets,
             parameters,
+            clash_tests,
+            links,
             browser,
             bar_marking,
             profiles,
@@ -1230,6 +1240,8 @@ impl Project {
             fill_patterns: fill_patterns.clone(),
             option_sets: option_sets.clone(),
             parameters: parameters.clone(),
+            clash_tests: clash_tests.clone(),
+            links: links.clone(),
             browser: browser.clone(),
             bar_marking: bar_marking.clone(),
             profiles: profiles.clone(),
@@ -1278,6 +1290,8 @@ impl Project {
         let options = self.option_sets.iter().flat_map(|s| s.options.iter().map(|o| o.id.0));
         let schemes = self.browser.schemes.iter().map(|s| s.id.0);
         let parameters = self.parameters.iter().map(|p| p.id.0);
+        let clash_tests = self.clash_tests.iter().map(|t| t.id.0);
+        let links = self.links.iter().map(|l| l.id.0);
         levels
             .chain(phases)
             .chain(types)
@@ -1303,6 +1317,8 @@ impl Project {
             .chain(options)
             .chain(schemes)
             .chain(parameters)
+            .chain(clash_tests)
+            .chain(links)
             .max()
             .unwrap_or(0)
     }

@@ -265,7 +265,7 @@ impl<'a> Exporter<'a> {
             project,
             geom,
             // Ids of derived objects (relationships, openings…) hash the project id with a tag.
-            seed: if info.uid.is_nil() { format!("{}\u{1f}{}", info.number, info.name) } else { info.uid.to_string() },
+            seed: crate::guid::project_seed(info),
             origin3,
             origin2,
             dir_z,

@@ -1251,8 +1251,8 @@ fn command_buttons(ui: &mut Ui, state: &mut AppState, list: &[UiCommand]) {
 /// detail components, title blocks) loaded or made. Exports live in File.
 fn insert_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::{
-        ComponentLibrary, CreateDetailComponent, ImportCad, ImportGltf, ImportIfc, ImportImage, ImportObj, ImportSkp,
-        LoadComponent, NewComponent, NewTitleBlock,
+        ClashDetection, ComponentLibrary, CreateDetailComponent, ImportCad, ImportGltf, ImportIfc, ImportImage,
+        ImportObj, ImportSkp, LinkedModels, LoadComponent, NewComponent, NewTitleBlock,
     };
     let imports = [
         ImportIfc,
@@ -1273,6 +1273,7 @@ fn insert_tab(ui: &mut Ui, state: &mut AppState) {
         // Editing a component is in Modify, with one selected.
         labelled(ui, state, &[&[NewComponent, CreateDetailComponent, NewTitleBlock]]);
     });
+    group(ui, t!("group-coordination"), |ui| command_buttons(ui, state, &[LinkedModels, ClashDetection]));
 }
 
 fn place(category: Category) -> UiCommand {

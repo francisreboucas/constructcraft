@@ -1060,6 +1060,8 @@ impl Project {
         }
         repairs += self.repair_phases();
         repairs += self.repair_parameters();
+        repairs += self.repair_clash_tests();
+        repairs += self.repair_links();
         repairs += self.repair_zones();
         repairs += self.repair_revisions();
         repairs += self.repair_options();

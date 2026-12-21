@@ -1491,6 +1491,89 @@ fn area_plans_open_and_take_the_area_tools() {
     harness.get_by_label(&scheme_name);
 }
 
+/// The Clash Detection dialog makes a test, runs it, lists the clash of a
+/// pipe through a wall and shows it: the dialog closes keeping its edits
+/// (the test made, its sets and its run), with the two elements selected.
+#[test]
+fn clash_dialog_runs_a_test_and_shows_a_clash() {
+    let mut state = sample_state();
+    let level = state.project().levels[0].id.0;
+    let args = serde_json::json!({"level": level, "start": [100, 100], "end": [106, 100], "height": 3.0});
+    let wall = cc_core::ElementId(state.session.execute("wall_create", args).unwrap()["id"].as_u64().unwrap());
+    let args = serde_json::json!({"level": level, "start": [103, 98], "end": [103, 102], "offset": 1.0});
+    let pipe = cc_core::ElementId(state.session.execute("pipe_create", args).unwrap()["id"].as_u64().unwrap());
+    let depth = state.session.doc.undo_depth();
+    crate::clash_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1200.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::clash_ui::show(ui.ctx(), state)
+    });
+    harness.get_by_label(&t!("clash-test-add")).click();
+    harness.run();
+    let id = harness.state().project().clash_tests[0].id;
+    // Only pipes against walls: the sample house has walls that cross nothing else.
+    let set = |s: &mut AppState| {
+        let command = cc_engine::commands::clash::ClashTestSet {
+            test: cc_engine::Ref::Id(id.0),
+            a: Some(vec!["pipe".into()]),
+            b: Some(vec!["wall".into()]),
+            ..Default::default()
+        };
+        s.session.run(command).unwrap();
+    };
+    set(harness.state_mut());
+    harness.run();
+    harness.get_by_label(&t!("clash-run")).click();
+    harness.run();
+    let test = harness.state().project().clash_test(id).unwrap().clone();
+    assert_eq!(test.clashes.len(), 1);
+    assert!(test.clashes[0].is_pair(wall, pipe));
+    harness.get_by_label(&t!("clash-show")).click();
+    harness.run();
+    let state = harness.state();
+    assert!(state.dialogs.clash.is_none());
+    assert_eq!(state.selection, [wall, pipe].into_iter().collect());
+    assert_eq!(state.session.doc.undo_depth(), depth + 3);
+}
+
+/// A project saved to a file, to link (one wall along X from the origin).
+fn linked_project(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("cc_app_links_{tag}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("structure.ccad");
+    let mut other = cc_engine::Session::default();
+    other.execute("wall_create", serde_json::json!({"start": [0, 0], "end": [4, 0]})).unwrap();
+    other.execute("project_save", serde_json::json!({"path": path})).unwrap();
+    path
+}
+
+/// The Linked Models dialog lists a link read from its file and removes
+/// it; Cancel puts it back, with the undo depth as it was.
+#[test]
+fn links_dialog_lists_and_removes_a_link() {
+    let mut state = sample_state();
+    let path = linked_project("dialog");
+    state.session.execute("link_add", serde_json::json!({"path": path, "offset": [50, 0, 0]})).unwrap();
+    assert!(!state.session.geometry().linked_solids().is_empty());
+    let depth = state.session.doc.undo_depth();
+    crate::links_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1200.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::links_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("links-reload")).click();
+    harness.run();
+    harness.get_by_label(&t!("links-remove", "name" => "structure")).click();
+    harness.run();
+    assert!(harness.state().project().links.is_empty());
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    let state = harness.state();
+    assert!(state.dialogs.links.is_none());
+    assert_eq!(state.project().links.len(), 1);
+    assert_eq!(state.session.doc.undo_depth(), depth);
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
 /// The Project Parameters dialog adds a parameter for the categories of
 /// the selection (Cancel takes it away, OK keeps it as one undo step), and
 /// the properties of a wall then show it and set its value.
@@ -5990,6 +6073,28 @@ fn every_dialog_keeps_its_body_inside() {
         ),
         ("area-schemes".into(), Box::new(crate::area_ui::open_schemes)),
         ("project parameters".into(), Box::new(crate::parameters_dialog::open)),
+        (
+            "clash detection".into(),
+            Box::new(|s| {
+                let name = "A clash test with a rather long name to show in the list";
+                s.session.execute("clash_test_create", serde_json::json!({"name": name})).unwrap();
+                s.session.execute("clash_test_run", serde_json::json!({"test": name})).unwrap();
+                crate::clash_ui::open(s);
+            }),
+        ),
+        (
+            "linked models".into(),
+            Box::new(|s| {
+                let path = linked_project("every");
+                let name = "A linked model with a rather long name to show in the list";
+                s.session.execute("link_add", serde_json::json!({"path": path, "name": name})).unwrap();
+                s.session.execute("link_add", serde_json::json!({"path": path, "name": "Gone"})).unwrap();
+                // A file that is not there any more: the row says it was not read.
+                std::fs::remove_file(&path).unwrap();
+                s.session.reload_links();
+                crate::links_ui::open(s);
+            }),
+        ),
         ("filters".into(), Box::new(crate::graphics_dialog::open_filters)),
         ("view templates".into(), Box::new(crate::graphics_dialog::open_templates)),
         ("new project".into(), Box::new(crate::new_project_dialog::open)),

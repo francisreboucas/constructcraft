@@ -39,6 +39,8 @@ struct Settings {
     global_params: Vec<crate::global_param::GlobalParam>,
     area_schemes: Vec<crate::area::AreaScheme>,
     parameters: Vec<crate::parameter::ProjectParameter>,
+    clash_tests: Vec<crate::clash::ClashTest>,
+    links: Vec<crate::link::ModelLink>,
     browser: crate::browser::BrowserOrganization,
     bar_marking: crate::bar_marks::BarMarking,
     sun_presets: Vec<crate::sun::SunPreset>,
@@ -77,6 +79,8 @@ impl Settings {
             global_params: p.global_params.clone(),
             area_schemes: p.area_schemes.clone(),
             parameters: p.parameters.clone(),
+            clash_tests: p.clash_tests.clone(),
+            links: p.links.clone(),
             browser: p.browser.clone(),
             bar_marking: p.bar_marking.clone(),
             sun_presets: p.sun_presets.clone(),
@@ -114,6 +118,8 @@ impl Settings {
         p.global_params = self.global_params;
         p.area_schemes = self.area_schemes;
         p.parameters = self.parameters;
+        p.clash_tests = self.clash_tests;
+        p.links = self.links;
         p.browser = self.browser;
         p.bar_marking = self.bar_marking;
         p.sun_presets = self.sun_presets;
@@ -1259,6 +1265,18 @@ impl<'a> EditCtx<'a> {
                 e.phase_demolished = demolished;
             }
         }
+    }
+
+    /// The linked models (see [`crate::link`]).
+    pub fn links_mut(&mut self) -> &mut Vec<crate::link::ModelLink> {
+        self.touch_settings();
+        &mut self.project.links
+    }
+
+    /// The clash tests (see [`crate::clash`]).
+    pub fn clash_tests_mut(&mut self) -> &mut Vec<crate::clash::ClashTest> {
+        self.touch_settings();
+        &mut self.project.clash_tests
     }
 
     /// The project parameters (see [`crate::parameter`]).

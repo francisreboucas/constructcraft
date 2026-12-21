@@ -13,6 +13,7 @@ pub mod bracing;
 pub mod browser;
 pub mod cad;
 pub mod callout;
+pub mod clash;
 pub mod component;
 pub mod component_file;
 pub mod component_ref;
@@ -40,6 +41,7 @@ pub mod layer_extent;
 pub mod level_head;
 pub mod level_mark;
 pub mod lightning;
+pub mod link;
 pub mod mass;
 pub mod material;
 pub mod material_library;
@@ -138,9 +140,9 @@ pub use graphics::{
     has_layer_lines,
 };
 pub use ids::{
-    AreaSchemeId, BrowserSchemeId, BuildUpId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
-    FinishSchemeId, GlobalParamId, GroupId, LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId,
-    PhaseId, PipeSeriesId, ProfileId, RevisionId, SystemId, TemplateId, Uid, ViewId, ZoneId,
+    AreaSchemeId, BrowserSchemeId, BuildUpId, ClashTestId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
+    FinishSchemeId, GlobalParamId, GroupId, LevelId, LineStyleId, LinkId, OptionId, OptionSetId, ParameterId,
+    PhaseFilterId, PhaseId, PipeSeriesId, ProfileId, RevisionId, SystemId, TemplateId, Uid, ViewId, ZoneId,
 };
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};
 pub use material::{Material, MaterialClass, Pattern, PatternFill};

@@ -301,6 +301,8 @@ enum Mode {
 struct BaseKey {
     revision: u64,
     temporary: u64,
+    /// The reloads of the linked models (see [`cc_engine::Session::links_revision`]).
+    links: u64,
     mode: Mode,
     /// The hash of the selection built into the mesh: only a selection too
     /// scattered for a highlight (see [`cc_render::MAX_HIDDEN_RUNS`]).
@@ -347,7 +349,7 @@ struct Scene {
     /// The base mesh and the selection hash the highlight was made for.
     highlight: Option<(BaseKey, u64)>,
     /// Triangles and edges of the geometry shown, with the revision they were made at.
-    tessellation: Option<(u64, cc_render::Tessellation)>,
+    tessellation: Option<((u64, u64), cc_render::Tessellation)>,
     /// The materials' textures, decoded, with the revision they follow.
     textures: (Option<u64>, cc_render::TextureSet),
     /// The analytical model, with the revision it was made at.
@@ -376,7 +378,8 @@ impl Scene {
     ) {
         session.view_geometry(view_id);
         let (revision, temporary) = (session.doc.revision(), session.temporary_revision());
-        let key = |baked| BaseKey { revision, temporary, mode, baked };
+        let links = session.links_revision();
+        let key = |baked| BaseKey { revision, temporary, links, mode, baked };
         let sel = selection_hash(selection);
         let hover = hover.filter(|id| !selection.contains(id));
         let lit_hash = {
@@ -464,8 +467,9 @@ impl Scene {
         let revision = session.doc.revision();
         let project = &session.doc.project;
         let geom = session.geom_for(view_id);
-        if self.tessellation.as_ref().is_none_or(|(r, _)| *r != revision) {
-            self.tessellation = Some((revision, cc_render::Tessellation::new(geom)));
+        let built = (revision, session.links_revision());
+        if self.tessellation.as_ref().is_none_or(|(r, _)| *r != built) {
+            self.tessellation = Some((built, cc_render::Tessellation::new(geom)));
         }
         let Some((_, tess)) = &self.tessellation else { return };
         let mut mesh = match mode {
@@ -1127,6 +1131,51 @@ fn orbit(cam: &mut CameraState, pivot: Option<DVec3>, yaw: f64, pitch: f64) {
             cam.target = target;
         }
     }
+}
+
+/// A 3D view of the model to show something in: the active view when it is
+/// one (not the analytical model or the reinforcement), else the first such
+/// view, else a new one. The view is opened.
+pub fn model_view(state: &mut AppState) -> Option<ViewId> {
+    let plain = |state: &AppState, id: ViewId| {
+        matches!(
+            state.project().view(id).map(|v| &v.kind),
+            Some(ViewKind::ThreeD { analytical: false, rebar: false, .. })
+        )
+    };
+    let found = state.active_view.filter(|v| plain(state, *v)).or_else(|| {
+        let p = state.project();
+        p.views.keys().copied().find(|id| plain(state, *id))
+    });
+    match found {
+        Some(id) => {
+            state.open_view(id);
+            Some(id)
+        }
+        None => crate::actions::new_3d(state),
+    }
+}
+
+/// Turn 3D view `view`'s camera to `target` from `distance` (meters),
+/// looking along `direction` when given (else keeping its angles). The
+/// camera before is kept for "previous".
+pub fn look_at(state: &mut AppState, view: ViewId, target: DVec3, distance: f64, direction: Option<DVec3>) {
+    let Some(ViewKind::ThreeD { camera, .. }) = state.project().view(view).map(|v| v.kind.clone()) else { return };
+    if !target.is_finite() {
+        return;
+    }
+    let v3 = state.view3d.entry(view).or_insert_with(|| View3DState::new(camera));
+    v3.remember();
+    v3.anim = None;
+    v3.auto_fit = None;
+    v3.fit_requested = false;
+    if let Some(d) = direction.filter(|d| d.is_finite()).and_then(DVec3::try_normalize) {
+        v3.camera.yaw_deg = d.x.atan2(d.y).to_degrees();
+        v3.camera.pitch_deg = (-d.z).clamp(-1.0, 1.0).asin().to_degrees();
+    }
+    v3.camera.target = target;
+    v3.camera.distance = if distance.is_finite() { distance.clamp(0.5, 5000.0) } else { 10.0 };
+    v3.camera_dirty = true;
 }
 
 #[cfg(test)]
