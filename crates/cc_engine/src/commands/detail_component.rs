@@ -104,7 +104,9 @@ fn with_fill(shape: SheetShape, solid: Option<[u8; 3]>, pattern: Option<cc_core:
 fn element_points(p: &Project, e: &cc_core::Element) -> Vec<DVec2> {
     match &e.kind {
         ElementKind::DetailLine(l) => l.curve.points(),
-        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => r.outline.clone(),
+        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+            r.outline.clone()
+        }
         ElementKind::Text(t) => vec![t.position],
         ElementKind::DetailComponent(c) => {
             let mut out = vec![c.position];
@@ -147,7 +149,7 @@ fn pieces_of(p: &Project, view: ViewId, ids: &[ElementId], origin: DVec2) -> Res
                     push(name("Line"), with_pen(s, w, color, pattern));
                 }
             }
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => {
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
                 let masking = matches!(e.kind, ElementKind::MaskingRegion(_));
                 let (solid, hatch) = if masking {
                     (Some([255, 255, 255]), None)

@@ -171,7 +171,9 @@ What is drawn in a view (detail lines, filled and masking regions, text notes, d
 
 **Move a dimension's line** by dragging the line or its text with the *Select* tool: it goes nearer to or farther from what it measures, which stays, and it snaps to the lines of parallel dimensions. *Text Only*, in the properties and on the *Modify* tab, hides the lines and marks of the selected dimensions and leaves the value, which is then what you click and drag.
 
-*Annotate → Levels* places level marks. *Level in Plan* (in a floor or ceiling plan) draws a circle with two filled quarters on the clicked point and writes the finished level of the floor under it above a shelf line and the raw level of its structure (the top of the layers below its finish) under it; off any floor it writes the plan's level. *Level in Section* (in a section or elevation) draws a triangle pointing down to the point and writes its height, with the raw level when the point lies on the top of a cut floor; in a section the tool snaps to the view's lines, so a click on a floor's top line lands on it. The values follow the model; in the properties palette a mark can set either level by hand, hide the raw one or put the values on the left. The type holds the text size, the datum (the value written for the project's zero, e.g. 100.00) and the suffixes, *(N.A.)* and *(N.O.)* by default in Portuguese.
+*Annotate → Levels* places level marks. *Level in Plan* (in a floor or ceiling plan) draws a circle with two filled quarters on the clicked point and writes the finished level of the surface under it (the highest floor, roof, terrain, pad, stair or ramp of the plan's level) above a shelf line and the raw level of its structure (the top of the layers below its finish) under it; off any floor it writes the plan's level. *Level in Section* (in a section or elevation) draws a triangle pointing down to the point and writes its height, with the raw level when the point lies on the top of a cut floor; in a section the tool snaps to the view's lines, so a click on a floor's top line lands on it. The values follow the model; in the properties palette a mark can set either level by hand, hide the raw one or put the values on the left. The type holds the text size, the datum (the value written for the project's zero, e.g. 100.00) and the suffixes, *(N.A.)* and *(N.O.)* by default in Portuguese.
+
+The same group holds two more spot dimensions for plans. *Spot Coordinates* draws a cross on the clicked point and writes its north coordinate above the shelf and its east one under it, measured along the site's true north from the coordinates the type gives the project origin (*Origin east* and *Origin north*, a survey grid's). *Spot Slope* writes the slope of the surface under the point on an arrow pointing down it, as the type's *Slope format* says (percent, degrees or a 1:n ratio); off every surface it writes a dash. A placed mark's *Spot dimension* row in the properties palette switches it between level, coordinates and slope; all three follow the model.
 
 **What a click takes first.** Within reach of the pointer, a line of the model comes before a grid's or a level's, however near those are: a click on a wall drawn along a grid takes the wall, and the grid is picked where no model line is near (or with Tab). Where the outline of a floor, ceiling, roof, foundation, terrain or pad lies on another element's line (a floor's edge under a wall's face), the other element comes first. While several elements are under the pointer, the status bar adds *Tab to cycle (1 of N)* to the name of the one a click takes.
 
@@ -356,6 +358,10 @@ Spaces open to each other with no wall between them (a hall open to a corridor, 
 - **Architecture → Room → Room Separator** (in a plan): click the start and the end of the line; the next line starts where the last one ended, so a chain closes a space, until Esc. A typed length and Shift (orthogonal) work as for walls. The line snaps to the walls' faces and to other separation lines.
 - A separation line bounds rooms exactly like a room-bounding wall: a room on either side stops at it, and the rooms follow it when it is moved, trimmed, extended, dragged by an end or deleted. A line that stops short of a wall bounds nothing.
 - It has no height and no body: plans of its level draw it as a thin line; 3D views, sections, elevations and exports of the model's solids do not show it. Its category, *Room separation lines*, can be hidden or restyled in the view's graphics.
+
+## Zones
+
+*Manage → Zones* groups rooms into zones (day and night, a fire compartment, a ventilation zone…), each with a color, a name, a number and a description; a zone's area and volume are its rooms'. *Add zone* makes one of the selected rooms, *Put … in the zone* and *Take … out of the zone* move the selected rooms, and the cross deletes a zone (its rooms stay). A room belongs to one zone at most: its properties have a *Zone* row. Room schedules have a *Zone* column (`RoomZone`), and IFC export writes each zone with rooms as an `IfcZone` grouping their spaces. OK keeps the changes, Cancel undoes them.
 
 ## Room colors
 
@@ -660,6 +666,13 @@ The *MEP → Communications* group places racks and data outlets. They show in t
 - **Area** places an area with a click inside the scheme's lines: the space it will take is highlighted, and a point outside the lines, or where an area of the scheme already is, is refused. The plan fills each area in a color picked by its name (areas of one name share it) and writes its number, name and area; a legend to the right of the areas gives each name's color and total area. Both tools work only in an area plan.
 - An area's properties edit its number and name and show its scheme, area and perimeter. Schedules of the *Areas* category list them with their scheme. **Area Schemes** (in the same group) lists the schemes with their areas, lines and plans: names and descriptions are edited in place, **Add scheme** makes one, and deleting a scheme removes its areas, lines and area plans; OK keeps the changes, Cancel undoes them. From the command line: `area_schemes_list`, `area_scheme_create`, `area_scheme_set` and `area_scheme_delete`.
 
+## Global parameters
+
+- **Manage → Project → Global Parameters** lists the project's named values: a name formulas can use (letters, digits and `_`), a kind (length, area, volume, angle, number, integer, yes/no), a value and a group. **New parameter** adds one; a parameter used in another's formula cannot be deleted.
+- A *formula* works the value out from other global parameters (`ceiling + slab`, `max(a, b)`, `if(n > 2, 1, 0)`); renaming a parameter renames it in the formulas that use it, and a formula that refers back to itself is refused.
+- Under the list, the selected parameter shows what it drives. **Drive the selection** binds a numeric field of the selected elements (`height`, `top_offset`…, the fields `element_set` names) or, when only dimensions are selected, their values (they are locked so their elements hold them); **Drive a level** binds a level's elevation. A bound value takes the parameter's value at once, and follows every change of it, of the formulas that lead to it, in one undo step. Editing a driven value directly is refused: change the parameter or unbind it.
+- OK keeps the changes and Cancel undoes them. `global_param_create`, `_set`, `_delete`, `_list`, `_bind` and `_unbind` do the same from scripts and the command line.
+
 ## Construction phases
 
 - **Manage → Project Browser → Browser Organization** (also *Browser Organization…* in the menu of a group in the project browser) sets how the browser groups the views. *Default* lists them by view type alone, as before. *New* adds a named scheme that groups by view type and then by level, so each plan type holds a group per level with that level's plans; the lists under the schemes change what it groups by, from the outermost group in: *View type*, *Level*, *Discipline* (architecture, structure and each building service, for plans) and *Phase*. A view without a value for a criterion (a section has no level) stays beside that criterion's groups. The marked scheme is the one in use and the browser follows it at once; its name is edited in place and *Delete* removes it. Groups fold and unfold with a click and show how many views they hold; plans come in the order of their levels. The schemes are kept in the project. OK keeps the changes, Cancel undoes them.
@@ -707,6 +720,14 @@ Types that write text have *Font*, *Bold* and *Italic* in their **Type Propertie
 - Characters a font lacks (Chinese, Japanese, Korean, Lao or Thai, for example) come from the computer's other fonts.
 
 Titles of views on sheets, callout heads and room-by-room notes with no type of their own keep the default font.
+
+## Revisions
+
+*View → Revisions* lists the project's revisions in sequence: each has a number, a date, a description, who it is issued to and by, how many clouds mark it, and *Issued*. *Add revision* puts one at the end, dated today, and the arrows move one in the sequence; the numbers follow. *Numbering* writes them as numbers (1, 2, 3…) or letters (A, B… Z, AA…). A revision with clouds is deleted with them, or they go to the revision before it. OK keeps the changes, Cancel undoes them.
+
+*Annotate → Revision Cloud* sketches a cloud in the active plan, elevation, section, legend or drafting view, like a filled region. It is drawn with scalloped edges and the revision's number in a triangle at its top right corner. A new cloud marks the last revision not issued, and a project without one gets one. The cloud's properties pick its revision. While a revision is issued its clouds cannot be moved, changed or deleted, and no other cloud can join it; clear *Issued* to change them.
+
+A sheet lists the revisions of the clouds in the views placed on it, and those set on it with `sheet_set { revisions }`; `view_get` shows them. Title block texts write the sheet's latest revision with `{revision}`, `{revision_date}` and `{revision_description}` (the *Revisions* group of *Insert field* in the title block editor).
 
 ## Sheets and title blocks
 

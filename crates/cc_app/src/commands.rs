@@ -10,6 +10,7 @@ use crate::ribbon::{category_icon, dimension_icon};
 use crate::state::{AppState, PendingAction};
 use crate::t;
 use crate::tools::{ComponentGroup, DimensionMode, Tool};
+use cc_core::level_mark::SpotKind;
 use cc_core::{Category, ViewCategory};
 
 /// The user's keys by command id (empty: no keys), as
@@ -180,6 +181,10 @@ pub enum UiCommand {
     Text,
     LevelMarkPlan,
     LevelMarkSection,
+    /// Spot coordinates in plans (*Annotate → Levels*).
+    SpotCoordinates,
+    /// Spot slopes in plans (*Annotate → Levels*).
+    SpotSlope,
     AddLeader,
     /// The whole length of the selected walls and detail lines.
     DimensionLength,
@@ -190,6 +195,7 @@ pub enum UiCommand {
     DetailLine,
     FilledRegion,
     MaskingRegion,
+    RevisionCloud,
     LineStyles,
     /// Opens the Tag Types dialog: tag and view mark types.
     TagTypes,
@@ -293,6 +299,7 @@ pub enum UiCommand {
     TempReset,
     TempPermanent,
     Phases,
+    Revisions,
     /// Make an area plan of the active level and open it.
     AreaPlan,
     /// The project's area schemes.
@@ -303,6 +310,7 @@ pub enum UiCommand {
     ClashDetection,
     /// The Linked Models dialog.
     LinkedModels,
+    Zones,
     DesignOptions,
     ActiveOption,
     Demolish,
@@ -316,6 +324,8 @@ pub enum UiCommand {
     Units,
     /// The project's measurement conventions (*Manage → Project → Measurements & Quantities*).
     Measurements,
+    /// The project's global parameters (*Manage → Project → Global Parameters*).
+    GlobalParams,
     Levels,
     Materials,
     FillPatterns,
@@ -483,6 +493,8 @@ impl UiCommand {
             Text,
             LevelMarkPlan,
             LevelMarkSection,
+            SpotCoordinates,
+            SpotSlope,
             AddLeader,
             DimensionLength,
             DimensionSegments,
@@ -490,6 +502,7 @@ impl UiCommand {
             DetailLine,
             FilledRegion,
             MaskingRegion,
+            RevisionCloud,
             LineStyles,
             TagTypes,
             BrowserOrganization,
@@ -570,11 +583,13 @@ impl UiCommand {
             TempReset,
             TempPermanent,
             Phases,
+            Revisions,
             AreaPlan,
             AreaSchemes,
             ProjectParameters,
             ClashDetection,
             LinkedModels,
+            Zones,
             DesignOptions,
             ActiveOption,
             Demolish,
@@ -585,6 +600,7 @@ impl UiCommand {
             PropertyLineTable,
             Units,
             Measurements,
+            GlobalParams,
             Levels,
             Materials,
             FillPatterns,
@@ -734,11 +750,14 @@ impl UiCommand {
             DetailComponent | CreateDetailComponent => Icon::DetailComponent,
             FilledRegion => Icon::FilledRegion,
             MaskingRegion => Icon::MaskingRegion,
+            RevisionCloud => Icon::RevisionCloud,
             LineStyles => Icon::LineStyles,
             TagTypes => Icon::TagTypes,
             BrowserOrganization => Icon::BrowserOrganization,
             LevelMarkPlan => Icon::LevelMarkPlan,
             LevelMarkSection => Icon::LevelMarkSection,
+            SpotCoordinates => Icon::SpotCoordinates,
+            SpotSlope => Icon::SpotSlope,
             AddLeader => Icon::Leader,
             DimensionLength => Icon::DimLinear,
             DimensionSegments => Icon::DimSegments,
@@ -806,11 +825,13 @@ impl UiCommand {
             UnhideInView => Icon::Unhide,
             RevealHidden => Icon::RevealHidden,
             Phases => Icon::Phases,
+            Revisions => Icon::Revisions,
             AreaPlan => Icon::AreaPlan,
             AreaSchemes => Icon::Area,
             ProjectParameters => Icon::ProjectParameters,
             ClashDetection => Icon::ClashDetection,
             LinkedModels => Icon::LinkedModels,
+            Zones => Icon::Zones,
             DesignOptions => Icon::DesignOptions,
             ActiveOption => Icon::ActiveOption,
             Demolish => Icon::Demolish,
@@ -821,6 +842,7 @@ impl UiCommand {
             PropertyLineTable => Icon::PropertyLineTable,
             Units => Icon::Dimension,
             Measurements => Icon::Measure,
+            GlobalParams => Icon::GlobalParams,
             Levels => Icon::Levels,
             Materials => Icon::Materials,
             FillPatterns => Icon::FillPatterns,
@@ -993,11 +1015,14 @@ impl UiCommand {
             CreateDetailComponent => t!("action-create-detail-component"),
             FilledRegion => t!("tool-filled-region"),
             MaskingRegion => t!("tool-masking-region"),
+            RevisionCloud => t!("tool-revision-cloud"),
             LineStyles => t!("action-line-styles"),
             TagTypes => t!("action-tag-types"),
             BrowserOrganization => t!("action-browser-organization"),
             LevelMarkPlan => t!("tool-level-mark-plan"),
             LevelMarkSection => t!("tool-level-mark-section"),
+            SpotCoordinates => t!("tool-spot-coordinates"),
+            SpotSlope => t!("tool-spot-slope"),
             AddLeader => t!("tool-add-leader"),
             DimensionLength => t!("action-dim-length"),
             DimensionSegments => t!("action-dim-segments"),
@@ -1077,11 +1102,13 @@ impl UiCommand {
             TempReset => t!("action-temp-reset"),
             TempPermanent => t!("action-temp-permanent"),
             Phases => t!("action-phases"),
+            Revisions => t!("action-revisions"),
             AreaPlan => t!("action-area-plan"),
             AreaSchemes => t!("dlg-area-schemes"),
             ProjectParameters => t!("action-project-parameters"),
             ClashDetection => t!("action-clash-detection"),
             LinkedModels => t!("action-linked-models"),
+            Zones => t!("action-zones"),
             DesignOptions => t!("action-design-options"),
             ActiveOption => crate::design_options_ui::active_label(state),
             Demolish => t!("tool-demolish"),
@@ -1092,6 +1119,7 @@ impl UiCommand {
             PropertyLineTable => t!("tool-property-line-table"),
             Units => t!("dlg-units"),
             Measurements => t!("cmd-measurements"),
+            GlobalParams => t!("cmd-global-params"),
             Levels => t!("dlg-levels"),
             Materials => t!("dlg-materials"),
             FillPatterns => t!("dlg-fill-patterns"),
@@ -1265,11 +1293,14 @@ impl UiCommand {
             CreateDetailComponent => t!("cmd-desc-create-detail-component"),
             FilledRegion => t!("cmd-desc-filled-region"),
             MaskingRegion => t!("cmd-desc-masking-region"),
+            RevisionCloud => t!("cmd-desc-revision-cloud"),
             LineStyles => t!("cmd-desc-line-styles"),
             TagTypes => t!("cmd-desc-tag-types"),
             BrowserOrganization => t!("cmd-desc-browser-organization"),
             LevelMarkPlan => t!("cmd-desc-level-mark-plan"),
             LevelMarkSection => t!("cmd-desc-level-mark-section"),
+            SpotCoordinates => t!("cmd-desc-spot-coordinates"),
+            SpotSlope => t!("cmd-desc-spot-slope"),
             AddLeader => t!("hint-add-leader-button"),
             DimensionLength => t!("cmd-desc-dim-length"),
             DimensionSegments => t!("cmd-desc-dim-segments"),
@@ -1349,11 +1380,13 @@ impl UiCommand {
             TempReset => t!("cmd-desc-temp-reset"),
             TempPermanent => t!("cmd-desc-temp-permanent"),
             Phases => t!("cmd-desc-phases"),
+            Revisions => t!("cmd-desc-revisions"),
             AreaPlan => t!("cmd-desc-area-plan"),
             AreaSchemes => t!("cmd-desc-area-schemes"),
             ProjectParameters => t!("cmd-desc-project-parameters"),
             ClashDetection => t!("cmd-desc-clash-detection"),
             LinkedModels => t!("cmd-desc-linked-models"),
+            Zones => t!("cmd-desc-zones"),
             DesignOptions => t!("cmd-desc-design-options"),
             ActiveOption => t!("hint-active-option"),
             Demolish => t!("cmd-desc-demolish"),
@@ -1364,6 +1397,7 @@ impl UiCommand {
             PropertyLineTable => t!("cmd-desc-property-line-table"),
             Units => t!("cmd-desc-units"),
             Measurements => t!("cmd-desc-measurements"),
+            GlobalParams => t!("cmd-desc-global-params"),
             Levels => t!("cmd-desc-levels"),
             Materials => t!("cmd-desc-materials"),
             FillPatterns => t!("cmd-desc-fill-patterns"),
@@ -1628,10 +1662,11 @@ impl UiCommand {
             CreateDetailComponent => "detail_component_create",
             FilledRegion => "filled_region_create",
             MaskingRegion => "masking_region_create",
+            RevisionCloud => "revision_cloud_create",
             LineStyles => "line_styles_list",
             TagTypes => "tag_type_create",
             BrowserOrganization => "browser_schemes_list",
-            LevelMarkPlan | LevelMarkSection => "level_mark_create",
+            LevelMarkPlan | LevelMarkSection | SpotCoordinates | SpotSlope => "level_mark_create",
             AddLeader => "text_add_leader",
             DimensionLength | DimensionSegments => "dimension_auto",
             DimensionTextOnly => "dimension_text_only",
@@ -1689,11 +1724,13 @@ impl UiCommand {
             }
             TempPermanent => "view_temporary_apply",
             Phases => "phase_set",
+            Revisions => "revision_set",
             AreaPlan => "area_plan_create",
             AreaSchemes => "area_schemes_list",
             ProjectParameters => "parameter_set",
             ClashDetection => "clash_test_run",
             LinkedModels => "link_add",
+            Zones => "zone_set",
             DesignOptions => "option_set",
             ActiveOption => "option_active_set",
             Demolish => "elements_demolish",
@@ -1701,6 +1738,7 @@ impl UiCommand {
             CurtainGrid => "curtain_grid_set",
             Units => "units_set",
             Measurements => "finish_measurement_get",
+            GlobalParams => "global_param_set",
             Levels => "level_set",
             Materials => "material_set",
             FillPatterns => "fill_patterns_list",
@@ -1798,7 +1836,7 @@ impl UiCommand {
             ExportImage if actions::image_view(state).is_none() => Some(t!("hint-export-image")),
             ExportDxf if actions::image_view(state).is_none() => Some(t!("hint-export-dxf")),
             ExportGltf if actions::gltf_view(state).is_none() => Some(t!("hint-export-gltf")),
-            ImportCad | ImportImage | DetailLine | FilledRegion | MaskingRegion | DetailComponent
+            ImportCad | ImportImage | DetailLine | FilledRegion | MaskingRegion | RevisionCloud | DetailComponent
                 if crate::cad_ui::cad_view(state).is_none() =>
             {
                 Some(t!("why-cad-view"))
@@ -1838,7 +1876,9 @@ impl UiCommand {
             }
             Dimension(_) if Tool::for_category(project, Category::Dimension).is_none() => Some(t!("msg-no-type")),
             Text if Tool::for_category(project, Category::Text).is_none() => Some(t!("msg-no-type")),
-            LevelMarkPlan if !active_view_is(state, cc_core::View::is_plan) => Some(t!("msg-open-plan")),
+            LevelMarkPlan | SpotCoordinates | SpotSlope if !active_view_is(state, cc_core::View::is_plan) => {
+                Some(t!("msg-open-plan"))
+            }
             Callout if !active_view_is(state, |v| v.kind.holds_callouts()) => Some(t!("why-callout-view")),
             InteriorElevation if !active_view_is(state, |v| matches!(v.kind, cc_core::ViewKind::FloorPlan { .. })) => {
                 Some(t!("msg-open-plan"))
@@ -2037,7 +2077,12 @@ impl UiCommand {
             DetailComponent => matches!(tool, Tool::DetailComponent { .. }),
             FilledRegion => matches!(tool, Tool::Sketch { category: Category::FilledRegion, .. }),
             MaskingRegion => matches!(tool, Tool::Sketch { category: Category::MaskingRegion, .. }),
-            LevelMarkPlan | LevelMarkSection => matches!(tool, Tool::LevelMark { .. }),
+            RevisionCloud => matches!(tool, Tool::Sketch { category: Category::RevisionCloud, .. }),
+            LevelMarkPlan | LevelMarkSection => {
+                matches!(tool, Tool::LevelMark { .. }) && state.level_mark_spot == SpotKind::Elevation
+            }
+            SpotCoordinates => matches!(tool, Tool::LevelMark { .. }) && state.level_mark_spot == SpotKind::Coordinates,
+            SpotSlope => matches!(tool, Tool::LevelMark { .. }) && state.level_mark_spot == SpotKind::Slope,
             AddLeader => matches!(tool, Tool::AddLeader { .. }),
             DimensionTextOnly => crate::dim_edit::selected_text_only(state).1,
             Move => *tool == Tool::Move,
@@ -2147,6 +2192,7 @@ fn place_label(category: Category) -> String {
         Category::DetailComponent => t!("tool-detail-component"),
         Category::FilledRegion => t!("tool-filled-region"),
         Category::MaskingRegion => t!("tool-masking-region"),
+        Category::RevisionCloud => t!("tool-revision-cloud"),
         Category::LevelMark => t!("tool-level-mark"),
         Category::BarTag => t!("category-bar-tag"),
         Category::Tag => t!("category-tag"),
@@ -2208,6 +2254,7 @@ fn place_description(category: Category) -> String {
         Category::DetailComponent => t!("cmd-desc-detail-component"),
         Category::FilledRegion => t!("cmd-desc-filled-region"),
         Category::MaskingRegion => t!("cmd-desc-masking-region"),
+        Category::RevisionCloud => t!("cmd-desc-revision-cloud"),
         Category::LevelMark => t!("cmd-desc-level-mark-plan"),
         Category::BarTag => t!("category-bar-tag"),
         Category::Tag => t!("category-tag"),
@@ -2605,10 +2652,16 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         CreateDetailComponent => crate::detail_component_ui::create_from_selection(state),
         FilledRegion => crate::region_ui::start(state, Category::FilledRegion),
         MaskingRegion => crate::region_ui::start(state, Category::MaskingRegion),
+        RevisionCloud => crate::region_ui::start(state, Category::RevisionCloud),
         LineStyles => crate::line_styles_dialog::open(state),
         TagTypes => crate::tag_type_ui::open_list(state),
         BrowserOrganization => crate::browser_org_dialog::open(state),
-        LevelMarkPlan | LevelMarkSection => {
+        LevelMarkPlan | LevelMarkSection | SpotCoordinates | SpotSlope => {
+            state.level_mark_spot = match command {
+                SpotCoordinates => SpotKind::Coordinates,
+                SpotSlope => SpotKind::Slope,
+                _ => SpotKind::Elevation,
+            };
             // A project gets its level mark type with its first mark.
             if Tool::for_category(state.project(), Category::LevelMark).is_none() {
                 let command = cc_engine::commands::level_mark::LevelMarkTypeCreate::default();
@@ -2750,11 +2803,13 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         TempReset => actions::temporary(state, "reset"),
         TempPermanent => actions::temporary_permanent(state),
         Phases => crate::phases_dialog::open(state),
+        Revisions => crate::revisions_ui::open(state),
         AreaPlan => crate::area_ui::create_plan(state),
         AreaSchemes => crate::area_ui::open_schemes(state),
         ProjectParameters => crate::parameters_dialog::open(state),
         ClashDetection => crate::clash_ui::open(state),
         LinkedModels => crate::links_ui::open(state),
+        Zones => crate::zones_ui::open(state),
         DesignOptions => crate::design_options_ui::open(state),
         // A menu in the ribbon; from the palette, the Design Options dialog.
         ActiveOption => crate::design_options_ui::open(state),
@@ -2769,6 +2824,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         PropertyLineTable => crate::property_line_ui::open(state),
         Units => state.dialogs.units = true,
         Measurements => crate::measurements_dialog::open(state),
+        GlobalParams => crate::global_params_ui::open(state),
         Levels => state.dialogs.levels = true,
         Materials => state.dialogs.materials = true,
         FillPatterns => crate::fill_patterns_dialog::open(state),

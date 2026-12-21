@@ -45,6 +45,7 @@ mod extension;
 mod fill_patterns;
 mod finishes;
 mod french_doors;
+mod global_params;
 mod gltf;
 mod gltf_export;
 mod graph;
@@ -95,6 +96,7 @@ mod rebar_in_views;
 mod regions;
 mod render;
 mod render_settings;
+mod revisions;
 mod ring_footings;
 mod roof_edge_overhangs;
 mod roof_join;
@@ -115,6 +117,7 @@ mod slab_rebar;
 mod slanted_walls;
 mod spline_walls;
 mod splines;
+mod spot_dimensions;
 mod staggered_splices;
 mod stair_plans;
 mod steel_building;
@@ -148,6 +151,7 @@ mod wall_opening;
 mod wall_profiles;
 mod wall_rebar;
 mod window_operation;
+mod zones;
 
 /// Every `.rs` file of `tests/` is declared above, so none is skipped.
 #[test]

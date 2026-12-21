@@ -60,6 +60,7 @@ pub fn category_icon(category: Category) -> Icon {
         Category::DetailComponent => Icon::DetailComponent,
         Category::FilledRegion => Icon::FilledRegion,
         Category::MaskingRegion => Icon::MaskingRegion,
+        Category::RevisionCloud => Icon::RevisionCloud,
         Category::Mass => Icon::Mass,
         Category::Shaft => Icon::Shaft,
         Category::InteriorMarker => Icon::Elevation,
@@ -1448,14 +1449,22 @@ fn annotate_tab(ui: &mut Ui, state: &mut AppState) {
     // Line styles and tag types (in Manage) open from the groups' launchers too.
     let styles = launcher(state, UiCommand::LineStyles);
     group_with(ui, t!("group-detail"), false, styles, |ui| {
-        command_buttons(ui, state, &[UiCommand::DetailLine, UiCommand::FilledRegion, UiCommand::MaskingRegion])
+        command_buttons(
+            ui,
+            state,
+            &[UiCommand::DetailLine, UiCommand::FilledRegion, UiCommand::MaskingRegion, UiCommand::RevisionCloud],
+        )
     });
     // Making a detail component lives in Insert, with the other reusable types.
     group(ui, t!("group-detail-components"), |ui| command_button(ui, state, UiCommand::DetailComponent));
     // Adding a leader is in Modify, with a text note selected.
     group(ui, t!("group-text"), |ui| command_button(ui, state, UiCommand::Text));
     group(ui, t!("group-level-marks"), |ui| {
-        command_buttons(ui, state, &[UiCommand::LevelMarkPlan, UiCommand::LevelMarkSection]);
+        command_buttons(
+            ui,
+            state,
+            &[UiCommand::LevelMarkPlan, UiCommand::LevelMarkSection, UiCommand::SpotCoordinates, UiCommand::SpotSlope],
+        );
     });
     let tag_types = launcher(state, UiCommand::TagTypes);
     group_with(ui, t!("group-tags"), false, tag_types, |ui| command_button(ui, state, UiCommand::StructureTags));
@@ -1637,7 +1646,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
                 }
             }
         });
-        command_button(ui, state, UiCommand::Sheet);
+        command_buttons(ui, state, &[UiCommand::Sheet, UiCommand::Revisions]);
     });
     group(ui, t!("group-graphics"), |ui| {
         command_buttons(
@@ -1678,7 +1687,7 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
 fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::*;
     group(ui, t!("group-project"), |ui| {
-        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters])
+        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters, GlobalParams, Zones])
     });
     // The project's definitions; line styles, tag types and the pipe catalog also open from launchers.
     group(ui, t!("group-standards"), |ui| {

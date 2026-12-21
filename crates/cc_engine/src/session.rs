@@ -58,6 +58,9 @@ pub struct Session {
     /// own undo step on top, which handlers' edits join (see
     /// [`Session::with_event_scope`]).
     fold_events: bool,
+    /// Whether global parameters are setting what they drive (edits may
+    /// then leave driven values off their parameters for a moment).
+    pub(crate) driving_globals: bool,
     /// Whether [`Session::execute`] waits for a plugin command that waits for
     /// an external program (the default), or leaves it pending (see
     /// [`Session::set_blocking`]).
@@ -216,6 +219,7 @@ impl Session {
             replaced: false,
             replacements: 0,
             fold_events: false,
+            driving_globals: false,
             blocking: true,
             job: None,
             stop: None,

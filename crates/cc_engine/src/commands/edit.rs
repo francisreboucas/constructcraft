@@ -127,7 +127,13 @@ fn patched(
         kind @ (cc_core::ElementKind::FilledRegion(_) | cc_core::ElementKind::MaskingRegion(_)) => {
             patch_variant(kind, &super::region::normalize_patch(p, patch)?)?
         }
+        // The revision may be given by id, number or description.
+        kind @ cc_core::ElementKind::RevisionCloud(_) => {
+            patch_variant(kind, &super::revisions::normalize_patch(p, patch)?)?
+        }
         // A pile's length stands for its toe; a pile cap's piles follow their cap.
+        // The zone may be given by id, name or number.
+        kind @ cc_core::ElementKind::Room(_) => patch_variant(kind, &super::zones::normalize_patch(p, patch)?)?,
         kind @ cc_core::ElementKind::Pile(_) => patch_variant(kind, &super::piles::normalize_patch(element, patch)?)?,
         kind => patch_variant(kind, patch)?,
     };
@@ -192,8 +198,13 @@ fn patched(
                 super::detail::check(old, l)?;
             }
         }
-        cc_core::ElementKind::FilledRegion(r) | cc_core::ElementKind::MaskingRegion(r) => {
-            if let cc_core::ElementKind::FilledRegion(old) | cc_core::ElementKind::MaskingRegion(old) = &element.kind {
+        cc_core::ElementKind::FilledRegion(r)
+        | cc_core::ElementKind::MaskingRegion(r)
+        | cc_core::ElementKind::RevisionCloud(r) => {
+            if let cc_core::ElementKind::FilledRegion(old)
+            | cc_core::ElementKind::MaskingRegion(old)
+            | cc_core::ElementKind::RevisionCloud(old) = &element.kind
+            {
                 super::region::check(old, r)?;
             }
         }

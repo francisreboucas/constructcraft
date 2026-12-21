@@ -243,9 +243,9 @@ impl Command for LineStyleDelete {
             for u in &users {
                 match e.element_mut(*u).map(|x| &mut x.kind) {
                     Some(ElementKind::DetailLine(l)) => l.style = with,
-                    Some(ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r)) if r.boundary == old => {
-                        r.boundary = Some(with)
-                    }
+                    Some(
+                        ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r),
+                    ) if r.boundary == old => r.boundary = Some(with),
                     _ => {}
                 }
             }

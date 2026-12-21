@@ -52,6 +52,8 @@ pub struct Dialogs {
     pub units: bool,
     /// The project's Measurements & Quantities dialog.
     pub measurements: Option<crate::measurements_dialog::MeasurementsDialog>,
+    /// The project's Global Parameters dialog.
+    pub global_params: Option<crate::global_params_ui::GlobalParamsDialog>,
     pub material_browser: crate::material_browser::Browser,
     pub levels: bool,
     pub materials: bool,
@@ -107,6 +109,8 @@ pub struct Dialogs {
     pub templates: Option<crate::graphics_dialog::TemplateManager>,
     /// Phases, phase filters and phase graphics.
     pub phases: Option<crate::phases_dialog::PhasesDialog>,
+    pub zones: Option<crate::zones_ui::ZonesDialog>,
+    pub revisions: Option<crate::revisions_ui::RevisionsDialog>,
     /// The room colors of a floor plan.
     pub room_colors: Option<crate::room_colors_ui::RoomColorsDialog>,
     /// The area schemes.
@@ -376,6 +380,8 @@ pub struct AppState {
     pub detail_draw: Option<crate::detail_ui::DetailDraw>,
     /// Options of the Detail Component tool (rotation, scale, mirror).
     pub detail_component: crate::detail_component_ui::PlaceOptions,
+    /// What the Level Mark tool places: levels, spot coordinates or spot slopes.
+    pub level_mark_spot: cc_core::level_mark::SpotKind,
     /// Options of the Callout tool (scale, drafting view pointed to).
     pub callout: crate::callout_ui::CalloutOptions,
     /// The Interior Elevation tool makes a view per wall of the space
@@ -486,6 +492,7 @@ impl AppState {
             detail: Default::default(),
             detail_draw: None,
             detail_component: Default::default(),
+            level_mark_spot: Default::default(),
             callout: Default::default(),
             interior_walls: false,
         }

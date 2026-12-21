@@ -15,9 +15,9 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 - **Linked models**: [`links_list`](#links_list), [`link_add`](#link_add), [`link_set`](#link_set), [`link_remove`](#link_remove), [`link_reload`](#link_reload)
 - **Project parameters**: [`parameters_list`](#parameters_list), [`parameter_create`](#parameter_create), [`parameter_set`](#parameter_set), [`parameter_delete`](#parameter_delete), [`parameters_export`](#parameters_export), [`parameters_import`](#parameters_import)
 - **Modifying elements**: [`elements_delete`](#elements_delete), [`elements_move`](#elements_move), [`elements_nudge`](#elements_nudge), [`elements_copy`](#elements_copy), [`elements_rotate`](#elements_rotate), [`elements_mirror`](#elements_mirror), [`elements_pin`](#elements_pin), [`element_flip`](#element_flip), [`wall_flip`](#wall_flip), [`elements_turn`](#elements_turn), [`elements_export`](#elements_export), [`elements_paste`](#elements_paste), [`wall_join`](#wall_join), [`wall_attach`](#wall_attach), [`wall_profile_set`](#wall_profile_set), [`wall_profile_slope`](#wall_profile_slope), [`wall_profile_remove`](#wall_profile_remove), [`geometry_join`](#geometry_join), [`geometry_unjoin`](#geometry_unjoin), [`group_create`](#group_create), [`group_ungroup`](#group_ungroup), [`group_rename`](#group_rename), [`group_add`](#group_add), [`group_remove`](#group_remove), [`group_delete`](#group_delete), [`group_place`](#group_place), [`trim_corner`](#trim_corner), [`trim_extend`](#trim_extend), [`element_split`](#element_split), [`element_offset`](#element_offset), [`element_align`](#element_align), [`section_align`](#section_align), [`element_move_end`](#element_move_end), [`grids_align_ends`](#grids_align_ends), [`element_set`](#element_set), [`elements_set`](#elements_set), [`elements_set_type`](#elements_set_type)
-- **Dimensions and text**: [`dimension_create`](#dimension_create), [`tag_move`](#tag_move), [`tag_type_create`](#tag_type_create), [`tag_set`](#tag_set), [`tag_get`](#tag_get), [`fitting_tag_set`](#fitting_tag_set), [`fitting_tags`](#fitting_tags), [`view_mark_type_create`](#view_mark_type_create), [`mark_move`](#mark_move), [`dimension_chain_create`](#dimension_chain_create), [`dimension_ordinate_create`](#dimension_ordinate_create), [`dimension_set_value`](#dimension_set_value), [`dimension_lock`](#dimension_lock), [`dimension_auto`](#dimension_auto), [`dimension_line_move`](#dimension_line_move), [`dimension_text_only`](#dimension_text_only), [`text_create`](#text_create), [`detail_line_create`](#detail_line_create), [`detail_line_fillet`](#detail_line_fillet), [`detail_component_create`](#detail_component_create), [`detail_component_place`](#detail_component_place), [`browser_schemes_list`](#browser_schemes_list), [`browser_scheme_create`](#browser_scheme_create), [`browser_scheme_set`](#browser_scheme_set), [`browser_scheme_delete`](#browser_scheme_delete), [`browser_scheme_use`](#browser_scheme_use), [`browser_tree`](#browser_tree), [`line_styles_list`](#line_styles_list), [`line_style_create`](#line_style_create), [`line_style_set`](#line_style_set), [`line_style_delete`](#line_style_delete), [`filled_region_create`](#filled_region_create), [`masking_region_create`](#masking_region_create), [`filled_region_type_create`](#filled_region_type_create), [`level_mark_create`](#level_mark_create), [`level_mark_type_create`](#level_mark_type_create), [`text_add_leader`](#text_add_leader), [`text_remove_leader`](#text_remove_leader)
+- **Dimensions and text**: [`dimension_create`](#dimension_create), [`tag_move`](#tag_move), [`tag_type_create`](#tag_type_create), [`tag_set`](#tag_set), [`tag_get`](#tag_get), [`fitting_tag_set`](#fitting_tag_set), [`fitting_tags`](#fitting_tags), [`view_mark_type_create`](#view_mark_type_create), [`mark_move`](#mark_move), [`dimension_chain_create`](#dimension_chain_create), [`dimension_ordinate_create`](#dimension_ordinate_create), [`dimension_set_value`](#dimension_set_value), [`dimension_lock`](#dimension_lock), [`dimension_auto`](#dimension_auto), [`dimension_line_move`](#dimension_line_move), [`dimension_text_only`](#dimension_text_only), [`text_create`](#text_create), [`detail_line_create`](#detail_line_create), [`detail_line_fillet`](#detail_line_fillet), [`detail_component_create`](#detail_component_create), [`detail_component_place`](#detail_component_place), [`browser_schemes_list`](#browser_schemes_list), [`browser_scheme_create`](#browser_scheme_create), [`browser_scheme_set`](#browser_scheme_set), [`browser_scheme_delete`](#browser_scheme_delete), [`browser_scheme_use`](#browser_scheme_use), [`browser_tree`](#browser_tree), [`line_styles_list`](#line_styles_list), [`line_style_create`](#line_style_create), [`line_style_set`](#line_style_set), [`line_style_delete`](#line_style_delete), [`filled_region_create`](#filled_region_create), [`masking_region_create`](#masking_region_create), [`zones_list`](#zones_list), [`zone_create`](#zone_create), [`zone_set`](#zone_set), [`zone_delete`](#zone_delete), [`revisions_list`](#revisions_list), [`revision_create`](#revision_create), [`revision_set`](#revision_set), [`revision_delete`](#revision_delete), [`revision_cloud_create`](#revision_cloud_create), [`filled_region_type_create`](#filled_region_type_create), [`level_mark_create`](#level_mark_create), [`level_mark_type_create`](#level_mark_type_create), [`text_add_leader`](#text_add_leader), [`text_remove_leader`](#text_remove_leader)
 - **Types, components, materials**: [`type_set`](#type_set), [`type_duplicate`](#type_duplicate), [`type_delete`](#type_delete), [`component_create`](#component_create), [`component_get`](#component_get), [`component_param_add`](#component_param_add), [`component_param_set`](#component_param_set), [`component_param_delete`](#component_param_delete), [`component_ref_plane_add`](#component_ref_plane_add), [`component_ref_plane_set`](#component_ref_plane_set), [`component_ref_plane_delete`](#component_ref_plane_delete), [`component_ref_line_add`](#component_ref_line_add), [`component_ref_line_delete`](#component_ref_line_delete), [`component_dimension_add`](#component_dimension_add), [`component_dimension_set`](#component_dimension_set), [`component_dimension_delete`](#component_dimension_delete), [`component_equal_add`](#component_equal_add), [`component_equal_delete`](#component_equal_delete), [`component_piece_add`](#component_piece_add), [`component_piece_set`](#component_piece_set), [`component_piece_delete`](#component_piece_delete), [`component_connector_add`](#component_connector_add), [`component_connector_set`](#component_connector_set), [`component_connector_delete`](#component_connector_delete), [`component_script_set`](#component_script_set), [`component_params_get`](#component_params_get), [`component_params_set`](#component_params_set), [`component_hotspot_move`](#component_hotspot_move), [`component_action_add`](#component_action_add), [`component_action_set`](#component_action_set), [`component_action_delete`](#component_action_delete), [`component_interact`](#component_interact), [`material_create`](#material_create), [`material_duplicate`](#material_duplicate), [`material_rename`](#material_rename), [`material_set`](#material_set), [`material_delete`](#material_delete), [`material_texture_set`](#material_texture_set), [`material_texture_clear`](#material_texture_clear), [`material_catalog`](#material_catalog), [`material_library_import`](#material_library_import), [`material_library_export`](#material_library_export), [`fill_patterns_list`](#fill_patterns_list), [`fill_pattern_get`](#fill_pattern_get), [`fill_pattern_create`](#fill_pattern_create), [`fill_pattern_set`](#fill_pattern_set), [`fill_pattern_duplicate`](#fill_pattern_duplicate), [`fill_pattern_delete`](#fill_pattern_delete), [`fill_pattern_import`](#fill_pattern_import), [`fill_pattern_export`](#fill_pattern_export), [`profiles_list`](#profiles_list), [`profile_get`](#profile_get), [`profile_create`](#profile_create), [`profile_set`](#profile_set), [`profile_duplicate`](#profile_duplicate), [`profile_delete`](#profile_delete), [`profile_catalog`](#profile_catalog), [`profile_import`](#profile_import), [`profile_type_create`](#profile_type_create), [`structural_type_for`](#structural_type_for), [`steel_building_create`](#steel_building_create), [`wall_framing_create`](#wall_framing_create), [`paint`](#paint), [`paint_remove`](#paint_remove), [`paints_list`](#paints_list)
-- **Levels and views**: [`level_create`](#level_create), [`level_set`](#level_set), [`level_delete`](#level_delete), [`level_head_set`](#level_head_set), [`level_head_type_create`](#level_head_type_create), [`view_create`](#view_create), [`view_set`](#view_set), [`schedule_get`](#schedule_get), [`schedule_set`](#schedule_set), [`view_duplicate`](#view_duplicate), [`room_colors_set`](#room_colors_set), [`room_colors_get`](#room_colors_get), [`view_delete`](#view_delete), [`callout_create`](#callout_create), [`callout_remove`](#callout_remove), [`callouts_list`](#callouts_list), [`section_box_set`](#section_box_set), [`sun_position`](#sun_position), [`sun_frames`](#sun_frames), [`sun_presets_list`](#sun_presets_list), [`sun_preset_save`](#sun_preset_save), [`sun_preset_rename`](#sun_preset_rename), [`sun_preset_delete`](#sun_preset_delete), [`sheet_place_view`](#sheet_place_view), [`sheet_remove_viewport`](#sheet_remove_viewport), [`sheet_viewport_set`](#sheet_viewport_set), [`sheet_set`](#sheet_set), [`sheet_fields`](#sheet_fields), [`title_block_create`](#title_block_create), [`component_sheet_piece_add`](#component_sheet_piece_add), [`component_sheet_piece_set`](#component_sheet_piece_set), [`component_sheet_piece_delete`](#component_sheet_piece_delete)
+- **Levels and views**: [`level_create`](#level_create), [`level_set`](#level_set), [`level_delete`](#level_delete), [`level_head_set`](#level_head_set), [`level_head_type_create`](#level_head_type_create), [`view_create`](#view_create), [`view_set`](#view_set), [`schedule_get`](#schedule_get), [`schedule_set`](#schedule_set), [`view_duplicate`](#view_duplicate), [`global_param_create`](#global_param_create), [`global_param_set`](#global_param_set), [`global_param_delete`](#global_param_delete), [`global_param_list`](#global_param_list), [`global_param_bind`](#global_param_bind), [`global_param_unbind`](#global_param_unbind), [`room_colors_set`](#room_colors_set), [`room_colors_get`](#room_colors_get), [`view_delete`](#view_delete), [`callout_create`](#callout_create), [`callout_remove`](#callout_remove), [`callouts_list`](#callouts_list), [`section_box_set`](#section_box_set), [`sun_position`](#sun_position), [`sun_frames`](#sun_frames), [`sun_presets_list`](#sun_presets_list), [`sun_preset_save`](#sun_preset_save), [`sun_preset_rename`](#sun_preset_rename), [`sun_preset_delete`](#sun_preset_delete), [`sheet_place_view`](#sheet_place_view), [`sheet_remove_viewport`](#sheet_remove_viewport), [`sheet_viewport_set`](#sheet_viewport_set), [`sheet_set`](#sheet_set), [`sheet_fields`](#sheet_fields), [`title_block_create`](#title_block_create), [`component_sheet_piece_add`](#component_sheet_piece_add), [`component_sheet_piece_set`](#component_sheet_piece_set), [`component_sheet_piece_delete`](#component_sheet_piece_delete)
 - **View graphics**: [`view_graphics_get`](#view_graphics_get), [`view_graphics_set`](#view_graphics_set), [`element_override_set`](#element_override_set), [`element_hide_in_view`](#element_hide_in_view), [`filters_list`](#filters_list), [`filter_create`](#filter_create), [`filter_set`](#filter_set), [`filter_delete`](#filter_delete), [`filter_elements`](#filter_elements), [`view_filter_add`](#view_filter_add), [`view_filter_set`](#view_filter_set), [`view_filter_remove`](#view_filter_remove), [`view_filter_move`](#view_filter_move), [`templates_list`](#templates_list), [`template_create`](#template_create), [`template_set`](#template_set), [`template_delete`](#template_delete), [`view_template_apply`](#view_template_apply), [`view_template_assign`](#view_template_assign), [`view_temporary`](#view_temporary), [`view_temporary_apply`](#view_temporary_apply)
 - **Phases**: [`phases_list`](#phases_list), [`phase_create`](#phase_create), [`phase_set`](#phase_set), [`phase_delete`](#phase_delete), [`elements_phase_set`](#elements_phase_set), [`elements_demolish`](#elements_demolish), [`phase_creation_set`](#phase_creation_set), [`phase_filters_list`](#phase_filters_list), [`phase_filter_create`](#phase_filter_create), [`phase_filter_set`](#phase_filter_set), [`phase_filter_delete`](#phase_filter_delete), [`phase_graphics_get`](#phase_graphics_get), [`phase_graphics_set`](#phase_graphics_set)
 - **Design options**: [`options_list`](#options_list), [`option_set_create`](#option_set_create), [`option_set_rename`](#option_set_rename), [`option_set_delete`](#option_set_delete), [`option_create`](#option_create), [`option_set`](#option_set), [`option_delete`](#option_delete), [`option_accept_primary`](#option_accept_primary), [`elements_option_set`](#elements_option_set), [`view_options_set`](#view_options_set), [`option_active_set`](#option_active_set)
@@ -798,6 +798,7 @@ No parameters.
 | `level` | id or name | optional | Level id or name (default: the lowest level). |
 | `name` | string | optional | Default: the room default name. |
 | `number` | string | optional | Default: the next free number. |
+| `zone` | id or name | optional | The zone it belongs to: id, name or number (default: none). |
 
 ### `room_separator_create`
 
@@ -3370,6 +3371,98 @@ No parameters.
 | `view` | id or name | required | View id or name. |
 | `boundary` | string | optional | Boundary line style (a built-in code or a project style's name), or `none` (the default) for no boundary. |
 
+### `zones_list`
+
+*query* — The project's zones, each with its rooms (number, name, area) and its area and volume (the sum of its rooms').
+
+No parameters.
+
+### `zone_create`
+
+*edit* — Create a zone of rooms. A room leaves its old zone for this one.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `name` | string | required | Name (unique). |
+| `color` | [id, …] | optional | Color `[r, g, b]` (default: the next of a palette). |
+| `description` | string | optional | Description. |
+| `number` | string | optional | Number. |
+| `rooms` | [id, …] | optional | Room ids to put in it. |
+
+### `zone_set`
+
+*edit* — Change a zone: its name, number, color or description, and which rooms it holds (`add` moves rooms into it from their zones; `remove` leaves them in none).
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `zone` | id or name | required | The zone: id, name or number. |
+| `add` | [id, …] | optional | Room ids to put in it. |
+| `color` | [id, …] | optional | Color `[r, g, b]`. |
+| `description` | string | optional | Description. |
+| `name` | string | optional | New name (unique). |
+| `number` | string | optional | Number. |
+| `remove` | [id, …] | optional | Room ids to take out of it. |
+
+### `zone_delete`
+
+*edit* — Delete a zone; its rooms stay, in no zone.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `zone` | id or name | required | The zone: id, name or number. |
+
+### `revisions_list`
+
+*query* — The project's revisions in sequence, each with its number as written, date, description, who it is issued to and by, whether it is issued, how many clouds mark it and the sheets that list it; and how revisions are numbered.
+
+No parameters.
+
+### `revision_create`
+
+*edit* — Add a revision at the end of the sequence (its number is the next one). Revision clouds drawn after it mark it by default.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `date` | string | optional | Date, `YYYY-MM-DD`; empty to clear. |
+| `description` | string | optional | What the revision changes. |
+| `issued_by` | string | optional | Who issues it. |
+| `issued_to` | string | optional | Who it is issued to. |
+
+### `revision_set`
+
+*edit* — Change a revision: its texts, whether it is issued (the clouds of an issued revision cannot be changed, moved or deleted until it is reopened), or its place in the sequence (`index`, from 1; the numbers follow). `numbering` sets how all revisions are numbered.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `date` | string | optional | Date, `YYYY-MM-DD`; empty to clear. |
+| `description` | string | optional | What the revision changes. |
+| `index` | integer | optional | Move it to this place in the sequence (1 is the first). |
+| `issued` | boolean | optional | Issued: its clouds are kept as they are. |
+| `issued_by` | string | optional | Who issues it. |
+| `issued_to` | string | optional | Who it is issued to. |
+| `numbering` | string | optional | How revisions are numbered: `numeric` (1, 2…) or `alphabetic` (A, B…). |
+| `revision` | id or name | optional | The revision: id, number as written, or description. |
+
+### `revision_delete`
+
+*edit* — Delete a revision. Refused while clouds mark it, unless they are deleted too (`delete_clouds`) or given to another revision (`move_to`). Sheets stop listing it; the numbers of the later ones go down by one.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `revision` | id or name | required | The revision: id, number as written, or description. |
+| `delete_clouds` | boolean | optional | Delete its clouds too. |
+| `move_to` | id or name | optional | Give its clouds to this revision instead. |
+
+### `revision_cloud_create`
+
+*edit* — Draw a revision cloud in a 2D view (plan, ceiling plan, elevation, section, legend or drafting view) around what a revision changes: the closed loops of `curves` in the view's drawing coordinates (meters), drawn with scalloped edges and the revision's number in a triangle. Sheets list the revisions of the clouds in the views placed on them.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `curves` | [JSON, …] | required | The curves, closed into loops, as for sketches (`line`, `arc`, `circle`, `ellipse`, `rectangle`, `polygon`). |
+| `view` | id or name | required | View id or name. |
+| `revision` | id or name | optional | The revision it marks: id, number as written, or description (default: the last revision not issued). A project with no revision gets one. |
+
 ### `filled_region_type_create`
 
 *edit* — Create a filled region type: a foreground pattern over a background pattern, each with its color (a `solid` pattern fills with its color; a `none` background leaves the model visible between the pattern lines). Change it later with `type_set` (`{"fill": {...}}`).
@@ -3384,7 +3477,7 @@ No parameters.
 
 ### `level_mark_create`
 
-*edit* — Place a level mark in a plan, an elevation or a section: the finished level of a point above a shelf line and its raw (structural) level under it, each after the type's datum (the value written for the project's zero) is added. Plans draw a circle with two filled quarters on the point and measure the top of the highest floor of the plan's level under it (the level where there is none), with the top of that floor's structure as the raw level; elevations and sections draw a triangle pointing down to the point and measure its height (`position` y), with the raw level of a floor whose top the point lies on, in sections. `element_get` gives the levels and texts (`derived`); `element_set` changes the mark's `params`.
+*edit* — Place a level mark in a plan, an elevation or a section: the finished level of a point above a shelf line and its raw (structural) level under it, each after the type's datum (the value written for the project's zero) is added. Plans draw a circle with two filled quarters on the point and measure the top of the highest floor of the plan's level under it (the level where there is none), with the top of that floor's structure as the raw level; elevations and sections draw a triangle pointing down to the point and measure its height (`position` y), with the raw level of a floor whose top the point lies on, in sections. `element_get` gives the levels and texts (`derived`); `element_set` changes the mark's `params`. A mark is one of the spot dimensions (`spot`): `elevation` (the level, the default; in plans the top of the highest floor, roof, terrain, pad, stair or ramp of the plan's level under the point), or in plans `coordinates` (the point's north and east coordinates, from the type's `origin` along the site's true north, by a cross) or `slope` (the slope of that surface under the point as the type writes it, on an arrow pointing down it).
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -3394,6 +3487,7 @@ No parameters.
 | `flip` | boolean | optional | Write the values on the left of the symbol (default: on the right). |
 | `raw` | number | optional | Raw level to write instead of the measured one, meters. |
 | `show_raw` | boolean | optional | Write the raw level when there is one (default true). |
+| `spot` | string | optional | What it writes: `elevation` (default), `coordinates` or `slope` (plans only). |
 | `type` | id or name | optional | Level mark type id or name (default: the default level mark type). |
 
 ### `level_mark_type_create`
@@ -3405,7 +3499,9 @@ No parameters.
 | `datum` | number | optional | Value written for the project's zero, meters (default 0). |
 | `finished_suffix` | string | optional | Text after the finished level (default: the language's, e.g. "(N.A.)"). |
 | `name` | string | optional | Type name (default: the language's). |
+| `origin` | [x, y] | optional | The east and north coordinates of the project origin that spot coordinates start from, meters (default `[0, 0]`). |
 | `raw_suffix` | string | optional | Text after the raw level (default: the language's, e.g. "(N.O.)"). |
+| `slope_format` | string | optional | How spot slopes are written: `percent` (default), `degrees` or `ratio`. |
 | `text_size` | number | optional | Text size, paper millimeters (default 2.5; 3/32", 2.38125, in imperial projects). |
 
 ### `text_add_leader`
@@ -4300,6 +4396,70 @@ No parameters.
 | `view` | id or name | required | The view to copy (id or name). |
 | `detailing` | boolean | optional | Copy the elements drawn in the view too (default: only the view). |
 
+### `global_param_create`
+
+*edit* — Create a global parameter: a named value of the project (`length`, `area`, `volume`, `angle`, `number`, `integer` or `yes_no`), set by hand or worked out by a formula of other global parameters.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `name` | string | required | Its name, as formulas use it: letters, digits and `_`, not starting with a digit. |
+| `description` | string | optional | What it is for. |
+| `formula` | string | optional | A formula of other global parameters that gives the value (`ceiling + slab`). |
+| `group` | string | optional | The group it is listed in. |
+| `kind` | string | optional | `length` (the default), `area`, `volume`, `angle`, `number`, `integer` or `yes_no`. |
+| `value` | number | optional | The value: meters, square or cubic meters, degrees, or a plain number (default 0). |
+
+### `global_param_set`
+
+*edit* — Change a global parameter: its name (formulas that use it follow), kind, value, formula (`""` to set it by hand), group or description. What it drives, and what the parameters worked out from it drive, follow in the same undo step.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `param` | id or name | required | The parameter, id or name. |
+| `description` | string | optional | New description. |
+| `formula` | string | optional | New formula (`""`: none). |
+| `group` | string | optional | New group. |
+| `kind` | string | optional | New kind. |
+| `name` | string | optional | New name. |
+| `value` | number | optional | New value (a parameter with a formula takes the formula's). |
+
+### `global_param_delete`
+
+*edit* — Delete a global parameter: what it drove keeps its value. Refused while another parameter's formula uses it.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `param` | id or name | required | The parameter, id or name. |
+
+### `global_param_list`
+
+*query* — The project's global parameters: values (formulas worked out), what they drive and which formulas use them.
+
+No parameters.
+
+### `global_param_bind`
+
+*edit* — Make a global parameter drive: a numeric field of elements (`field` of `ids`, as `element_set` names it in `params`: `height`, `top_offset`…; in the field's own unit), the elevation of `levels` and the value of `dimensions` (locked, so their elements hold it). Each takes the parameter's value now; a binding to another parameter moves here.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `param` | id or name | required | The parameter, id or name. |
+| `dimensions` | [id, …] | optional | Dimensions whose value it drives (length parameters; linear or aligned dimensions of plans with both ends on elements). |
+| `field` | string | optional | The field of `ids` it drives. |
+| `ids` | [id, …] | optional | Elements whose `field` it drives. |
+| `levels` | [id or name, …] | optional | Levels (id or name) whose elevation it drives (length parameters). |
+
+### `global_param_unbind`
+
+*edit* — Stop global parameters from driving: every field of `ids` (or only `field`), `levels` and `dimensions` (which stay locked). Values stay.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `dimensions` | [id, …] | optional | Dimensions whose value is freed. |
+| `field` | string | optional | Only this field of `ids`. |
+| `ids` | [id, …] | optional | Elements whose driven fields are freed. |
+| `levels` | [id or name, …] | optional | Levels (id or name) whose elevation is freed. |
+
 ### `room_colors_set`
 
 *edit* — Color the rooms of a floor plan by a value of theirs, with a legend: by `name`, `number`, `comments` or `area` (ranges of `area_step` square meters). Rooms of one value share a color: one picked for the value, or one given in `colors` (by the value's `key`, as `room_colors_get` lists them, or by its text; `null` gives a value its picked color back). `remove` stops coloring the plan. One undo step.
@@ -4473,6 +4633,7 @@ No parameters.
 | `issue_date` | string | optional | Issue date, `YYYY-MM-DD`; empty to clear. |
 | `number` | string | optional | Sheet number. |
 | `portrait` | boolean | optional | The long side runs up. |
+| `revisions` | [id or name, …] | optional | The revisions set on the sheet by hand (id, number as written or description), besides those of the clouds in its views; `[]` clears them. |
 | `size` | string or object | optional | Paper: `"A0"`…`"A4"`, `"ANSI A"`…`"ANSI E"`, `"ARCH A"`…`"ARCH E1"`, `"ARCH E"`, or `{width, height}` in millimeters (50 to 5000). |
 | `title_block` | id or name | optional | The title block type (id or name), or `null` for none. |
 

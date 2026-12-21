@@ -33,6 +33,10 @@ struct Settings {
     finish_surfaces: std::collections::BTreeSet<crate::finish::SurfaceKind>,
     finish_measurement: crate::finish::FinishMeasurement,
     option_sets: Vec<crate::OptionSet>,
+    zones: Vec<crate::zone::Zone>,
+    revisions: Vec<crate::revision::Revision>,
+    revision_numbering: crate::revision::RevisionNumbering,
+    global_params: Vec<crate::global_param::GlobalParam>,
     area_schemes: Vec<crate::area::AreaScheme>,
     parameters: Vec<crate::parameter::ProjectParameter>,
     clash_tests: Vec<crate::clash::ClashTest>,
@@ -69,6 +73,10 @@ impl Settings {
             finish_surfaces: p.finish_surfaces.clone(),
             finish_measurement: p.finish_measurement.clone(),
             option_sets: p.option_sets.clone(),
+            zones: p.zones.clone(),
+            revisions: p.revisions.clone(),
+            revision_numbering: p.revision_numbering,
+            global_params: p.global_params.clone(),
             area_schemes: p.area_schemes.clone(),
             parameters: p.parameters.clone(),
             clash_tests: p.clash_tests.clone(),
@@ -104,6 +112,10 @@ impl Settings {
         p.finish_surfaces = self.finish_surfaces;
         p.finish_measurement = self.finish_measurement;
         p.option_sets = self.option_sets;
+        p.zones = self.zones;
+        p.revisions = self.revisions;
+        p.revision_numbering = self.revision_numbering;
+        p.global_params = self.global_params;
         p.area_schemes = self.area_schemes;
         p.parameters = self.parameters;
         p.clash_tests = self.clash_tests;
@@ -1188,6 +1200,32 @@ impl<'a> EditCtx<'a> {
     /// the creation phase (views: the last phase and the default phase
     /// filter), and hosted elements follow their hosts
     /// ([`Project::phase_fixes`]).
+    /// Global parameters stop driving the elements and levels this edit
+    /// deleted (and dimensions that are no longer dimensions).
+    fn sync_global_bindings(&mut self) {
+        use crate::global_param::Binding;
+        let p = &*self.project;
+        if p.global_params.iter().all(|g| g.bindings.is_empty()) {
+            return;
+        }
+        let gone = |b: &Binding| match b {
+            Binding::Field { element, .. } => !p.elements.contains_key(element),
+            Binding::Dimension { element } => {
+                !p.elements.get(element).is_some_and(|e| matches!(e.kind, crate::ElementKind::Dimension(_)))
+            }
+            Binding::Level { level } => !p.levels.iter().any(|l| l.id == *level),
+        };
+        if !p.global_params.iter().any(|g| g.bindings.iter().any(gone)) {
+            return;
+        }
+        let keep: Vec<Vec<bool>> =
+            p.global_params.iter().map(|g| g.bindings.iter().map(|b| !gone(b)).collect()).collect();
+        for (g, keep) in self.global_params_mut().iter_mut().zip(keep) {
+            let mut k = keep.into_iter();
+            g.bindings.retain(|_| k.next().unwrap_or(true));
+        }
+    }
+
     fn sync_phases(&mut self) {
         let p = &*self.project;
         let Some(last) = p.last_phase() else { return };
@@ -1251,6 +1289,30 @@ impl<'a> EditCtx<'a> {
     pub fn option_sets_mut(&mut self) -> &mut Vec<crate::OptionSet> {
         self.touch_settings();
         &mut self.project.option_sets
+    }
+
+    /// The project's zones (see [`crate::zone`]).
+    pub fn zones_mut(&mut self) -> &mut Vec<crate::zone::Zone> {
+        self.touch_settings();
+        &mut self.project.zones
+    }
+
+    /// The project's revisions (see [`crate::revision`]).
+    pub fn revisions_mut(&mut self) -> &mut Vec<crate::revision::Revision> {
+        self.touch_settings();
+        &mut self.project.revisions
+    }
+
+    /// How the project's revisions are numbered.
+    pub fn revision_numbering_mut(&mut self) -> &mut crate::revision::RevisionNumbering {
+        self.touch_settings();
+        &mut self.project.revision_numbering
+    }
+
+    /// The project's global parameters.
+    pub fn global_params_mut(&mut self) -> &mut Vec<crate::global_param::GlobalParam> {
+        self.touch_settings();
+        &mut self.project.global_params
     }
 
     /// The project's area schemes.
@@ -1445,6 +1507,7 @@ impl<'a> EditCtx<'a> {
         self.sync_sun_ground();
         self.sync_tag_types();
         self.sync_views();
+        self.sync_global_bindings();
         let p = &*self.project;
         self.tx.elements.retain(|id, c| {
             c.1 = p.elements.get(id).cloned();

@@ -1170,6 +1170,7 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
         ElementKind::DetailLine(l) => crate::detail_ui::props(ui, state, id, l),
         ElementKind::DetailComponent(c) => crate::detail_component_ui::props(ui, state, id, c),
         ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => crate::region_ui::props(ui, state, id, r),
+        ElementKind::RevisionCloud(r) => crate::revisions_ui::props(ui, state, id, r),
         ElementKind::Dimension(d) => {
             section(ui, "dimensions", t!("section-dimensions"), |ui| {
                 dimension_value_row(ui, state, id, d);
@@ -2522,6 +2523,7 @@ fn room_props(ui: &mut Ui, state: &mut AppState, el: &Element, r: &cc_core::Room
     });
     section(ui, "constraints", t!("section-constraints"), |ui| {
         readonly_row(ui, &t!("prop-level"), state.project().level_name(el.level).to_string());
+        crate::zones_ui::room_row(ui, state, id, r.zone);
         length_row(ui, state, &t!("prop-room-height"), id, "room-height", r.height, |e, v| {
             if let ElementKind::Room(r) = &mut e.kind {
                 r.height = v.max(0.1);

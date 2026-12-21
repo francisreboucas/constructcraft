@@ -31,6 +31,7 @@ mod element;
 pub mod expr;
 pub mod fill_pattern;
 pub mod finish;
+pub mod global_param;
 pub mod graph_binding;
 pub mod graphics;
 pub mod grid;
@@ -72,6 +73,7 @@ pub mod recovery;
 pub mod region;
 pub mod render_settings;
 mod repair;
+pub mod revision;
 pub mod roofing;
 pub mod room_colors;
 pub mod scale;
@@ -108,6 +110,7 @@ pub mod wall_ops;
 pub mod wall_profile;
 pub mod wall_slant;
 pub mod wall_spline;
+pub mod zone;
 
 pub use cad::{CadColorMode, CadDrawing, CadImport, CadLayer, CadPrim, CadUnit};
 pub use callout::{BreakAxis, Callout, CropBox, CropBreak, CropEdge, CropOffsets, CropSettings};
@@ -138,8 +141,8 @@ pub use graphics::{
 };
 pub use ids::{
     AreaSchemeId, BrowserSchemeId, BuildUpId, ClashTestId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
-    FinishSchemeId, GroupId, LevelId, LineStyleId, LinkId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId,
-    PipeSeriesId, ProfileId, SystemId, TemplateId, Uid, ViewId,
+    FinishSchemeId, GlobalParamId, GroupId, LevelId, LineStyleId, OptionId, LinkId, OptionSetId, ParameterId, PhaseFilterId,
+    PhaseId, PipeSeriesId, ProfileId, RevisionId, SystemId, TemplateId, Uid, ViewId, ZoneId,
 };
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};
 pub use material::{Material, MaterialClass, Pattern, PatternFill};

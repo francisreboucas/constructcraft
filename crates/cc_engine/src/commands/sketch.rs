@@ -374,7 +374,9 @@ impl Command for SketchSet {
                 pad.outline = outline(&sketch)?;
                 pad.sketch = Some(sketch);
             }
-            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) => super::region::redraw(r, sketch)?,
+            ElementKind::FilledRegion(r) | ElementKind::MaskingRegion(r) | ElementKind::RevisionCloud(r) => {
+                super::region::redraw(r, sketch)?
+            }
             ElementKind::PropertyLine(l) => {
                 let labels = l.labels;
                 *l = cc_core::property_line::PropertyLine::from_curves(&sketch.curves)

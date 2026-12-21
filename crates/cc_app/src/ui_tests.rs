@@ -1336,6 +1336,69 @@ fn graphics_dialog_snapshots() {
     results.unwrap();
 }
 
+/// The Zones dialog makes a zone of the selected rooms; Cancel undoes it.
+#[test]
+fn zones_dialog_makes_a_zone_of_the_selected_rooms() {
+    let mut state = sample_state();
+    let rooms: Vec<cc_core::ElementId> = state
+        .project()
+        .elements
+        .values()
+        .filter(|e| matches!(e.kind, cc_core::ElementKind::Room(_)))
+        .map(|e| e.id)
+        .take(2)
+        .collect();
+    assert_eq!(rooms.len(), 2, "the sample has rooms");
+    state.selection = rooms.iter().copied().collect();
+    let depth = state.session.doc.undo_depth();
+    crate::zones_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(960.0, 640.0), egui::Theme::Light, |ui, state| {
+        crate::zones_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("zone-add")).click();
+    harness.run();
+    let p = harness.state().project();
+    assert_eq!(p.zones.len(), 1);
+    assert_eq!(p.zone_rooms(p.zones[0].id).len(), 2);
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().project().zones.is_empty());
+    assert!(harness.state().project().room_zone(rooms[0]).is_none());
+    assert_eq!(harness.state().session.doc.undo_depth(), depth);
+}
+
+/// The Revisions dialog adds revisions, numbers them by letters and
+/// issues one in one undo step; Cancel undoes it all.
+#[test]
+fn revisions_dialog_adds_and_issues_revisions() {
+    let mut state = sample_state();
+    let depth = state.session.doc.undo_depth();
+    let plan = state.project().views.values().find(|v| v.is_plan()).map(|v| v.id.0).unwrap();
+    let curves = serde_json::json!([{"kind": "rectangle", "corner": [30, 0], "opposite": [32, 2]}]);
+    state.session.execute("revision_cloud_create", serde_json::json!({"view": plan, "curves": curves})).unwrap();
+    let depth_cloud = state.session.doc.undo_depth();
+    assert!(depth_cloud > depth);
+    crate::revisions_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
+        crate::revisions_ui::show(ui.ctx(), state)
+    });
+    harness.run();
+    harness.get_by_label(&t!("rev-add")).click();
+    harness.run();
+    harness.get_by_label(&t!("rev-numbering-alphabetic")).click();
+    harness.run();
+    let p = harness.state().project();
+    assert_eq!(p.revisions.len(), 2);
+    assert_eq!(p.revision_number(p.revisions[1].id).as_deref(), Some("B"));
+    assert!(!p.revisions[1].date.is_empty(), "dated today");
+    harness.get_by_label(&t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(harness.state().project().revisions.len(), 1);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth_cloud);
+    assert!(harness.state().dialogs.revisions.is_none());
+}
+
 fn phases_harness(state: AppState) -> Harness<'static, AppState> {
     themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
         crate::phases_dialog::show(ui.ctx(), state)
@@ -4384,6 +4447,37 @@ fn pipe_runs(state: &AppState) -> Vec<([i64; 2], [i64; 2], i64, i64)> {
 }
 
 #[test]
+fn the_spot_slope_command_places_slope_marks_on_the_terrain() {
+    let mut state = sample_state();
+    let level = state.project().levels.first().map(|l| l.id).unwrap();
+    let plan = state.project().views.values().find(|v| v.is_plan() && v.level() == Some(level)).unwrap().id;
+    state.active_view = Some(plan);
+    // Terrain away from the house falling 1 m over 10 m toward +x.
+    let points = serde_json::json!([[30, 0, 1], [40, 0, 0], [40, 10, 0], [30, 10, 1]]);
+    let boundary = serde_json::json!([[30, 0], [40, 0], [40, 10], [30, 10]]);
+    state.session.execute("topography_create", serde_json::json!({"points": points, "boundary": boundary})).unwrap();
+    crate::commands::run(&mut state, &egui::Context::default(), crate::commands::UiCommand::SpotSlope);
+    assert!(matches!(state.tool, crate::tools::Tool::LevelMark { .. }));
+    let mut harness = pick_harness(state);
+    harness.run();
+    click_plan(&mut harness, [35.0, 5.0]);
+    let marks: Vec<_> = harness
+        .state()
+        .project()
+        .elements
+        .values()
+        .filter_map(|e| match &e.kind {
+            cc_core::ElementKind::LevelMark(m) => Some((e.id, m.spot)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(marks.len(), 1, "{marks:?}");
+    assert_eq!(marks[0].1, cc_core::level_mark::SpotKind::Slope);
+    let got = harness.state_mut().session.execute("element_get", serde_json::json!({"id": marks[0].0 .0})).unwrap();
+    assert!(got["derived"]["slope"].as_f64().is_some_and(|v| (v - 0.1).abs() < 1e-6), "{got}");
+}
+
+#[test]
 fn the_pipe_tool_joins_runs_at_other_elevations_with_vertical_runs() {
     let mut state = sample_state();
     let level = state.project().levels.first().map(|l| l.id).unwrap();
@@ -5925,6 +6019,20 @@ fn every_dialog_keeps_its_body_inside() {
         ("project info".into(), Box::new(|s| s.dialogs.project_info = true)),
         ("units".into(), Box::new(|s| s.dialogs.units = true)),
         ("measurements".into(), Box::new(crate::measurements_dialog::open)),
+        (
+            "global parameters".into(),
+            Box::new(|s| {
+                let _ = s.session.run(cc_engine::commands::global_params::GlobalParamCreate {
+                    name: "ceiling".into(),
+                    kind: None,
+                    value: Some(2.8),
+                    formula: None,
+                    group: Some("Heights".into()),
+                    description: None,
+                });
+                crate::global_params_ui::open(s);
+            }),
+        ),
         ("levels".into(), Box::new(|s| s.dialogs.levels = true)),
         ("materials".into(), Box::new(|s| s.dialogs.materials = true)),
         ("about".into(), Box::new(|s| s.dialogs.about = true)),
@@ -5947,6 +6055,8 @@ fn every_dialog_keeps_its_body_inside() {
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
+        ("zones".into(), Box::new(crate::zones_ui::open)),
+        ("revisions".into(), Box::new(crate::revisions_ui::open)),
         (
             "room colors".into(),
             Box::new(|s: &mut AppState| {
@@ -11601,6 +11711,53 @@ fn measurements_harness(state: AppState) -> Harness<'static, AppState> {
     themed_harness(state, egui::vec2(1000.0, 640.0), egui::Theme::Light, |ui, state| {
         crate::measurements_dialog::show(ui.ctx(), state)
     })
+}
+
+/// The Global Parameters dialog over `state`.
+fn global_params_harness(state: AppState) -> Harness<'static, AppState> {
+    themed_harness(state, egui::vec2(1000.0, 700.0), egui::Theme::Light, |ui, state| {
+        crate::global_params_ui::show(ui.ctx(), state)
+    })
+}
+
+#[test]
+fn global_parameters_are_created_bound_to_the_selection_and_cancelled() {
+    use cc_core::ElementKind;
+    let mut state = sample_state();
+    let wall =
+        state.project().elements.values().find(|e| matches!(e.kind, ElementKind::Wall(_))).map(|e| e.id).unwrap();
+    let height = |state: &AppState| match &state.project().element(wall).unwrap().kind {
+        ElementKind::Wall(w) => w.height,
+        _ => f64::NAN,
+    };
+    let before = height(&state);
+    let create = cc_engine::commands::global_params::GlobalParamCreate {
+        name: "ceiling".into(),
+        kind: None,
+        value: Some(2.45),
+        formula: None,
+        group: None,
+        description: None,
+    };
+    state.session.run(create).unwrap();
+    state.selection = [wall].into();
+    crate::global_params_ui::open(&mut state);
+    let mut harness = global_params_harness(state);
+    harness.run();
+    // The first parameter is selected: bind the wall's height (picked first).
+    harness.query_all_by_label(&t!("gp-bind")).next().unwrap().click();
+    harness.run();
+    assert_eq!(harness.state().project().global_params[0].bindings.len(), 1);
+    assert!((height(harness.state()) - 2.45).abs() < 1e-9, "the wall takes the parameter's value");
+    harness.get_by_role_and_label(Role::Button, &t!("gp-new")).click();
+    harness.run();
+    assert_eq!(harness.state().project().global_params[1].name, "param_1");
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.global_params.is_none());
+    assert_eq!(harness.state().project().global_params.len(), 1, "Cancel undoes the new parameter");
+    assert!(harness.state().project().global_params[0].bindings.is_empty(), "and the binding");
+    assert!((height(harness.state()) - before).abs() < 1e-9, "and the wall's height");
 }
 
 #[test]

@@ -31,6 +31,7 @@ pub mod fill_patterns;
 pub mod finishes;
 pub mod foundation;
 pub mod framing;
+pub mod global_params;
 pub mod graph;
 pub mod graphics;
 pub mod grid_frame;
@@ -67,6 +68,7 @@ pub mod ramp;
 pub mod rebar;
 pub mod region;
 pub mod render;
+pub mod revisions;
 pub mod roof_join;
 pub mod roofing;
 pub mod room_colors;
@@ -97,6 +99,7 @@ pub mod wall_profile;
 pub mod wall_rebar;
 pub(crate) mod wall_slant;
 pub(crate) mod wall_spline;
+pub mod zones;
 
 use crate::error::{EngineError, Result};
 use crate::session::Session;
@@ -107,7 +110,14 @@ use serde_json::{Value, json};
 /// project that needs no repair (no dangling references, no invalid numbers).
 pub(crate) fn edit<R>(s: &mut Session, tx: String, f: impl FnOnce(&mut EditCtx) -> Result<R>) -> Result<R> {
     let key = s.take_merge_key();
-    s.doc.try_edit_merged(tx, key, f, check)
+    // The clouds of issued revisions stay as they are.
+    let locked = revisions::issued_clouds(s.project());
+    let driving = s.driving_globals;
+    s.doc.try_edit_merged(tx, key, f, |p| {
+        check(p)?;
+        global_params::check(driving, p)?;
+        revisions::check_issued(&locked, p)
+    })
 }
 
 /// The project is consistent: repairing a copy would change nothing.

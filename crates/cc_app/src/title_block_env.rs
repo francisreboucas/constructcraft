@@ -259,7 +259,9 @@ pub fn field_value(state: &AppState, ed: &SheetEditor, def: &ComponentDef, key: 
         "client" => info.client.clone(),
         "address" => info.address.clone(),
         "author" => info.author.clone(),
-        "date" | "issue_date" => crate::i18n::format_date(y, m, d),
+        "date" | "issue_date" | "revision_date" => crate::i18n::format_date(y, m, d),
+        "revision" => "B".to_string(),
+        "revision_description" => t!("tb-sample-revision"),
         k => match k.strip_prefix("project:") {
             Some(name) => info.field(name.trim())?.to_string(),
             None => def.param(k.strip_prefix("param:")?.trim()).filter(|q| q.kind.is_text())?.text.clone(),
@@ -1147,6 +1149,9 @@ fn field_label(key: &str) -> String {
         "author" => t!("tb-field-author"),
         "date" => t!("tb-field-date"),
         "issue_date" => t!("tb-field-issue-date"),
+        "revision" => t!("tb-field-revision"),
+        "revision_date" => t!("tb-field-revision-date"),
+        "revision_description" => t!("tb-field-revision-description"),
         other => other.to_string(),
     }
 }
@@ -1171,6 +1176,7 @@ pub fn field_menu(p: &cc_core::Project, def: &ComponentDef) -> Vec<(String, Vec<
         ),
         (t!("tb-group-project"), project),
         (t!("tb-group-dates"), fixed(&["date", "issue_date"])),
+        (t!("tb-group-revisions"), fixed(&["revision", "revision_date", "revision_description"])),
         (t!("tb-group-per-sheet"), params),
     ]
 }

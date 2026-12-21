@@ -35,6 +35,7 @@ mod drawing_fonts;
 mod engine_edit;
 mod fill_patterns_dialog;
 mod gestures;
+mod global_params_ui;
 mod gltf_export_ui;
 mod gpu;
 mod graph_ui;
@@ -93,6 +94,7 @@ mod property_line_ui;
 mod recovery;
 mod region_ui;
 mod render_ui;
+mod revisions_ui;
 mod ribbon;
 mod room_colors_ui;
 mod run_section_ui;
@@ -135,6 +137,7 @@ mod view_cube;
 mod wall_draw_ui;
 mod wall_framing_ui;
 mod wall_profile_ui;
+mod zones_ui;
 
 fn main() -> eframe::Result<()> {
     // The Revit converter that `rvt_import` starts; read before `std::env::args`, which takes UTF-8 only.

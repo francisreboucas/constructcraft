@@ -329,6 +329,7 @@ fn rooms_are_bounded_by_a_spline_wall() {
             name: "R".into(),
             height: 3.0,
             finishes: Default::default(),
+            zone: None,
         }),
     );
     let g = ModelGeometry::build(&doc.project);
