@@ -221,6 +221,9 @@ pub struct ModelGeometry {
     /// Where each element's solids are in `solids`, made at the end of a
     /// build (see [`SolidIndex`]).
     pub solid_index: SolidIndex,
+    /// The linked models the engine read for the project (see
+    /// [`crate::link`]); a build leaves them empty.
+    pub links: Vec<crate::link::LinkedModel>,
 }
 
 /// The positions of each element's solids in [`ModelGeometry::solids`], in
@@ -1851,7 +1854,7 @@ fn opening_symbols(
 const SYMBOL_OFFSET: f64 = 1e-3;
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use cc_core::{Document, Element, Floor, Hosted, Wall};
 

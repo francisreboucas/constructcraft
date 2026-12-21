@@ -40,6 +40,7 @@ pub mod layer_extent;
 pub mod level_head;
 pub mod level_mark;
 pub mod lightning;
+pub mod link;
 pub mod mass;
 pub mod material;
 pub mod material_library;
@@ -137,7 +138,7 @@ pub use graphics::{
 };
 pub use ids::{
     AreaSchemeId, BrowserSchemeId, BuildUpId, ClashTestId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId,
-    FinishSchemeId, GroupId, LevelId, LineStyleId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId,
+    FinishSchemeId, GroupId, LevelId, LineStyleId, LinkId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId,
     PipeSeriesId, ProfileId, SystemId, TemplateId, Uid, ViewId,
 };
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};

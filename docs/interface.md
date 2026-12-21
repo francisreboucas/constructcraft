@@ -676,6 +676,12 @@ The *MEP → Communications* group places racks and data outlets. They show in t
 - Schedules list the parameters of their category among the fields: a column headed by the parameter's name, which filters, sorts and totals like the others. Tag types write a parameter by its name in braces (`{Fire rating}`), and their *Field* menu lists the category's parameters.
 - IFC export writes the values in their property sets, on the elements and, for type parameters, on their types; IFC import reads them back into the parameters the project defines (by set and name) and adds those of `CC_ProjectParameters` it lacks. `parameters_list`, `parameter_create`, `parameter_set`, `parameter_delete`, `parameters_export` and `parameters_import` do the same from the command line, and `element_set`, `elements_set` and `type_set` take values in `parameters`.
 
+## Linked models
+
+- **Insert → Coordination → Linked Models** shows other projects (`.ccad`) and IFC models in this one as a reference: *Link model…* picks a file, which is read at once and kept relative to the project's folder when it lies under it. Each row has *Shown* (whether views draw it), the name, the file (with *Read* and its element count, or *Not read* and why), the offset *X*, *Y*, *Z* of its origin in meters, its *Rotation* about the vertical and *Halftone* (faint lines in 2D views); × removes the link (the file stays as it is). *Reload* reads the files again after they changed.
+- Plans draw the linked model's level at the plan's cut (the highest level of the link at or under the cut height); elevations, sections and 3D views draw it seen as the view sees the model, and 3D views show its bodies. Its elements are not picked, snapped to, scheduled or exported, and a linked project's own links are not shown.
+- OK keeps the dialog's changes; Cancel undoes them. The engine's commands are `links_list`, `link_add`, `link_set`, `link_remove` and `link_reload`.
+
 ## Clash detection
 
 - **Insert → Coordination → Clash Detection** opens a dialog with two tabs. *Tests* lists the project's clash tests with how many clashes each has open; *New test* adds one. A test sets the categories ticked in *Set A* against those of *Set B* (none ticked takes every category with a body; rooms, areas, terrain and conceptual masses are never checked, nor an element against what it hosts or is joined to) with a *Tolerance*: overlaps no deeper than it are left out.

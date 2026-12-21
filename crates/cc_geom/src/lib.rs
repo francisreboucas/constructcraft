@@ -22,6 +22,7 @@ pub mod finish;
 pub mod fitting_catalog;
 pub mod level_mark;
 pub mod lightning;
+pub mod link;
 pub mod mass;
 pub mod mep;
 pub mod mep_net;
