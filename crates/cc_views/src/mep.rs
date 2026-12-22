@@ -723,6 +723,7 @@ mod tests {
                     underlay: Default::default(),
                     view_depth: None,
                     area_scheme: None,
+                    roof: false,
                 },
             )
         };
@@ -799,6 +800,7 @@ mod tests {
                 underlay: Default::default(),
                 view_depth: None,
                 area_scheme: None,
+                roof: false,
             },
             ..plan(None)
         };
@@ -903,6 +905,7 @@ mod tests {
                     underlay: Default::default(),
                     view_depth: None,
                     area_scheme: None,
+                    roof: false,
                 },
             )
         };
@@ -1000,6 +1003,7 @@ mod tests {
                 underlay: Default::default(),
                 view_depth: None,
                 area_scheme: None,
+                roof: false,
             };
             cc_core::View::new(cc_core::ViewId(999), "", 50, kind)
         };

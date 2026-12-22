@@ -508,7 +508,9 @@ impl Command for TypeDelete {
 /// `plan_only: true` is a plan symbol (a door's swing), drawn in plans and
 /// not a solid. A `kind` of
 /// `Door` or `Window` with an `opening` {width, height, sill, own_symbol,
-/// operation, door_operation} (expressions, then a window's `operation`:
+/// own_swing, operation, door_operation} (expressions, then `own_symbol:
+/// true` for plans that draw its `in_plan` pieces instead of the usual
+/// symbol, with the swing arcs too with `own_swing: true`, a window's `operation`:
 /// `Fixed`, `SideHungLeft`, `SideHungRight` or `DoubleSideHung`, drawn as
 /// swings in plans and written as IFC panel properties, and a door's
 /// `door_operation`: `SingleSwingLeft` (default), `SingleSwingRight` or

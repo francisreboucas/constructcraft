@@ -83,7 +83,9 @@ ccad -p house.ccad --save run view_options_set view=Térreo set=Entrance option=
 
 With `--lang ru` or `CCAD_LANG=ru`, measurements displayed in schedules, drawings and exports use Russian unit symbols such as `мм`, `м²` and `м³`. The language controls the text representation of those quantities.
 
-**View depth.** A floor plan sees what reaches its level; its `view_depth` (`view_set` `params`, meters below the level, more than 0 and at most 100; `null` removes it; the view properties' *View Depth* in the app) also shows what lies under the level's floor down to that depth, drawn dashed as seen beyond. Services plans draw so the pipes, conduits, cable trays and lightning conductors lying wholly under the floor (of the level, or of other levels within the depth), their fittings and valves: a plumbing plan of the ground floor with a depth of 1 m shows an irrigation main buried 0.6 m deep. Plans without a depth draw as before.
+**View depth.** A floor plan sees what reaches its level; its `view_depth` (`view_set` `params`, meters below the level, more than 0 and at most 100; `null` removes it; the view properties' *View Depth* in the app) also shows what lies under the level's floor down to that depth. Architectural plans draw in projection what no floor or other element hides: a lower terrace, a step, the ground. Services plans draw, dashed as seen beyond, the pipes, conduits, cable trays and lightning conductors lying wholly under the floor (of the level, or of other levels within the depth), their fittings and valves: a plumbing plan of the ground floor with a depth of 1 m shows an irrigation main buried 0.6 m deep. Plans without a depth draw as before.
+
+**Roof plan.** `view_create` with `kind` `roof_plan` (or a floor plan's `roof`: `view_set` `params`, *Roof Plan* in the view properties) draws the model seen from above, uncut: a roof hides the beams, purlins and openings under it, and what stands above it shows. It sees down to its `view_depth` below the level, or to the bottom of the model without one.
 
 ```sh
 ccad -p house.ccad --save run view_set '{"view": "Plumbing - Ground Floor", "params": {"view_depth": 1.0}}'

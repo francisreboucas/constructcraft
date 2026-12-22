@@ -3742,6 +3742,15 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
                             }
                         });
                     }
+                    let mut from_above = view.kind.is_roof_plan();
+                    let r = row(ui, &t!("prop-roof-plan"), |ui| crate::table::checkbox(ui, &mut from_above));
+                    if r.on_hover_text(t!("tip-roof-plan")).changed() {
+                        crate::engine_edit::view(state, id, None, |x| {
+                            if let ViewKind::FloorPlan { roof, .. } = &mut x.kind {
+                                *roof = from_above;
+                            }
+                        });
+                    }
                 });
             }
             section(ui, "extents", t!("section-extents"), |ui| {
@@ -3973,7 +3982,19 @@ fn viewport_props(ui: &mut Ui, state: &mut AppState, sheet: ViewId, index: usize
     // most 60 mm), where it is, and whether the view's crop shows here.
     let placed = state.sheet(sheet).and_then(|s| s.viewports.iter().find(|p| p.index == index).cloned());
     let has_title = placed.as_ref().is_none_or(|p| p.title.is_some());
+    // (A schedule's title is in its first row.)
+    let takes_title = !matches!(state.project().view(vp.view).map(|v| &v.kind), Some(ViewKind::Schedule { .. }));
     section(ui, "viewport-title", t!("section-viewport-title"), |ui| {
+        if takes_title {
+            let mut show = vp.show_title;
+            let r = row(ui, &t!("prop-viewport-show-title"), |ui| {
+                ui.add(crate::table::boxed(egui::Checkbox::without_text(&mut show)))
+            })
+            .on_hover_text(t!("tip-viewport-show-title"));
+            if r.changed() {
+                set_vp(state, None, &|vp| vp.show_title = show);
+            }
+        }
         if has_title {
             let auto = placed.as_ref().map_or(60.0, |p| p.half.x.min(60.0));
             let mut line = vp.title_line.unwrap_or(auto);

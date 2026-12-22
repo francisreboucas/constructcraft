@@ -478,11 +478,22 @@ fn add_button(ui: &mut Ui, state: &mut AppState, category: ViewCategory, row: &R
     match category {
         ViewCategory::FloorPlan | ViewCategory::CeilingPlan => {
             egui::Popup::menu(&r).show(|ui| {
-                for (id, name) in levels {
+                for (id, name) in &levels {
                     if ui.button(name).clicked() {
-                        actions::new_plan(state, id, category == ViewCategory::CeilingPlan);
+                        actions::new_plan(state, *id, category == ViewCategory::CeilingPlan);
                         used = true;
                     }
+                }
+                if category == ViewCategory::FloorPlan {
+                    ui.separator();
+                    ui.menu_button(t!("prop-roof-plan"), |ui| {
+                        for (id, name) in &levels {
+                            if ui.button(name).clicked() {
+                                actions::new_roof_plan(state, *id);
+                                used = true;
+                            }
+                        }
+                    });
                 }
             });
         }

@@ -185,12 +185,19 @@ pub fn generate_temporary(
             };
             let drawn = (view.detail, view.style());
             let marks = (view.scale, &view.mark_offsets, &view.graphics);
-            let mut d = plan::plan_drawing(project, geom, *level, *cut_height, (ceiling, structural), marks, drawn);
+            let roof = view.kind.is_roof_plan();
+            let mut d = if roof {
+                plan::roof_drawing(project, geom, *level, view.kind.view_depth(), look)
+            } else {
+                plan::plan_drawing(project, geom, *level, *cut_height, (ceiling, structural), marks, drawn)
+            };
             joins::merge(project, &mut d);
             let style = view.style();
             // Where fills under the linework go: over the colored styles' underlay.
             let mut under_count = 0;
-            if !style.fills() {
+            if roof {
+                // Drawn whole, as an elevation is: faces, colors and patterns in their order.
+            } else if !style.fills() {
                 plan::strip_fills(&mut d);
             } else if style.colored() {
                 let cut_z = project.level_elevation(*level) + cut_height;
@@ -198,9 +205,25 @@ pub fn generate_temporary(
                 under_count = under.len();
                 d.prims.splice(0..0, under);
                 d.shadows_left_out |= left_out;
+            } else if !structural {
+                let cut_z = project.level_elevation(*level) + cut_height;
+                let under = plan::surface_patterns(project, geom, (*level, cut_z), ceiling, look);
+                under_count = under.len();
+                d.prims.splice(0..0, under);
+            }
+            // What the view depth shows under the floor, before the plan's own lines.
+            if let Some(depth) = view.kind.view_depth().filter(|_| !roof && !structural && services.is_none()) {
+                let cut_z = project.level_elevation(*level) + cut_height;
+                let mut under = plan::beyond_floor(project, geom, (*level, cut_z), depth, look);
+                // (Not what the plan outlines already, such as a footing; areas to pick are no outline.)
+                let outlined = |p: &&Prim| matches!(p, Prim::Line { style, .. } if *style != LineStyle::Hatch);
+                let drawn: std::collections::BTreeSet<_> =
+                    d.prims.iter().filter(outlined).filter_map(Prim::element).collect();
+                under.retain(|p| p.element().is_none_or(|id| !drawn.contains(&id)));
+                d.prims.splice(under_count..under_count, under);
             }
             // Rooms colored by a value, under the model's linework.
-            if !ceiling && style.fills() {
+            if !ceiling && !roof && style.fills() {
                 let fills = room_colors::fills(project, geom, view);
                 d.prims.splice(under_count..under_count, fills);
             }
@@ -217,8 +240,9 @@ pub fn generate_temporary(
             if !ceiling {
                 plan::section_marks(&mut d, project, view.scale, &view.graphics);
             }
-            annotate::plan_annotations(&mut d, project, geom, *level, ceiling, structural, view, label);
-            if !ceiling {
+            // (A roof plan names no rooms: they are under it.)
+            annotate::plan_annotations(&mut d, project, geom, *level, ceiling, structural || roof, view, label);
+            if !ceiling && !roof {
                 room_colors::legend(&mut d, project, geom, view, label);
             }
             if tags {

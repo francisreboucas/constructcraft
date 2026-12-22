@@ -14,7 +14,7 @@
 //! layouts), since their glyphs live in a font atlas that may be rebuilt.
 
 use crate::paint::{
-    Budget, Drawn, Gate, PaintOptions, Xf, frame_left, frame_use, paint_text, prim_shapes, text_culled,
+    Budget, DashRun, Drawn, Gate, PaintOptions, Xf, frame_left, frame_use, paint_text, prim_shapes, text_culled,
 };
 use cc_core::{ElementId, ViewId};
 use cc_views::{Drawing2D, Prim};
@@ -249,13 +249,15 @@ fn chunk(
             pieces.push(Piece::Mesh(Arc::new(std::mem::take(mesh))));
         }
     };
+    let mut run = DashRun::before(d, range.start);
     for i in range {
         let Some(prim) = d.prims.get(i) else { break };
+        let along = run.next(prim);
         let mut gate = match &mut gates {
             Gates::Budget(budget) => Gate::Budget(budget),
             Gates::Decided(flags) => Gate::Decided(flags.get(i).copied().unwrap_or(false)),
         };
-        let result = prim_shapes(ctx, d, prim, xf, opts, area, &mut gate, &mut shapes);
+        let result = prim_shapes(ctx, d, (prim, along), xf, opts, area, &mut gate, &mut shapes);
         drawn.push((i, !matches!(result, Drawn::Nothing)));
         match result {
             Drawn::Nothing => {}
