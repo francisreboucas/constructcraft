@@ -537,6 +537,7 @@ registry![
         component_piece::ComponentPieceAdd,
         component_piece::ComponentPieceSet,
         component_piece::ComponentPieceArray,
+        component_piece::ComponentPieceNest,
         component_piece::ComponentPieceDelete,
         component_connector::ComponentConnectorAdd,
         component_connector::ComponentConnectorSet,

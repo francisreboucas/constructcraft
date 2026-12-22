@@ -82,6 +82,7 @@ fn instance_pieces<T>(
         extra,
         scripts: cc_script::shared(),
         owner: ScriptOwner { type_uid: ty.uid, element: Some(element.uid), piece: 0 },
+        depth: 0,
     };
     f(&ctx)
 }

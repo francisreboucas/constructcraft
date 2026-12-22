@@ -1240,7 +1240,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
     let items = items
         .iter()
         .map(|i| {
-            let ComponentItem { name, shape, material, in_plan, void, plan_only, detail, visible } = i;
+            let ComponentItem { name, shape, material, in_plan, void, plan_only, detail, visible, array } = i;
             let shape = match shape {
                 ComponentShape::Mesh { .. } => {
                     ComponentShape::Mesh { vertices: Default::default(), faces: Default::default() }
@@ -1256,6 +1256,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
                 plan_only: *plan_only,
                 detail: *detail,
                 visible: visible.clone(),
+                array: array.clone(),
             }
         })
         .collect();
@@ -1289,14 +1290,21 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
 fn repair_scripted(def: &mut crate::ComponentDef) -> usize {
     use crate::component_script::{MAX_CHOICES, MAX_HOTSPOTS, MAX_SCRIPT_LEN, MAX_TEXT_LEN, truncate};
     let mut repairs = 0;
-    for item in &mut def.items {
+    // Components nested too deep go.
+    let before = def.items.len();
+    def.items.retain(|i| match &i.shape {
+        crate::ComponentShape::Nested(n) => n.def.nesting() < crate::component_nested::MAX_NESTING,
+        _ => true,
+    });
+    repairs += before - def.items.len();
+    def.each_item_mut(&mut |item| {
         if let crate::ComponentShape::Script { source } = &mut item.shape
             && source.len() > MAX_SCRIPT_LEN
         {
             source.clear();
             repairs += 1;
         }
-    }
+    });
     for p in &mut def.params {
         repairs += usize::from(truncate(&mut p.label, MAX_TEXT_LEN)) + usize::from(truncate(&mut p.text, MAX_TEXT_LEN));
         if p.choices.len() > MAX_CHOICES {

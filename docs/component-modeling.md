@@ -54,7 +54,5 @@ All of these take `type`, any type of the component (by id or name). A change go
 
 ## Not yet
 
-- **Nested components:** a piece that is another component, with its parameters mapped. This needs pieces to resolve against the project's other definitions.
-- **Visibility by view or detail level:** pieces shown only in some views or at some levels of detail. The views have no detail level yet.
 - **Constraints inside a sketch** (parallel, tangent, equal segments): points are expressions locked to planes, not solved.
 - **Dragging faces and planes in the views:** edits are made with the tools and in the properties for now.

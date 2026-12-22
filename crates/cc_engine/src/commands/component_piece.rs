@@ -551,6 +551,167 @@ impl Command for ComponentPieceArray {
     }
 }
 
+/// Put a component inside another as a piece (a handle on a door, chairs
+/// around a table), or change one put in before (`index`). The piece keeps a
+/// copy of the other component with the values of the type given; name that
+/// type again in `component` to take a new copy after it changed. Its place,
+/// rotation and the values of its parameters are numbers or expressions over
+/// the parameters and reference planes of the component holding it. Repeat
+/// it with `component_piece_array`; `component_piece_set` names it, gives it
+/// a condition or a material for its pieces without one, and
+/// `component_piece_delete` removes it.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComponentPieceNest {
+    /// A type of the component that holds the piece: id or name.
+    #[serde(rename = "type")]
+    pub type_ref: Ref,
+    /// The type of the component put in: id or name (needed for a new piece).
+    #[serde(default)]
+    pub component: Option<Ref>,
+    /// The piece to change (default: a new one).
+    #[serde(default)]
+    pub index: Option<usize>,
+    /// Name (default: the component's).
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Where its origin stands along X, meters (default 0).
+    #[serde(default)]
+    pub x: Option<ExprArg>,
+    /// Where its origin stands along Y, meters (default 0).
+    #[serde(default)]
+    pub y: Option<ExprArg>,
+    /// Where its origin stands up, meters (default 0).
+    #[serde(default)]
+    pub z: Option<ExprArg>,
+    /// Degrees turned counter-clockwise about its origin (default 0).
+    #[serde(default)]
+    pub rotation: Option<ExprArg>,
+    /// Values for its number, length, angle and yes/no parameters, by name:
+    /// numbers or expressions; null puts back the copy's own value.
+    #[serde(default)]
+    pub params: std::collections::BTreeMap<String, Option<ExprArg>>,
+}
+
+/// A copy of the component of type `r` to put inside the component `holder`.
+fn nested_copy(s: &Session, r: &Ref, holder: &str) -> Result<(String, ComponentDef)> {
+    let p = s.project();
+    let id = refs::element_type(p, r)?;
+    let Some(cc_core::TypeData::Component { component, def }) = p.element_type(id).map(|t| &t.data) else {
+        return Err(EngineError::invalid("not a component type"));
+    };
+    if component == holder {
+        return Err(EngineError::invalid("a component cannot hold itself"));
+    }
+    if def.kind.is_2d() {
+        return Err(EngineError::invalid("title blocks and detail components do not go inside a component"));
+    }
+    let mut def = def.clone();
+    // Every value may be given by the holder; what a click, a service or a wall does is the holder's.
+    def.params.iter_mut().for_each(|p| p.instance = true);
+    def.actions.clear();
+    def.connectors.clear();
+    Ok((component.clone(), def))
+}
+
+impl Command for ComponentPieceNest {
+    const NAME: &'static str = "component_piece_nest";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let holder = {
+            let p = s.project();
+            let id = refs::element_type(p, &self.type_ref)?;
+            match p.element_type(id).map(|t| &t.data) {
+                Some(cc_core::TypeData::Component { component, .. }) => component.clone(),
+                _ => return Err(EngineError::invalid("not a component type")),
+            }
+        };
+        let copy = self.component.as_ref().map(|r| nested_copy(s, r, &holder)).transpose()?;
+        let text = |e: &Option<ExprArg>| e.as_ref().map(ExprArg::text).transpose();
+        let place = [text(&self.x)?, text(&self.y)?, text(&self.z)?, text(&self.rotation)?];
+        let mut params = Vec::new();
+        for (name, value) in &self.params {
+            params.push((name.clone(), text(value)?));
+        }
+        let index = edit_def(s, &self.type_ref, &[], |def| {
+            let index = match (self.index, &copy) {
+                (Some(i), _) => i,
+                (None, None) => return Err(EngineError::invalid("give the `component` to put in")),
+                (None, Some((component, copied))) => {
+                    let taken = |n: &str| def.items.iter().any(|i| i.name == n);
+                    let name = match taken(component) {
+                        false => component.clone(),
+                        true => (2..).map(|i| format!("{component} {i}")).find(|n| !taken(n)).unwrap_or_default(),
+                    };
+                    let zero = || "0".to_string();
+                    def.items.push(ComponentItem {
+                        name,
+                        shape: ComponentShape::Nested(Box::new(cc_core::NestedComponent {
+                            component: component.clone(),
+                            def: Box::new(copied.clone()),
+                            x: zero(),
+                            y: zero(),
+                            z: zero(),
+                            rotation: zero(),
+                            params: Default::default(),
+                        })),
+                        material: String::new(),
+                        in_plan: true,
+                        void: false,
+                        plan_only: false,
+                        detail: Default::default(),
+                        visible: String::new(),
+                        array: None,
+                    });
+                    def.items.len() - 1
+                }
+            };
+            let Some(item) = def.items.get_mut(index) else {
+                return Err(EngineError::not_found(format!("no piece {index}")));
+            };
+            if let Some(n) = self.name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+                item.name = n.to_string();
+            }
+            let ComponentShape::Nested(nested) = &mut item.shape else {
+                return Err(EngineError::invalid("this piece is not a component"));
+            };
+            if let (Some(_), Some((component, copied))) = (self.index, copy) {
+                nested.component = component;
+                *nested.def = copied;
+                // Values for parameters the new copy does not have go.
+                let kept = &nested.def;
+                nested.params.retain(|n, _| kept.param(n).is_some_and(|p| !p.kind.is_text()));
+            }
+            let [x, y, z, rotation] = place;
+            let slots = [&mut nested.x, &mut nested.y, &mut nested.z, &mut nested.rotation];
+            for (slot, value) in slots.into_iter().zip([x, y, z, rotation]) {
+                if let Some(v) = value {
+                    *slot = v;
+                }
+            }
+            for (name, value) in params {
+                match nested.def.param(&name) {
+                    None => {
+                        return Err(EngineError::not_found(format!("'{}' has no parameter '{name}'", nested.component)));
+                    }
+                    Some(p) if p.kind.is_text() => {
+                        return Err(EngineError::invalid(format!(
+                            "'{name}' is not a number: the copy keeps its value"
+                        )));
+                    }
+                    Some(_) => {}
+                }
+                match value {
+                    Some(v) => nested.params.insert(name, v),
+                    None => nested.params.remove(&name),
+                };
+            }
+            Ok(index)
+        })?;
+        Ok(json!({ "index": index }))
+    }
+}
+
 /// Where an extrusion ends, as an expression: `start + depth`, read back
 /// plainly when the depth was written as `end - start`.
 pub fn depth_end(start: &str, depth: &str) -> String {

@@ -5,7 +5,7 @@
 //! with [`PieceArray::extent`] the copies fill the move from the piece to
 //! the last one (`Right - Left`), so an array keeps its ends on two planes.
 
-use crate::component::{PartError, replace_name};
+use crate::component::{ComponentPart, PartError, replace_name};
 use crate::expr;
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,17 @@ impl Placement {
 
     pub fn point(&self, p: DVec3) -> DVec3 {
         self.plan(p.truncate()).extend(p.z + self.shift.z)
+    }
+
+    /// A copy of `piece` placed here.
+    pub fn part(&self, piece: &ComponentPart) -> ComponentPart {
+        ComponentPart {
+            footprint: piece.footprint.iter().map(|p| self.plan(*p)).collect(),
+            z0: piece.z0 + self.shift.z,
+            z1: piece.z1 + self.shift.z,
+            faces: piece.faces.iter().map(|f| f.iter().map(|p| self.point(*p)).collect()).collect(),
+            ..piece.clone()
+        }
     }
 }
 

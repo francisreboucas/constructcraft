@@ -921,6 +921,7 @@ fn panel_content(ui: &mut Ui, state: &mut AppState, name: &str, def: &cc_core::C
     ui.add_space(6.0);
     crate::table::section(ui, "comp-env-params", t!("comp-params"), |ui| params(ui, state, def, false));
     crate::table::section(ui, "comp-env-actions", t!("section-actions"), |ui| actions(ui, state, def));
+    nest_button(ui, state);
     let pick = state.component_env.as_ref().and_then(|e| e.pick.clone());
     match pick {
         Some(Pick::Plane(plane)) => {
@@ -1808,9 +1809,110 @@ pub fn piece_props(ui: &mut Ui, state: &mut AppState, def: &cc_core::ComponentDe
     if changed {
         crate::actions::run_command(state, set);
     }
+    if let S::Nested(nested) = &item.shape {
+        nested_rows(ui, state, def, index, nested);
+    }
     array_rows(ui, state, def, index, item.array.as_deref());
     if ui.button(t!("action-delete")).clicked() {
         delete_pick(state);
+    }
+}
+
+/// A component inside this one: which, where it stands, how it is turned,
+/// and an expression for each of its numeric parameters (its own value when
+/// left empty).
+fn nested_rows(
+    ui: &mut Ui,
+    state: &mut AppState,
+    def: &cc_core::ComponentDef,
+    index: usize,
+    nested: &cc_core::NestedComponent,
+) {
+    use cc_engine::commands::component_piece::{ComponentPieceNest, ExprArg};
+    crate::table::readonly_row(ui, &t!("comp-env-nested"), nested.component.clone());
+    let mut set = ComponentPieceNest {
+        type_ref: type_ref(state),
+        component: None,
+        index: Some(index),
+        name: None,
+        x: None,
+        y: None,
+        z: None,
+        rotation: None,
+        params: Default::default(),
+    };
+    for (label, key, value, axis, slot) in [
+        ("X", "x", &nested.x, PlaneAxis::X, &mut set.x),
+        ("Y", "y", &nested.y, PlaneAxis::Y, &mut set.y),
+        ("Z", "z", &nested.z, PlaneAxis::Z, &mut set.z),
+    ] {
+        *slot = expr_row(ui, state, label, &format!("nested-{key}:{index}"), value, &planes_on(def, axis))
+            .map(ExprArg::Text);
+    }
+    set.rotation = expr_row(ui, state, &t!("comp-env-angle"), &format!("nested-angle:{index}"), &nested.rotation, &[])
+        .map(ExprArg::Text);
+    for p in nested.def.params.iter().filter(|p| !p.kind.is_text() && !p.hidden) {
+        let current = nested.params.get(&p.name).cloned().unwrap_or_default();
+        crate::table::row_tip(ui, p.display(), Some(&t!("comp-env-nested-param-tip", "value" => p.value)), |ui| {
+            if let Some(text) = draft_field(ui, state, &format!("nested-{}:{index}", p.name), &current, 130.0) {
+                set.params.insert(p.name.clone(), (!text.is_empty()).then_some(ExprArg::Text(text)));
+            }
+        });
+    }
+    let moved = [&set.x, &set.y, &set.z, &set.rotation].iter().any(|v| v.is_some());
+    if moved || !set.params.is_empty() {
+        crate::actions::run_command(state, set);
+    }
+}
+
+/// A button listing the project's components, to put one inside this one.
+fn nest_button(ui: &mut Ui, state: &mut AppState) {
+    let Some(own) = component(state).map(|(name, _)| name) else { return };
+    let types: Vec<(ElementTypeId, String)> = state
+        .project()
+        .types
+        .values()
+        .filter_map(|t| match &t.data {
+            TypeData::Component { component, def } if *component != own && !def.kind.is_2d() => {
+                let name = if t.name == *component { t.name.clone() } else { format!("{component}: {}", t.name) };
+                Some((t.id, name))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut picked = None;
+    ui.add_enabled_ui(!types.is_empty(), |ui| {
+        ui.menu_button(format!("+ {}", t!("comp-env-nested")), |ui| {
+            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                for (id, name) in &types {
+                    if ui.button(name).clicked() {
+                        picked = Some(*id);
+                        ui.close();
+                    }
+                }
+            });
+        })
+        .response
+        .on_hover_text(t!("comp-env-nested-tip"));
+    });
+    if let Some(id) = picked {
+        let command = cc_engine::commands::component_piece::ComponentPieceNest {
+            type_ref: type_ref(state),
+            component: Some(cc_engine::Ref::Id(id.0)),
+            index: None,
+            name: None,
+            x: None,
+            y: None,
+            z: None,
+            rotation: None,
+            params: Default::default(),
+        };
+        if let Some(out) = crate::actions::run_command(state, command)
+            && let Some(index) = out["index"].as_u64()
+            && let Some(env) = state.component_env.as_mut()
+        {
+            env.pick = Some(Pick::Piece(index as usize));
+        }
     }
 }
 

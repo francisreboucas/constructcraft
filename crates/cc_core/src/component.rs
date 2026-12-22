@@ -268,6 +268,8 @@ pub enum ComponentShape {
     /// [`crate::component_script`]); they take this piece's material and
     /// flags where they set none.
     Script { source: String },
+    /// Another component set in this one (see [`crate::component_nested`]).
+    Nested(Box<crate::component_nested::NestedComponent>),
 }
 
 impl ComponentShape {
@@ -313,6 +315,7 @@ impl ComponentShape {
                 out.push(("depth", depth));
                 out
             }
+            ComponentShape::Nested(n) => n.expressions(),
             ComponentShape::Mesh { .. } | ComponentShape::Script { .. } => Vec::new(),
         }
     }
@@ -350,6 +353,7 @@ impl ComponentShape {
                 out.extend([offset, depth]);
                 out
             }
+            ComponentShape::Nested(n) => n.expressions_mut(),
             ComponentShape::Mesh { .. } | ComponentShape::Script { .. } => Vec::new(),
         }
     }
@@ -1033,6 +1037,8 @@ pub enum PartError {
     Degenerate,
     /// A script piece failed (its last pieces that worked may still be shown).
     Script(String),
+    /// More pieces, or components inside components, than a component may have.
+    TooMany,
 }
 
 impl std::fmt::Display for PartError {
@@ -1041,6 +1047,12 @@ impl std::fmt::Display for PartError {
             PartError::Expr { field, error } => write!(f, "{field}: {error}"),
             PartError::Degenerate => write!(f, "zero or negative size"),
             PartError::Script(message) => write!(f, "script: {message}"),
+            PartError::TooMany => write!(
+                f,
+                "too many pieces (at most {} in all, and {} levels of components inside components)",
+                crate::component_nested::MAX_PARTS,
+                crate::component_nested::MAX_NESTING
+            ),
         }
     }
 }
@@ -1098,6 +1110,7 @@ impl ComponentDef {
     /// Whether any piece is a script.
     pub fn has_script(&self) -> bool {
         self.items.iter().any(|i| matches!(i.shape, ComponentShape::Script { .. }))
+            || self.nested().any(|n| n.def.has_script())
     }
 
     /// Width and height of the opening a door or window cuts (`None` for
@@ -1207,13 +1220,31 @@ impl ComponentDef {
                     continue;
                 }
             };
+            if parts.len() > crate::component_nested::MAX_PARTS {
+                errors.push((i, PartError::TooMany));
+                break;
+            }
+            if let ComponentShape::Nested(nested) = &item.shape {
+                match nested.parts((i, item), &lookup, ctx) {
+                    Ok((inner, error)) => {
+                        errors.extend(error.map(|e| (i, e)));
+                        if parts.len() + inner.len().saturating_mul(copies.len()) > crate::component_nested::MAX_PARTS {
+                            errors.push((i, PartError::TooMany));
+                            continue;
+                        }
+                        inner.into_iter().for_each(|p| repeat(&mut parts, p, &copies));
+                    }
+                    Err(e) => errors.push((i, e)),
+                }
+                continue;
+            }
             if let ComponentShape::Script { source } = &item.shape {
                 let input = input.get_or_insert_with(|| crate::component_script::ScriptInput {
                     numbers: scope.values.clone(),
                     texts: self.texts(ctx.texts),
                     hotspots: self.hotspot_positions(ctx.hotspots),
                 });
-                let owner = crate::component_script::ScriptOwner { piece: i, ..ctx.owner };
+                let owner = crate::component_script::ScriptOwner { piece: ctx.piece(i), ..ctx.owner };
                 let result = ctx.scripts.eval(source, input, owner);
                 if let Some(error) = result.error {
                     errors.push((i, PartError::Script(error)));
@@ -1332,6 +1363,16 @@ pub struct ResolveCtx<'a> {
     pub scripts: &'a dyn crate::component_script::ScriptEval,
     /// Whose pieces these are (for the last script result that worked).
     pub owner: crate::component_script::ScriptOwner,
+    /// How many components hold the one resolved (0: it is placed itself).
+    pub depth: usize,
+}
+
+impl ResolveCtx<'_> {
+    /// The number piece `index` goes by in the scripts' owner: its index,
+    /// after that of the piece holding this component when one does.
+    pub(crate) fn piece(&self, index: usize) -> usize {
+        self.owner.piece.saturating_mul(1024).saturating_add(index)
+    }
 }
 
 static EMPTY_NUMBERS: BTreeMap<String, f64> = BTreeMap::new();
@@ -1347,6 +1388,7 @@ impl Default for ResolveCtx<'_> {
             extra: &[],
             scripts: &crate::component_script::NoScripts,
             owner: Default::default(),
+            depth: 0,
         }
     }
 }
@@ -1360,6 +1402,7 @@ fn resolve_item(item: &ComponentItem, lookup: &dyn Fn(&str) -> Option<f64>) -> R
         | ComponentShape::Sweep { .. }
         | ComponentShape::Blend { .. } => resolve_profile(&item.shape, lookup),
         ComponentShape::Script { .. } => Err(PartError::Script("a script cannot return a script piece".into())),
+        ComponentShape::Nested(_) => Err(PartError::Degenerate),
         shape => resolve_shape(shape, lookup).map(|(footprint, z0, z1)| (footprint, z0, z1, Vec::new())),
     }
 }
@@ -1386,13 +1429,7 @@ fn repeat(parts: &mut Vec<ComponentPart>, piece: ComponentPart, copies: &[Placem
         parts.push(piece);
         return;
     }
-    parts.extend(copies.iter().map(|at| ComponentPart {
-        footprint: piece.footprint.iter().map(|p| at.plan(*p)).collect(),
-        z0: piece.z0 + at.shift.z,
-        z1: piece.z1 + at.shift.z,
-        faces: piece.faces.iter().map(|f| f.iter().map(|p| at.point(*p)).collect()).collect(),
-        ..piece.clone()
-    }));
+    parts.extend(copies.iter().map(|at| at.part(&piece)));
 }
 
 /// A piece a script returned, with the script piece's material and flags
@@ -1582,7 +1619,8 @@ fn resolve_shape(
         | ComponentShape::Revolution { .. }
         | ComponentShape::Sweep { .. }
         | ComponentShape::Blend { .. }
-        | ComponentShape::Script { .. } => Err(PartError::Degenerate),
+        | ComponentShape::Script { .. }
+        | ComponentShape::Nested(_) => Err(PartError::Degenerate),
     }
 }
 

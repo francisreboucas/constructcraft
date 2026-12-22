@@ -235,7 +235,7 @@ python scripts/validate_ifc.py casa_simples.ifc
 
 ## Próximos passos
 
-- Componentes aninhados e hospedados (em paredes e forros).
+- Componentes hospedados (em paredes e forros).
 - Importação nativa (editável) de escadas e guarda-corpos.
 - Executar uma macro como um único passo de desfazer; parâmetros em macros.
 - Texturas de materiais.
