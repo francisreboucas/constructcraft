@@ -148,6 +148,33 @@ fn a_viewport_title_moves_and_stretches_and_its_crop_shows_on_request() {
     assert!(viewport(&mut s).get("title_offset").is_none());
 }
 
+/// Issue #756: a viewport goes without its title (name, scale and line).
+#[test]
+fn a_viewport_title_is_hidden_and_shown_again() {
+    let mut s = Session::default();
+    let plan = first_plan(&mut s);
+    let name = s.project().view(plan).unwrap().name.clone();
+    let sheet = run(&mut s, "view_create", json!({"kind": "sheet"}))["id"].as_u64().unwrap();
+    run(
+        &mut s,
+        "sheet_place_view",
+        json!({"sheet": sheet, "view": plan.0, "move_from_sheet": true, "show_title": false}),
+    );
+    // Its viewport's title, and whether the sheet writes the view's name.
+    let titled = |s: &mut Session| {
+        let sheet = s.sheet(ViewId(sheet)).unwrap();
+        let written = sheet.drawing.prims.iter().any(|p| matches!(p, Prim::Text { text, .. } if *text == name));
+        (sheet.viewports[0].title.is_some(), written)
+    };
+    assert_eq!(titled(&mut s), (false, false));
+    let text = cc_core::to_ron(s.project()).unwrap();
+    assert_eq!(&cc_core::from_ron(&text).unwrap(), s.project(), "saved");
+    run(&mut s, "sheet_viewport_set", json!({"sheet": sheet, "view": plan.0, "show_title": true}));
+    assert_eq!(titled(&mut s), (true, true));
+    let vp = run(&mut s, "view_get", json!({"view": sheet}))["params"]["viewports"][0].clone();
+    assert!(vp.get("show_title").is_none(), "the default is not written: {vp}");
+}
+
 #[test]
 fn a_turned_crop_and_an_edited_shape_clip_the_plan() {
     let (mut s, plan) = cropped_plan();

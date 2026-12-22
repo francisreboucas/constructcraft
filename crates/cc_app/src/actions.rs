@@ -93,6 +93,11 @@ pub fn new_plan(state: &mut AppState, level: LevelId, ceiling: bool) -> Option<V
     new_view(state, if ceiling { "ceiling_plan" } else { "floor_plan" }, Some(level), None)
 }
 
+/// A plan of `level` showing the model from above, roofs hiding what is under them.
+pub fn new_roof_plan(state: &mut AppState, level: LevelId) -> Option<ViewId> {
+    new_view(state, "roof_plan", Some(level), None)
+}
+
 pub fn new_3d(state: &mut AppState) -> Option<ViewId> {
     new_view(state, "three_d", None, None)
 }
@@ -157,7 +162,16 @@ pub fn sheet_of(project: &Project, view: ViewId) -> Option<ViewId> {
 /// Place `view` on `sheet`; with `move_from_sheet`, take it off the sheet it
 /// is on first (one undo step).
 pub fn place_on_sheet(state: &mut AppState, sheet: ViewId, view: ViewId, move_from_sheet: bool) {
-    run(state, views::SheetPlaceView { sheet: Ref::Id(sheet.0), view: Ref::Id(view.0), center: None, move_from_sheet });
+    run(
+        state,
+        views::SheetPlaceView {
+            sheet: Ref::Id(sheet.0),
+            view: Ref::Id(view.0),
+            center: None,
+            move_from_sheet,
+            show_title: None,
+        },
+    );
 }
 
 /// Place `view` on `sheet` centered at `center` (paper millimeters) and
@@ -168,6 +182,7 @@ pub fn place_on_sheet_at(state: &mut AppState, sheet: ViewId, view: ViewId, cent
         view: Ref::Id(view.0),
         center: Some([center.x, center.y]),
         move_from_sheet: false,
+        show_title: None,
     };
     if run(state, command).is_some() {
         let index = match state.project().view(sheet).map(|v| &v.kind) {

@@ -108,6 +108,7 @@ fn seen(linked: &LinkedModel, view: &View, frame: &Frame) -> Vec<Prim> {
         light: None,
         shadows: None,
         shading: Default::default(),
+        patterns: !matches!(view.kind, ViewKind::ThreeD { .. }),
     };
     let cut = matches!(view.kind, ViewKind::Section { .. }).then_some(CutStyle { project: p, spacing: look.spacing });
     projected::render(g, &frame, cut, look, &p.fill_patterns).prims

@@ -328,16 +328,77 @@ fn clip_segment(a: Pos2, b: Pos2, rect: egui::Rect) -> Option<(Pos2, Pos2, f32)>
     Some((a + d * t0, a + d * t1, d.length() * t0))
 }
 
-/// A dashed line inside `clip`, its dashes continuing the pattern from `a`,
-/// with its vertex count (none when the budget has no room for it).
-fn dashed(a: Pos2, b: Pos2, stroke: Stroke, on: &[f32], off: &[f32], clip: egui::Rect) -> Option<(Vec<Shape>, usize)> {
+/// A dashed line inside `clip`, its dashes continuing the pattern from
+/// `along` before `a` (how far along its run of lines `a` is, see
+/// [`DashRun`]), with its vertex count (none when out of `clip`).
+fn dashed(
+    (a, b, along): (Pos2, Pos2, f32),
+    stroke: Stroke,
+    on: &[f32],
+    off: &[f32],
+    clip: egui::Rect,
+) -> Option<(Vec<Shape>, usize)> {
     let (pa, pb, start) = clip_segment(a, b, clip)?;
-    let period: f32 = on.iter().chain(off).sum();
-    if !(period > 0.0 && period.is_finite()) {
+    let period: f32 = on.iter().zip(off).map(|(on, off)| on + off).sum();
+    let length = pa.distance(pb);
+    // (A period too short to see is a solid line.)
+    if !(period > 0.1 && period.is_finite() && length.is_finite()) {
         return Some((vec![Shape::line_segment([pa, pb], stroke)], LINE_VERTICES));
     }
-    let count = ((pa.distance(pb) / period).ceil() as usize + 1).saturating_mul(on.len()).saturating_mul(LINE_VERTICES);
-    Some((Shape::dashed_line_with_offset(&[pa, pb], stroke, on, off, start % period), count))
+    let dir = (pb - pa) / length.max(f32::MIN_POSITIVE);
+    let mut shapes = Vec::new();
+    let mut at = -((start + along) % period);
+    while at < length {
+        for (on, off) in on.iter().zip(off) {
+            let (from, to) = (at.max(0.0), (at + on).min(length));
+            if to > from {
+                shapes.push(Shape::line_segment([pa + dir * from, pa + dir * to], stroke));
+            }
+            at += on + off;
+        }
+    }
+    let count = shapes.len().saturating_mul(LINE_VERTICES);
+    Some((shapes, count))
+}
+
+/// How far along a run of lines that continue one another (each starting
+/// where the one before ended, in the same style and pen: the chords of an
+/// arc) each line starts, so the dashes run on along the whole curve
+/// instead of starting again at every chord, as exports draw them.
+#[derive(Default)]
+pub(crate) struct DashRun {
+    end: Option<(DVec2, cc_views::LineStyle, Option<cc_views::Pen>)>,
+    /// Length of the run so far, model units.
+    along: f64,
+}
+
+impl DashRun {
+    /// Most lines [`Self::before`] goes back over.
+    const BACK: usize = 256;
+
+    /// The run as it stands before primitive `i` of `d`.
+    pub(crate) fn before(d: &Drawing2D, i: usize) -> Self {
+        let mut run = Self::default();
+        for prim in d.prims.get(i.saturating_sub(Self::BACK)..i).into_iter().flatten() {
+            run.next(prim);
+        }
+        run
+    }
+
+    /// How far along its run `prim` starts, model units (0 for what is not a line).
+    pub(crate) fn next(&mut self, prim: &Prim) -> f64 {
+        let Prim::Line { a, b, style, pen, .. } = prim else {
+            self.end = None;
+            return 0.0;
+        };
+        if self.end != Some((*a, *style, *pen)) {
+            self.along = 0.0;
+        }
+        let start = self.along;
+        self.end = Some((*b, *style, *pen));
+        self.along += a.distance(*b);
+        start
+    }
 }
 
 pub fn paint_drawing(painter: &Painter, d: &Drawing2D, xf: &Xf, opts: &PaintOptions) {
@@ -345,8 +406,10 @@ pub fn paint_drawing(painter: &Painter, d: &Drawing2D, xf: &Xf, opts: &PaintOpti
     let ctx = painter.ctx();
     let mut budget = Budget::start(ctx);
     let mut out = Vec::new();
-    let mut paint =
-        |prim: &Prim| match prim_shapes(ctx, d, prim, xf, opts, clip, &mut Gate::Budget(&mut budget), &mut out) {
+    let mut run = DashRun::default();
+    let mut paint = |prim: &Prim| {
+        let along = run.next(prim);
+        match prim_shapes(ctx, d, (prim, along), xf, opts, clip, &mut Gate::Budget(&mut budget), &mut out) {
             Drawn::Nothing => {}
             Drawn::Shapes => painter.extend(out.drain(..)),
             Drawn::Text { at, px } => {
@@ -355,7 +418,8 @@ pub fn paint_drawing(painter: &Painter, d: &Drawing2D, xf: &Xf, opts: &PaintOpti
                     paint_text(painter, at, text, px, place, (*color, font.as_deref()));
                 }
             }
-        };
+        }
+    };
     match opts.only {
         // Only the primitives of a few elements: found through the drawing's index.
         Some(only) => d.prims_of(only).into_iter().filter_map(|i| d.prims.get(i)).for_each(&mut paint),
@@ -365,13 +429,14 @@ pub fn paint_drawing(painter: &Painter, d: &Drawing2D, xf: &Xf, opts: &PaintOpti
 }
 
 /// The shapes of one primitive of `d` on screen (into `out`), unless it lies
-/// outside `clip`, is left out by `opts` or `gate` refuses it. Texts are left
-/// to the caller.
+/// outside `clip`, is left out by `opts` or `gate` refuses it. A line comes
+/// with how far along its run it starts ([`DashRun`]). Texts are left to the
+/// caller.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prim_shapes(
     ctx: &egui::Context,
     d: &Drawing2D,
-    prim: &Prim,
+    (prim, along): (&Prim, f64),
     xf: &Xf,
     opts: &PaintOptions,
     clip: egui::Rect,
@@ -444,7 +509,9 @@ pub(crate) fn prim_shapes(
                 }
                 out.push(Shape::line_segment([pa, pb], stroke));
             } else {
-                let Some((shapes, n)) = dashed(pa, pb, stroke, &on, &off, clip) else { return Drawn::Nothing };
+                let Some((shapes, n)) = dashed((pa, pb, (along * xf.scale) as f32), stroke, &on, &off, clip) else {
+                    return Drawn::Nothing;
+                };
                 if !gate.take(n, background) {
                     return Drawn::Nothing;
                 }
@@ -723,7 +790,8 @@ mod tests {
             let opts = PaintOptions { highlight: &none, px_per_mm, mono: None, only: None };
             let mut budget = Budget::with_left(1000);
             let mut out = Vec::new();
-            let r = prim_shapes(&ctx, &d, &d.prims[0], &xf, &opts, clip, &mut Gate::Budget(&mut budget), &mut out);
+            let r =
+                prim_shapes(&ctx, &d, (&d.prims[0], 0.0), &xf, &opts, clip, &mut Gate::Budget(&mut budget), &mut out);
             (r, out)
         };
         assert!(matches!(drawn(4.0).0, Drawn::Text { .. }));
@@ -763,11 +831,41 @@ mod tests {
         let clip = egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(100.0, 100.0));
         let stroke = Stroke::new(1.0, Color32::BLACK);
         // A line a million points long through a view 100 wide.
-        let (shapes, n) = dashed(Pos2::new(-5e5, 50.0), Pos2::new(5e5, 50.0), stroke, &[6.0], &[4.0], clip).unwrap();
+        let (shapes, n) =
+            dashed((Pos2::new(-5e5, 50.0), Pos2::new(5e5, 50.0), 0.0), stroke, &[6.0], &[4.0], clip).unwrap();
         assert!(shapes.len() <= 11 && n <= 12 * LINE_VERTICES, "{} {n}", shapes.len());
-        assert!(dashed(Pos2::new(-50.0, 500.0), Pos2::new(50.0, 500.0), stroke, &[6.0], &[4.0], clip).is_none());
+        assert!(dashed((Pos2::new(-50.0, 500.0), Pos2::new(50.0, 500.0), 0.0), stroke, &[6.0], &[4.0], clip).is_none());
         let (a, b, start) = clip_segment(Pos2::new(-10.0, 0.0), Pos2::new(110.0, 0.0), clip).unwrap();
         assert_eq!((a, b, start), (Pos2::new(0.0, 0.0), Pos2::new(100.0, 0.0), 10.0));
+    }
+
+    /// Issue #754: the dashes of an arc run on along its chords, shorter than
+    /// a dash, instead of starting again at each (which drew it solid).
+    #[test]
+    fn dashes_run_on_along_the_chords_of_an_arc() {
+        let mut d = Drawing2D::default();
+        d.arc(DVec2::ZERO, 100.0, 0.0, std::f64::consts::PI, cc_views::LineStyle::Hidden, None);
+        let clip = egui::Rect::from_min_max(Pos2::new(-500.0, -500.0), Pos2::new(500.0, 500.0));
+        let stroke = Stroke::new(1.0, Color32::BLACK);
+        let mut run = DashRun::default();
+        let (mut drawn, mut whole) = (0.0, 0.0);
+        for prim in &d.prims {
+            let along = run.next(prim) as f32;
+            let Prim::Line { a, b, .. } = prim else { panic!("a line") };
+            let at = |p: &DVec2| Pos2::new(p.x as f32, p.y as f32);
+            // Dashes longer than a chord (19.6): alone, each chord would be drawn whole.
+            let (shapes, _) = dashed((at(a), at(b), along), stroke, &[30.0], &[20.0], clip).unwrap();
+            for s in shapes {
+                let Shape::LineSegment { points: [p, q], .. } = s else { panic!("a segment") };
+                drawn += p.distance(q);
+            }
+            whole += a.distance(*b) as f32;
+        }
+        assert!((drawn / whole - 0.6).abs() < 0.05, "{drawn} of {whole}");
+        // A chunk of the cache that starts halfway takes up the run where it was.
+        let half = d.prims.len() / 2;
+        let along = DashRun::before(&d, half).next(&d.prims[half]);
+        assert!((along - f64::from(whole) / 2.0).abs() < 1e-2, "{along}");
     }
 
     /// Issue #160: egui feathered a sliver face along its miters, out of all
