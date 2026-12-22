@@ -3785,6 +3785,9 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
             }
             section(ui, "extents", t!("section-extents"), |ui| {
                 readonly_row(ui, &t!("prop-level"), state.project().level_name(*level).to_string());
+                if let Some(discipline) = cc_core::browser::Discipline::of(&view) {
+                    readonly_row(ui, &t!("browser-group-discipline"), tr(discipline.key()));
+                }
                 let mut h = *cut_height;
                 let locked = crate::graphics_dialog::controlled(state, id, "cut_height");
                 let r = row(ui, &t!("prop-cut-height"), |ui| {
