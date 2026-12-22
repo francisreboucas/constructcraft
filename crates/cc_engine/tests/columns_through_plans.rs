@@ -79,3 +79,28 @@ fn a_column_through_a_plans_level_is_drawn_cut_with_its_tag() {
     assert_eq!(texts, ground_texts, "the same tag in both plans");
     assert!(listed(&mut s, ground).contains(&through));
 }
+
+/// Issue #753: a ceiling plan draws the columns its cut plane goes through,
+/// cut as in the floor plan, and none that stop below it or start above.
+#[test]
+fn a_ceiling_plan_draws_the_columns_it_cuts() {
+    let mut s = Session::default();
+    let cut = id(&run(&mut s, "column_create", json!({"position": [0, 0], "level": "Térreo", "height": 3.0})));
+    let stub = id(&run(
+        &mut s,
+        "column_create",
+        json!({"position": [5, 0], "level": "Térreo", "top_level": "Pavimento 1", "top_offset": -2.0}),
+    ));
+    let ceiling = id(&run(&mut s, "view_create", json!({"kind": "ceiling_plan", "level": "Térreo"})));
+    run(&mut s, "view_set", json!({"view": ceiling, "params": {"cut_height": 2.25}}));
+    let floor = id(&run(&mut s, "view_create", json!({"kind": "floor_plan", "level": "Térreo"})));
+    let (fills, lines, _) = drawn(&mut s, ceiling, cut, LineStyle::Cut);
+    assert!(fills > 0 && lines >= 4, "{fills} fills, {lines} lines");
+    let (floor_fills, floor_lines, _) = drawn(&mut s, floor, cut, LineStyle::Cut);
+    assert_eq!((fills, lines), (floor_fills, floor_lines));
+    let d = s.drawing(cc_core::ViewId(ceiling)).unwrap();
+    let shown: Vec<_> = d.prims.iter().filter(|p| p.element().is_some_and(|e| e.0 == stub)).collect();
+    assert!(shown.is_empty(), "a stub under the cut plane: {shown:?}");
+    run(&mut s, "view_graphics_set", json!({"view": ceiling, "category": "column", "visible": false}));
+    assert_eq!(drawn(&mut s, ceiling, cut, LineStyle::Cut).0, 0);
+}

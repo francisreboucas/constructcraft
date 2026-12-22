@@ -197,6 +197,10 @@ pub struct Look<'a> {
     /// How light faces turned away from the light are and how dark shadows
     /// are ([`cc_core::View::shading`]).
     pub shading: ShadingSettings,
+    /// Draw the materials' surface patterns in every style that fills faces
+    /// (plans, elevations and sections), not in the textures style alone
+    /// (3D views, as they show on screen).
+    pub patterns: bool,
 }
 
 impl<'a> Look<'a> {
@@ -237,6 +241,7 @@ impl<'a> Look<'a> {
             light,
             shadows,
             shading,
+            patterns: !matches!(view.kind, cc_core::ViewKind::ThreeD { .. }),
         }
     }
 
@@ -258,6 +263,7 @@ impl<'a> Look<'a> {
             light: None,
             shadows: None,
             shading: ShadingSettings::default(),
+            patterns: false,
         }
     }
 }
@@ -282,7 +288,7 @@ fn face_color(solid: &cc_geom::Solid, face: usize, normal: DVec3, frame: &Frame,
 }
 
 /// The surface pattern of face `face` of `solid` (its paint's, when painted)
-/// over its outline `pts` (the textures style), each line with the pattern's color.
+/// over its outline `pts` (see [`Look::patterns`]), each line with the pattern's color.
 fn surface_lines(
     d: &mut Drawing2D,
     patterns: &cc_core::fill_pattern::FillPatterns,
@@ -627,7 +633,7 @@ pub fn render(
                         d.fill(ring.clone(), [0, 0, 0, veil], None);
                     }
                 };
-                if style == VisualStyle::Textures
+                if (style == VisualStyle::Textures || look.patterns)
                     && let Some(solid) = geom.solids.get(f.solid)
                 {
                     d.fill(f.pts.clone(), color, Some(f.element));

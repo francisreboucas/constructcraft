@@ -224,9 +224,7 @@ pub(crate) fn plan_drawing(
         }
     }
     // Columns over the walls they stand in (issue 276).
-    if !ceiling {
-        draw_columns(&mut d, project, level, (cut_z, spacing, detail), structural);
-    }
+    draw_columns(&mut d, project, level, (cut_z, spacing, detail), (ceiling, structural));
 
     if !ceiling && let Some((lo, hi)) = marker_extents(project, geom) {
         for v in project.views.values() {
@@ -1016,12 +1014,13 @@ pub(crate) fn column_in_plan(project: &Project, e: &cc_core::Element, level: Lev
 /// walls, so a column standing in or crossing a wall shows whole over the
 /// wall's cut; a wall joined with an architectural column still cuts it, as
 /// [`crate::joins::merge`] paints the cutting element over the one it cuts.
+/// A ceiling plan, which looks up, draws those its plane cuts (issue 753).
 fn draw_columns(
     d: &mut Drawing2D,
     project: &Project,
     level: LevelId,
     (cut_z, spacing, detail): (f64, f64, DetailLevel),
-    structural: bool,
+    (ceiling, structural): (bool, bool),
 ) {
     for e in project.elements.values().filter(|e| !structural || is_structural(e)) {
         let id = Some(e.id);
@@ -1033,10 +1032,14 @@ fn draw_columns(
         if !column_in_plan(project, e, level, cut_z) {
             continue;
         }
+        let (base, top) = project.column_span(e, c);
+        let cut = base <= cut_z && cut_z <= top;
+        if ceiling && !cut {
+            continue;
+        }
         let Some(section) = cc_geom::section::detailed(project, data, detail) else { continue };
         let (outer, holes) = cc_geom::section::column_body(&section, c.position, c.rotation_deg);
-        let (base, top) = project.column_span(e, c);
-        let style = if base <= cut_z && cut_z <= top {
+        let style = if cut {
             let material = data.cut_material();
             crate::cut::cut_fill_with_holes(d, project, material, &outer, &holes, spacing, id);
             LineStyle::Cut
@@ -1605,6 +1608,20 @@ fn draw_openings(
                     let footprint: Vec<DVec2> = p.footprint.iter().map(|q| *q + lean).collect();
                     d.polyline(&footprint, true, LineStyle::Projection, id);
                 }
+                // Its leaves are its own, the arcs they run the category's (issue 755).
+                let hinges = match (&e.kind, opening.filter(|o| o.own_swing)) {
+                    (ElementKind::Door(_), Some(o)) => Some((o.door_operation.hinges(), LineStyle::Thin)),
+                    (ElementKind::Window(_), Some(o)) => Some((o.operation.hinges(), LineStyle::Hidden)),
+                    _ => None,
+                };
+                let width = o.u1 - o.u0;
+                let side = if host.flip_facing { -1.0 } else { 1.0 };
+                for (&(at, toward), arc) in hinges.iter().flat_map(|(h, arc)| h.iter().map(move |h| (h, *arc))) {
+                    let (at, toward) = if host.flip_hand { (1.0 - at, -toward) } else { (at, toward) };
+                    let leaf = width / hinges.map_or(1, |(h, _)| h.len()).max(1) as f64;
+                    let hinge = (o.u0 + at * width, toward);
+                    swing_arc(d, g, (o.u0 + o.u1) * 0.5, hinge, (leaf, arc, scale), side, id);
+                }
             }
             continue;
         }
@@ -1705,9 +1722,24 @@ pub(crate) fn swing(
     id: Option<cc_core::ElementId>,
 ) {
     let hinge = g.world(hinge_u, side * g.half);
+    let (_, _, normal) = g.frame_at(center_u);
+    d.line(hinge, hinge + normal * side * width, LineStyle::Projection, id);
+    swing_arc(d, g, center_u, (hinge_u, toward), (width, arc, scale), side, id);
+}
+
+/// The arc of a [`swing`], without its leaf.
+fn swing_arc(
+    d: &mut Drawing2D,
+    g: &WallGeom,
+    center_u: f64,
+    (hinge_u, toward): (f64, f64),
+    (width, arc, scale): (f64, LineStyle, u32),
+    side: f64,
+    id: Option<cc_core::ElementId>,
+) {
+    let hinge = g.world(hinge_u, side * g.half);
     let (_, dir, normal) = g.frame_at(center_u);
     let leaf_dir = normal * side;
-    d.line(hinge, hinge + leaf_dir * width, LineStyle::Projection, id);
     let a0 = leaf_dir.to_angle();
     let mut a1 = (dir * toward).to_angle();
     if a1 - a0 > PI {
@@ -2006,6 +2038,97 @@ pub fn style_underlay(
         .map(|p| p.mapped(flip))
         .collect();
     (prims, d.shadows_left_out)
+}
+
+/// The surface patterns of the faces a hidden-line plan of `level` sees
+/// beyond its cut plane at `cut_z` (tiles on a floor; issue 757), as lines
+/// alone, less what lies under other faces: a plan in this style has no
+/// fills under its linework to hide them. It sees down to the level below
+/// (a ceiling plan up to the level above). None, without rendering the
+/// model, when no material shown has a pattern.
+pub fn surface_patterns(
+    project: &Project,
+    geom: &ModelGeometry,
+    (level, cut_z): (LevelId, f64),
+    ceiling: bool,
+    look: crate::Look<'_>,
+) -> Vec<crate::Prim> {
+    use cc_core::Pattern;
+    let lined = |f: &cc_core::PatternFill| {
+        [f.foreground, f.background].iter().any(|p| !matches!(p, Pattern::None | Pattern::Solid))
+    };
+    if !geom.solids.iter().any(|s| lined(&s.surface) || s.painted.values().any(|p| lined(&p.surface))) {
+        return Vec::new();
+    }
+    let forward = if ceiling { DVec3::Z } else { -DVec3::Z };
+    let mut frame = crate::projected::Frame::looking(DVec3::new(0.0, 0.0, cut_z), forward);
+    frame.near = Some(0.0);
+    let reach = if ceiling { project.level_above(level) } else { project.level_below(level) };
+    // (What lies on the other level belongs to its own plan.)
+    frame.far = reach.map(|l| (l.elevation - cut_z).abs() - 1e-3).filter(|far| *far > 0.0);
+    let look = crate::Look { shadows: None, patterns: true, ..look };
+    let d = crate::projected::render(geom, &frame, None, look, &project.fill_patterns);
+    let Ok(seen) = crate::linework::for_paper(&d) else { return Vec::new() };
+    let flip = |p: DVec2| if ceiling { DVec2::new(p.x, -p.y) } else { p };
+    seen.prims
+        .into_iter()
+        .filter(
+            |p| matches!(p, crate::Prim::Line { style: LineStyle::Thin, pen: Some(pen), .. } if pen.color.is_some()),
+        )
+        .map(|p| p.mapped(flip))
+        .collect()
+}
+
+/// A roof plan of `level`: the model seen from above, uncut, what stands
+/// higher hiding what is under it, down to `depth` below the level (`None`:
+/// to the bottom of the model).
+pub fn roof_drawing(
+    project: &Project,
+    geom: &ModelGeometry,
+    level: LevelId,
+    depth: Option<f64>,
+    look: crate::Look<'_>,
+) -> Drawing2D {
+    let top = geom.solids.iter().flat_map(|s| &s.faces).flat_map(|f| &f.verts).map(|v| v.z);
+    let top = top.filter(|z| z.is_finite()).fold(project.level_elevation(level), f64::max) + 1.0;
+    let mut frame = crate::projected::Frame::looking(DVec3::new(0.0, 0.0, top), -DVec3::Z);
+    frame.far = depth.map(|d| top - (project.level_elevation(level) - d));
+    crate::projected::render(geom, &frame, None, look, &project.fill_patterns)
+}
+
+/// What a floor plan of `level` with a view depth sees under its floor, down
+/// to `depth` below the level (issue 582): the lines of the elements lying
+/// wholly under the level (a lower terrace, a step, the ground) that
+/// nothing under the cut plane at `cut_z` hides. The services are left to
+/// their own plans.
+pub fn beyond_floor(
+    project: &Project,
+    geom: &ModelGeometry,
+    (level, cut_z): (LevelId, f64),
+    depth: f64,
+    look: crate::Look<'_>,
+) -> Vec<crate::Prim> {
+    let floor = project.level_elevation(level);
+    let mut tops: BTreeMap<ElementId, f64> = BTreeMap::new();
+    for s in &geom.solids {
+        let top = s.faces.iter().flat_map(|f| &f.verts).map(|v| v.z).fold(f64::NEG_INFINITY, f64::max);
+        let known = tops.entry(s.element).or_insert(top);
+        *known = known.max(top);
+    }
+    let under = |id: &ElementId| {
+        tops.get(id).is_some_and(|top| *top < floor - 1e-3 && *top > floor - depth)
+            && project.element(*id).is_some_and(|e| !e.category().is_mep())
+    };
+    if !tops.keys().any(under) {
+        return Vec::new();
+    }
+    let mut frame = crate::projected::Frame::looking(DVec3::new(0.0, 0.0, cut_z), -DVec3::Z);
+    frame.near = Some(0.0);
+    frame.far = Some(cut_z - floor + depth);
+    let look = crate::Look { shadows: None, style: cc_core::VisualStyle::HiddenLine, ..look };
+    let d = crate::projected::render(geom, &frame, None, look, &project.fill_patterns);
+    let Ok(seen) = crate::linework::for_paper(&d) else { return Vec::new() };
+    seen.prims.into_iter().filter(|p| matches!(p, crate::Prim::Line { element: Some(id), .. } if under(id))).collect()
 }
 
 /// The wireframe style of a plan: no fills (but the invisible room areas
