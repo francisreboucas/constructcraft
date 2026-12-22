@@ -200,8 +200,8 @@ pub fn compose(
             let outline = if breaks.is_empty() { outline } else { crate::breaks::apply(&outline, breaks, view.scale) };
             d.prims.extend(outline.prims.iter().map(|prim| prim.mapped(map)));
         }
-        // A schedule's title is in its first row.
-        if matches!(view.kind, ViewKind::Schedule { .. }) {
+        // A schedule's title is in its first row; other views may go without one.
+        if !vp.show_title || matches!(view.kind, ViewKind::Schedule { .. }) {
             placed.push(PlacedViewport { index, view: vp.view, center: vp.center, half, title: None, crop: None });
             continue;
         }

@@ -22,7 +22,8 @@ pub(crate) fn view_out(s: &Session, id: ViewId) -> Value {
 /// Create a view. `kind` is `floor_plan` or `ceiling_plan` (with `level`),
 /// `section` (with `start`, `end` and optional `depth`), `elevation` (with
 /// `direction`: north, south, east or west), `structural_plan` (with `level`:
-/// a formwork plan of the structure, tagged), `plumbing_plan`,
+/// a formwork plan of the structure, tagged), `roof_plan` (with `level`: the model
+/// seen from above, uncut, roofs hiding what is under them), `plumbing_plan`,
 /// `electrical_plan`, `communications_plan` and `lightning_plan` (with
 /// `level`: the pipes, the conduits and devices, the structured cabling, or
 /// the lightning protection, over the architecture, tagged), `three_d`, `analytical` (a 3D
@@ -37,7 +38,7 @@ pub(crate) fn view_out(s: &Session, id: ViewId) -> Value {
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ViewCreate {
-    /// `floor_plan`, `ceiling_plan`, `structural_plan`, `plumbing_plan`, `electrical_plan`,
+    /// `floor_plan`, `ceiling_plan`, `structural_plan`, `roof_plan`, `plumbing_plan`, `electrical_plan`,
     /// `communications_plan`, `lightning_plan`, `section`, `elevation`, `three_d`, `analytical`, `rebar`, `legend`, `drafting`, `schedule`, `panel_diagram` or `sheet`.
     pub kind: String,
     /// View name (default: by kind).
@@ -147,8 +148,18 @@ impl Command for ViewCreate {
                     underlay: Default::default(),
                     view_depth: None,
                     area_scheme: None,
+                    roof: false,
                 };
                 let name = t!("default-structural-plan-name", "level" => p.level_name(level));
+                (name, 50, kind, t!("tx-new-view"))
+            }
+            "roof_plan" => {
+                let level = refs::level_or_first(p, self.level.as_ref())?;
+                let mut kind = ViewKind::floor_plan(level);
+                if let ViewKind::FloorPlan { roof, .. } = &mut kind {
+                    *roof = true;
+                }
+                let name = t!("default-roof-plan-name", "level" => p.level_name(level));
                 (name, 50, kind, t!("tx-new-view"))
             }
             "plumbing_plan" | "electrical_plan" | "communications_plan" | "lightning_plan" => {
@@ -172,6 +183,7 @@ impl Command for ViewCreate {
                     underlay: Default::default(),
                     view_depth: None,
                     area_scheme: None,
+                    roof: false,
                 };
                 (name, 50, kind, t!("tx-new-view"))
             }
@@ -937,6 +949,10 @@ pub struct SheetPlaceView {
     /// step), instead of refusing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub move_from_sheet: bool,
+    /// Draw the viewport's title: the view's name and scale over a line
+    /// (default true; schedules have none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_title: Option<bool>,
 }
 
 impl Command for SheetPlaceView {
@@ -963,7 +979,8 @@ impl Command for SheetPlaceView {
             }
             if let Some(ViewKind::Sheet { viewports, .. }) = e.view_mut(sheet_id).map(|v| &mut v.kind) {
                 let center = center.unwrap_or(paper * glam::DVec2::new(0.4, 0.55));
-                viewports.push(Viewport::new(view, center));
+                let show_title = self.show_title.unwrap_or(true);
+                viewports.push(Viewport { show_title, ..Viewport::new(view, center) });
             }
             Ok(())
         })?;
@@ -971,7 +988,8 @@ impl Command for SheetPlaceView {
     }
 }
 
-/// Change a view's viewport on a sheet: move it (`center`), and split a
+/// Change a view's viewport on a sheet: move it (`center`), show or hide
+/// its title (`show_title`), and split a
 /// schedule into columns side by side (`max_height`, `columns`): the rows
 /// that do not fit a column continue at the top of the next one to the
 /// right, each column with the schedule's title and headers, the totals
@@ -989,6 +1007,10 @@ pub struct SheetViewportSet {
     /// Center of the viewport on the sheet, paper millimeters.
     #[serde(default)]
     pub center: Option<Point>,
+    /// Draw the viewport's title: the view's name and scale over a line
+    /// (schedules have none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_title: Option<bool>,
     /// Schedules: the tallest column, paper millimeters with the title and
     /// headers (10 to 5000), or `null` for no limit.
     #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
@@ -1020,6 +1042,9 @@ impl Command for SheetViewportSet {
         }
         if let Some(c) = self.center {
             vp.center = point(c)?;
+        }
+        if let Some(show) = self.show_title {
+            vp.show_title = show;
         }
         if let Some(h) = self.max_height {
             vp.max_height = h;

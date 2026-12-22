@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Plans, elevations and sections draw the **surface patterns** of materials (tile joints on a floor or a wall, by type or painted) in the *Hidden line*, *Shaded* and *Consistent colors* styles too, hidden by what stands in front of them (#757). They were drawn in *Textures* only, as 3D views still do.
+- **Ceiling plans** draw the columns their cut plane goes through, in section as floor plans do (#753).
 - Plans at the **Fine** detail level draw doors and windows from their pieces (#588): the jambs and sash members the plan cuts, panes in thin lines, sill boards in projection, and each door leaf open at its real thickness, hinged where it hangs in the frame, with its swing arc. Curtain wall panes show their thickness. *Coarse* and *Medium* plans keep the plain symbols.
 - Crop and visibility labels have names of their own: *Clip to Crop*, *Show Crop Outline*, *Annotation Margin* (with its four sides), *Edit Crop Shape*, *Reset Crop Shape*, *Depth Limit* and *Depth Limit Distance* (an elevation's far clip), and *Show in View* for elements hidden in a view, in every language. Commands and files are unchanged.
 - **Shift** while dragging the end grip of a section mark holds the end on the section's own line, at whatever angle it runs, as it does for walls: the line only gets longer or shorter and the cut keeps its plane. It used to lock the line horizontal or vertical.
@@ -18,6 +20,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- *Show Title* in a viewport's properties hides its name, scale and line on the sheet (#756). `sheet_place_view` and `sheet_viewport_set` take `show_title`.
+- A door or window component that draws its own plan symbol can keep the category's **swing arcs** over its own jambs and leaves: `own_swing` in its `opening`, beside `own_symbol` (#755).
+- **Roof plans** (#730): the model seen from above, uncut, where the roof hides the beams, purlins and openings under it and what stands on it shows. *Roof Plan* in the browser's + menu of floor plans, a switch in a floor plan's properties, or `view_create` `roof_plan`.
+- *View Depth* works in **architectural plans** too (#582): a lower terrace, a step or the ground shows down to that depth where no floor hides it.
 - **Your own project templates** (#633): *File → Save as Template…* keeps a project's units, levels, materials, types, views, schedules and sheets, with or without its elements, and *New* lists the saved templates under the metric and imperial ones. The folder is in *Preferences → File locations*. New command `project_template_save`, and `project_new` takes a `file`.
 - Pipes of **different series** can be joined (#688): a series declares its *Transitions* in the Pipe Catalog, and where pipes of both meet an adapter joins them, drawn in 3D, counted in the pipe takeoff and exported to IFC. Without one the fitting is reported as missing. New commands `pipe_transition_set` and `pipe_transition_delete`.
 - Flexible conduits are drawn **corrugated** in 3D, and the templates have **rigid conduits** as well (#680). A conduit type's *Flexible (corrugated)* box tells them apart; the template's conduits of older projects open as flexible.
@@ -44,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Dashed arcs, circles and curves show their dashes on screen: the pattern started again at each of the short chords a curve is drawn with, which looked solid (#754).
 - An elevation, section or plan that takes too much work to find all its sun shadows keeps those it found, and a face that alone passes a limit is left without them, instead of the view dropping every shadow without a word (#731). The view says so with a note in its corner.
 - A distance typed while placing a door, window, niche or wall opening, and its temporary dimensions, run from the **face** of the wall beside the pointer: at a corner they ended at the wall's centerline, half the other wall's thickness off the faces (#733).
 - Text in PDF, SVG and PNG exports stands where the views show it: centered text was drawn above its point, text standing on its point ran down over it, and right-aligned text was centered in SVG (#693). Text in the default font also stands on the same baseline in the views, so a number centered in a tag head sits as high on screen as in the export.
