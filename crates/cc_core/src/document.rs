@@ -241,7 +241,7 @@ impl<'a> EditCtx<'a> {
     /// The elements this edit has changed so far, each with its state before
     /// the edit (`None`: it was added). Elements touched but left as they
     /// were are skipped.
-    pub(crate) fn element_changes(&self) -> Vec<(ElementId, Option<&Element>)> {
+    pub fn element_changes(&self) -> Vec<(ElementId, Option<&Element>)> {
         self.tx
             .elements
             .iter()

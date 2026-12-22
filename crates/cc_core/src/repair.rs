@@ -917,6 +917,18 @@ impl Project {
             }
             repairs += usize::from(fix_positive(&mut system.voltage, 127.0));
         }
+        // Buried pipes lie under terrains that exist.
+        let terrains: std::collections::BTreeSet<crate::ElementId> =
+            self.elements.values().filter(|e| matches!(e.kind, ElementKind::Topography(_))).map(|e| e.id).collect();
+        for e in self.elements.values_mut() {
+            let pipe = matches!(e.kind, ElementKind::Pipe(_));
+            if let Some(s) = e.as_segment_mut()
+                && s.buried.is_some_and(|b| !pipe || !b.is_valid() || !terrains.contains(&b.terrain))
+            {
+                s.buried = None;
+                repairs += 1;
+            }
+        }
         let systems = &self.systems;
         for e in self.elements.values_mut() {
             let max = if matches!(e.kind, ElementKind::Pipe(_) | ElementKind::LightningConductor(_)) {

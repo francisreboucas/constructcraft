@@ -1717,6 +1717,49 @@ pub fn param_value(value: &mut f64, kind: cc_core::ParamKind) -> DragValue<'_> {
 
 /// A pipe, conduit or cable tray: elevations of its ends, its system or
 /// circuits, size, length and slope.
+/// The cover of a pipe that follows the ground, or the button that buries it.
+fn buried_rows(ui: &mut Ui, state: &mut AppState, id: ElementId, buried: Option<cc_core::Buried>) {
+    use cc_engine::commands::buried::PipeBury;
+    let bury = |cover: Option<f64>, min_slope: Option<f64>, terrain: Option<u64>, release: bool| PipeBury {
+        pipes: vec![id.0],
+        cover,
+        terrain,
+        min_slope,
+        release,
+    };
+    let command = match buried {
+        None => {
+            let clicked = row(ui, &t!("prop-ground-cover"), |ui| {
+                ui.button(t!("action-pipe-bury")).on_hover_text(t!("hint-pipe-bury")).clicked()
+            });
+            clicked.then(|| bury(Some(0.6), None, None, false))
+        }
+        Some(b) => {
+            let (mut cover, mut fall) = (b.cover, b.min_slope * 100.0);
+            let (cover_set, released) = row(ui, &t!("prop-ground-cover"), |ui| {
+                ui.horizontal(|ui| {
+                    let r = ui.add(length_drag(&mut cover).speed(0.01));
+                    let released = ui.small_button("×").on_hover_text(t!("hint-pipe-release")).clicked();
+                    (r.drag_stopped() || r.lost_focus(), released)
+                })
+                .inner
+            });
+            let fall_set = row(ui, &t!("prop-ground-min-slope"), |ui| {
+                let r = ui.add(DragValue::new(&mut fall).range(0.0..=100.0).speed(0.05).suffix(" %"));
+                r.drag_stopped() || r.lost_focus()
+            });
+            if released {
+                Some(bury(None, None, None, true))
+            } else {
+                (cover_set || fall_set).then(|| bury(Some(cover.max(0.0)), Some(fall), Some(b.terrain.0), false))
+            }
+        }
+    };
+    if let Some(command) = command {
+        crate::actions::run_command(state, command);
+    }
+}
+
 fn segment_props(ui: &mut Ui, state: &mut AppState, el: &Element, s: &cc_core::MepSegment) {
     let id = el.id;
     let pipe = matches!(el.kind, ElementKind::Pipe(_));
@@ -1733,6 +1776,9 @@ fn segment_props(ui: &mut Ui, state: &mut AppState, el: &Element, s: &cc_core::M
                 s.end_offset = v;
             }
         });
+        if pipe && !s.is_vertical() {
+            buried_rows(ui, state, id, s.buried);
+        }
     });
     section(ui, "mep-system", t!("section-mep"), |ui| {
         if pipe || conductor {

@@ -8,6 +8,7 @@ pub mod auto_dimension;
 pub mod bar_marks;
 pub mod bracing;
 pub mod browser;
+pub mod buried;
 pub mod cable_tray;
 pub mod cabling;
 pub mod cad;
@@ -36,6 +37,7 @@ pub mod global_params;
 pub mod graph;
 pub mod graphics;
 pub mod grid_frame;
+pub mod hydraulics;
 pub mod interior;
 pub mod io;
 pub mod level_heads;
@@ -114,6 +116,12 @@ pub(crate) fn edit<R>(s: &mut Session, tx: String, f: impl FnOnce(&mut EditCtx) 
     // The clouds of issued revisions stay as they are.
     let locked = revisions::issued_clouds(s.project());
     let driving = s.driving_globals;
+    // Buried pipes follow the ground and their own ends in the same step.
+    let f = |e: &mut EditCtx| {
+        let out = f(e)?;
+        buried::follow(e);
+        Ok(out)
+    };
     s.doc.try_edit_merged(tx, key, f, |p| {
         check(p)?;
         global_params::check(driving, p)?;
@@ -132,6 +140,13 @@ pub(crate) fn check(p: &Project) -> Result<()> {
         0 => Ok(()),
         n => Err(EngineError::rejected(format!("the edit would leave the model invalid ({n} problems)"))),
     }
+}
+
+/// The surface of terrain `id`, graded by its pads.
+pub(crate) fn triangles_of(p: &Project, id: ElementId) -> Option<Vec<[glam::DVec3; 3]>> {
+    let e = p.element(id)?;
+    let ElementKind::Topography(t) = &e.kind else { return None };
+    cc_geom::topography::topo_geom(p, e, t).map(|g| g.triangles)
 }
 
 /// Add an element (doors and windows get the next free mark).

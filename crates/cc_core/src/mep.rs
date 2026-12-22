@@ -194,11 +194,32 @@ pub struct MepSegment {
     /// Systems it belongs to: one for a pipe, the circuits a conduit carries.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub systems: Vec<SystemId>,
+    /// A pipe kept at a depth under the ground, which it follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buried: Option<Buried>,
+}
+
+/// How a pipe lies under a terrain (the engine lays it again when the
+/// ground or its line changes).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Buried {
+    pub terrain: ElementId,
+    /// Meters from the ground down to the top of the pipe.
+    pub cover: f64,
+    /// Least fall from start to end, per unit of plan length (0: it may rise).
+    #[serde(default)]
+    pub min_slope: f64,
+}
+
+impl Buried {
+    pub fn is_valid(&self) -> bool {
+        self.cover.is_finite() && self.cover >= 0.0 && self.min_slope.is_finite() && self.min_slope >= 0.0
+    }
 }
 
 impl MepSegment {
     pub fn new(start: DVec2, end: DVec2, offset: f64) -> Self {
-        Self { start, end, start_offset: offset, end_offset: offset, systems: Vec::new() }
+        Self { start, end, start_offset: offset, end_offset: offset, systems: Vec::new(), buried: None }
     }
 
     /// Length in plan.
