@@ -1398,6 +1398,7 @@ pub fn section_in(project: &Project, geom: &ModelGeometry, frame: &Frame, scale:
     let cut = CutStyle { project, spacing: crate::cut::spacing(scale) };
     let mut d = render(geom, frame, Some(cut), look, &project.fill_patterns);
     existing_ground(&mut d, geom, frame);
+    crate::trench::section(&mut d, project, geom, frame, scale);
     d
 }
 

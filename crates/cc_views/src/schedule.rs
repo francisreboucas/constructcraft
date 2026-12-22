@@ -266,6 +266,8 @@ fn summable(field: ScheduleField) -> bool {
             | ScheduleField::Volume
             | ScheduleField::CutVolume
             | ScheduleField::FillVolume
+            | ScheduleField::BeddingVolume
+            | ScheduleField::SurroundVolume
             | ScheduleField::Cost
             | ScheduleField::PileCount
             | ScheduleField::Count
@@ -473,6 +475,7 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             ElementKind::Railing(r) => Value::Length(cc_geom::railing_length(project, e, r)),
             ElementKind::Pipe(s) | ElementKind::Conduit(s) | ElementKind::CableTray(s) => Value::Length(s.length()),
             ElementKind::LightningConductor(c) => Value::Length(c.run.length()),
+            ElementKind::Trench(_) => geom.trenches.get(&e.id).map_or(Value::Missing, |g| Value::Length(g.length)),
             ElementKind::Sweep(sw) => Value::Length(sw.length()),
             ElementKind::Pile(p) => Value::Length(p.length()),
             _ => Value::Missing,
@@ -510,8 +513,12 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             }
             Some(TypeData::Stair { width, .. } | TypeData::Ramp { width, .. }) => Value::Length(*width),
             Some(TypeData::CableTray { width, .. }) => Value::Size(*width),
+            Some(TypeData::Trench(_)) => geom.trenches.get(&e.id).map_or(Value::Missing, |g| Value::Length(g.width)),
             _ => cached_extents(project, e, cache).map_or(Value::Missing, |s| Value::Length(s.0)),
         },
+        F::Depth if matches!(e.kind, ElementKind::Trench(_)) => {
+            geom.trenches.get(&e.id).map_or(Value::Missing, |g| Value::Length(g.depth))
+        }
         F::Depth => cached_extents(project, e, cache).map_or(Value::Missing, |s| Value::Length(s.1)),
         F::ComponentName => match ty.map(|t| &t.data) {
             Some(TypeData::Component { component, .. }) => text(component),
@@ -731,10 +738,15 @@ fn value_cached(project: &Project, geom: &ModelGeometry, e: &Element, field: Sch
             ElementKind::Pad(p) => Value::Length(p.elevation),
             _ => Value::Missing,
         },
+        F::BeddingVolume => geom.trenches.get(&e.id).map_or(Value::Missing, |g| Value::Volume(g.volumes.bedding)),
+        F::SurroundVolume => geom.trenches.get(&e.id).map_or(Value::Missing, |g| Value::Volume(g.volumes.surround)),
         F::CutVolume | F::FillVolume => {
             let pick = |g: &cc_geom::pad::PadGeom| if field == F::CutVolume { g.cut } else { g.fill };
             match &e.kind {
                 ElementKind::Pad(_) => geom.pads.get(&e.id).map_or(Value::Missing, |g| Value::Volume(pick(g))),
+                ElementKind::Trench(_) => geom.trenches.get(&e.id).map_or(Value::Missing, |g| {
+                    Value::Volume(if field == F::CutVolume { g.volumes.excavation } else { g.volumes.backfill })
+                }),
                 ElementKind::Topography(_) => {
                     let mut pads = project.pads_of(e.id).filter_map(|(p, _)| geom.pads.get(&p.id)).peekable();
                     if pads.peek().is_some() { Value::Volume(pads.map(pick).sum()) } else { Value::Missing }
@@ -1205,7 +1217,11 @@ fn format_total(field: ScheduleField, sum: f64) -> String {
         ScheduleField::Length | ScheduleField::CutLength | ScheduleField::BaseFinishLength => format::meters(sum),
         ScheduleField::BarCount | ScheduleField::Count => format::number(sum, 0),
         ScheduleField::Weight => format::quantity(format::Quantity::Mass, sum, 2),
-        ScheduleField::Volume | ScheduleField::CutVolume | ScheduleField::FillVolume => format::volume(sum),
+        ScheduleField::Volume
+        | ScheduleField::CutVolume
+        | ScheduleField::FillVolume
+        | ScheduleField::BeddingVolume
+        | ScheduleField::SurroundVolume => format::volume(sum),
         ScheduleField::Area
         | ScheduleField::FloorFinishArea
         | ScheduleField::WallFinishArea

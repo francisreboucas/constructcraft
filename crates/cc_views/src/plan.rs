@@ -189,6 +189,11 @@ pub(crate) fn plan_drawing(
     }
     if !ceiling && !structural {
         crate::topography::draw(&mut d, project, geom, level, cut_z, scale);
+        // Trenches with the terrain (plumbing plans draw them with the pipes).
+        let terrain = |id| project.element(id).is_some_and(|e| e.level == level);
+        if geom.topographies.keys().any(|id| terrain(*id)) {
+            crate::trench::plan(&mut d, project, geom, level, |_| false);
+        }
     }
     if !ceiling {
         // What lies over the beams below the cut plane (the wireframe sees through it).
@@ -472,8 +477,11 @@ fn component_pieces<'a>(
             continue;
         }
         // Floor plans leave electrical devices out: electrical plans draw their symbols.
-        if !ceiling && matches!(project.mep_data(e), Some(cc_core::MepData::Device { .. })) {
-            continue;
+        // Devices have their symbols, and supports theirs in plumbing plans.
+        match project.mep_data(e) {
+            Some(cc_core::MepData::Device { .. }) if !ceiling => continue,
+            Some(cc_core::MepData::PipeSupport) => continue,
+            _ => {}
         }
         for part in geom.components.get(&e.id).into_iter().flatten().filter(|p| p.in_plan && p.detail.shows(detail)) {
             let symbol = part.plan_only;

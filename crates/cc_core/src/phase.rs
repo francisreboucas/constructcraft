@@ -280,6 +280,7 @@ pub fn phase_host(e: &Element) -> Option<ElementId> {
         }
         ElementKind::Rebar(r) => Some(r.host),
         ElementKind::Pad(p) => Some(p.host),
+        ElementKind::Trench(t) => t.pipes.first().copied(),
         ElementKind::Valve(v) => Some(v.host),
         ElementKind::Railing(r) => r.stair.map(|h| h.host),
         ElementKind::WallFraming(f) => Some(f.wall),

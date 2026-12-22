@@ -2513,6 +2513,7 @@ impl<'a> Exporter<'a> {
             | TypeData::Bracing {}
             | TypeData::Connection {}
             | TypeData::WallFraming {}
+            | TypeData::Trench(_)
             | TypeData::Pad { .. } => {
                 return None;
             }
@@ -4368,6 +4369,9 @@ fn component_entity(def: &cc_core::ComponentDef) -> (&'static str, &'static str,
             D::AirTerminal => ("IFCPROTECTIVEDEVICE", "USERDEFINED", "AIRTERMINAL"),
             D::EarthElectrode => ("IFCPROTECTIVEDEVICE", "USERDEFINED", "EARTHELECTRODE"),
         };
+    }
+    if def.mep == Some(cc_core::MepData::PipeSupport) {
+        return ("IFCDISCRETEACCESSORY", "USERDEFINED", "PIPESUPPORT");
     }
     let (entity, kind) = match def.kind {
         cc_core::ComponentKind::Furniture | cc_core::ComponentKind::Casework => ("IFCFURNITURE", "NOTDEFINED"),

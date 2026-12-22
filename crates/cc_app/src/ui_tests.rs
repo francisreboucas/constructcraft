@@ -12472,3 +12472,44 @@ fn the_finish_manager_keeps_the_last_finish_of_a_scheme() {
     }
     assert!(harness.state().dialogs.finishes.is_none(), "OK closes the dialog");
 }
+
+/// *Trench* and *Supports* work on the selected pipes, and the panel and
+/// the type's dialog show what they made (issues #690 and #697).
+#[test]
+fn selected_pipes_get_a_trench_and_supports() {
+    use crate::commands::UiCommand;
+    let mut state = sample_state();
+    state.selection.clear();
+    assert!(UiCommand::Trench.unavailable(&state).is_some(), "nothing selected");
+    let pipe = cc_engine::commands::mep::PipeCreate {
+        start: [30.0, 30.0],
+        end: Some([36.0, 30.0]),
+        offset: Some(-0.8),
+        ..Default::default()
+    };
+    let id = state.session.run(pipe).unwrap()["id"].as_u64().unwrap();
+    state.selection = [cc_core::ElementId(id)].into();
+    assert_eq!((UiCommand::Trench.unavailable(&state), UiCommand::PipeSupports.unavailable(&state)), (None, None));
+    crate::actions::pipe_supports(&mut state);
+    let count = state.project().components_on(cc_core::ElementId(id)).count();
+    assert!(count > 1 && state.message.contains(&count.to_string()), "{}", state.message);
+    crate::actions::trench(&mut state);
+    let trench = *state.selection.iter().next().unwrap();
+    let el = state.project().element(trench).unwrap().clone();
+    assert!(matches!(el.kind, cc_core::ElementKind::Trench(_)));
+    let mut h = themed_harness(state, egui::vec2(360.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::properties::show(ui, state);
+    });
+    h.run();
+    let bedding = h.state_mut().session.geom().trenches[&trench].volumes.bedding;
+    assert!(bedding > 0.0);
+    let shown = cc_views::format::volume(bedding);
+    assert!(h.query_all_by_label(&shown).next().is_some(), "the panel shows the bedding, {shown}");
+    let mut state = std::mem::replace(h.state_mut(), sample_state());
+    state.dialogs.type_editor = Some(el.type_id);
+    let mut h = themed_harness(state, egui::vec2(900.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::type_dialog::show(ui.ctx(), state)
+    });
+    h.run();
+    assert!(h.query_all_by_label(&t!("prop-trench-pipe-depth")).next().is_some(), "the width by the pipes");
+}

@@ -213,6 +213,8 @@ pub struct ModelGeometry {
     pub topographies: BTreeMap<ElementId, crate::topography::TopoGeom>,
     /// Building pads graded into their terrains (see [`crate::pad`]).
     pub pads: BTreeMap<ElementId, crate::pad::PadGeom>,
+    /// Trenches: their legs, outlines and volumes (see [`crate::trench`]).
+    pub trenches: BTreeMap<ElementId, crate::trench::TrenchGeom>,
     /// Exact volumes of floors sketched with arcs, circles or ellipses, whose
     /// solids mesh the curves with chords (see [`Self::volume`]).
     pub curved_volumes: BTreeMap<ElementId, f64>,
@@ -489,6 +491,7 @@ impl ModelGeometry {
         geom.build_components(project);
         geom.build_masses(project);
         geom.build_topographies(project);
+        geom.build_trenches(project);
         geom.build_mep(project);
         geom.apply_joins(project);
         geom.build_rooms(project);

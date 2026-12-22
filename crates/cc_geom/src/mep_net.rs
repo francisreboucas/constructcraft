@@ -362,7 +362,7 @@ impl MepNetwork {
             let category = match project.mep_data(e) {
                 Some(MepData::Fixture { .. }) => Category::Pipe,
                 Some(MepData::Device { device, .. }) => category_of(device.class()),
-                None => continue,
+                Some(cc_core::MepData::PipeSupport) | None => continue,
             };
             let z = project.level_elevation(e.level) + c.base_offset;
             let near = |n: &NetNode| {

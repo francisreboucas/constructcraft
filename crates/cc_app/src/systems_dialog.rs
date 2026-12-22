@@ -327,6 +327,24 @@ fn pipes(ui: &mut Ui, state: &mut AppState) {
             ui.end_row();
         }
     });
+    let supports = out["supports"].as_array().cloned().unwrap_or_default();
+    if supports.is_empty() {
+        return;
+    }
+    ui.add_space(8.0);
+    ui.label(RichText::new(t!("takeoff-supports")).strong());
+    egui::Grid::new("support-takeoff").num_columns(3).striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
+        for h in [t!("takeoff-item"), t!("col-pipe-size"), t!("col-quantity")] {
+            ui.label(RichText::new(h).color(PALETTE.text_muted));
+        }
+        ui.end_row();
+        for r in &supports {
+            ui.label(r["name"].as_str().unwrap_or_default());
+            ui.label(r["size"].as_str().unwrap_or_default());
+            ui.label(r["count"].to_string());
+            ui.end_row();
+        }
+    });
 }
 
 fn export_pipes(state: &mut AppState) {

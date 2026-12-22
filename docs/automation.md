@@ -258,6 +258,17 @@ Floors, ceilings, roofs, foundation slabs and masses take their outline as `curv
 
 `pipe_bury` lays pipes under a terrain: the top of each stays `cover` meters below the ground (within 2 cm), so it is split where the ground breaks and its valves go to the piece they are on. `min_slope` (percent) makes it fall along the flow, from the start of the first of `pipes` on, going deeper where the ground rises. The pipes are laid again, in the same undo step, when an edit changes the terrain, its pads or the ends of a pipe; elevations given by hand (`element_set`) or `release` end that. A pipe partly off the terrain is refused, or left as it is when the terrain shrinks.
 
+`trench_create` digs a trench along `pipes` (or along a `path` at a `depth`). Pipes near enough for their trenches to overlap share it; corners and branches are dug once. `element_get` gives its `length`, `width`, `depth` and the volumes, in m³ as dug, of the `excavation`, the `bedding`, the `surround` (the selected fill, without the pipes), the `backfill` and the `pipes`, and `trench_takeoff` those of every trench with the total. Volumes run up to the terrain, or to the trench's level where there is none (`warnings` then has `off-terrain` if only part is off it). `trench_type_create` sets the `width`, or the `side_clearance` and `min_width` it is worked out from, the `bedding` and `surround` with their materials, a `min_cover` to dig to and the `side_angle`; `type_set` changes them. A trench follows its pipes and goes with the last of them. It has no 3D solid and is not exported to IFC.
+
+`pipe_supports_create` sets supports along `pipes`, or all those of a `system` or a `level`: one `end_distance` (0.15 m) from each end, on both sides of a valve and past each branch, and the others evenly between them. The greatest distance comes from the series' table (`pipe_series_supports_set`: `size`, `horizontal`, `vertical` and, if it matters, `temperature`), or from `horizontal` and `vertical`. Without either it is **indicative** (`source` in the result says so): general figures by material and diameter, not a maker's; check them before building. Hot water systems are taken at 60 °C unless `temperature` says otherwise. Buried pipes take none, nor do the parts inside a floor slab. Run again, it replaces the supports the pipes had. They are components of a type whose service data is `PipeSupport`: its first three instance parameters take the pipe's diameter, the hanger's length up to the slab and 1 on a riser, so a maker's part made that way can be given as `type`. `pipe_takeoff` counts them in `supports`.
+
+```text
+{"command": "trench_create", "args": {"pipes": [210, 211]}}
+{"command": "trench_type_create", "args": {"name": "Trench 60", "width": 0.6, "bedding": 0.1, "surround": 0.3, "side_angle": 15}}
+{"command": "pipe_series_supports_set", "args": {"series": "BR-PVC-SOLD", "rows": [{"size": "25 mm", "horizontal": 1.0, "vertical": 2.0}]}}
+{"command": "pipe_supports_create", "args": {"system": "Cold Water"}}
+```
+
 ```text
 {"command": "pad_create", "args": {"outline": [[6, 3], [14, 3], [14, 8], [6, 8]], "elevation": 1.2}}
 ```

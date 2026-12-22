@@ -71,6 +71,7 @@ pub fn category_icon(category: Category) -> Icon {
         Category::WallFraming => Icon::WallFraming,
         Category::Topography => Icon::Topography,
         Category::Pad => Icon::Pad,
+        Category::Trench => Icon::Trench,
         Category::PropertyLine => Icon::PropertyLine,
         Category::Sweep => Icon::Sweep,
     }
@@ -1411,6 +1412,7 @@ fn mep_tab(ui: &mut Ui, state: &mut AppState) {
     let catalog = launcher(state, PipeCatalog);
     group_with(ui, t!("group-plumbing"), false, catalog, |ui| {
         command_buttons(ui, state, &[place(Category::Pipe), place(Category::Valve), PlaceFixture]);
+        labelled(ui, state, &[&[PipeSupports, UiCommand::Trench]]);
     });
     group(ui, t!("group-electrical"), |ui| {
         command_buttons(ui, state, &[place(Category::Conduit), place(Category::CableTray), PlaceDevice]);

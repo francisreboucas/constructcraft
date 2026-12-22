@@ -544,6 +544,10 @@ In **Type Properties**, a pipe type has a *Pipe series* section: the series (or 
 
 **Buried pipes.** *Bury*, in a pipe's properties, lays it 0.60 m under the terrain over it and splits it where the ground breaks. *Cover* and *Least fall* (percent, along the flow) then change how it lies, and **×** stops it from following the ground. A buried pipe is laid again when the terrain, a pad or its own ends change; typing an elevation keeps that elevation instead.
 
+**Trenches.** With pipes selected, *Trench* (*Plumbing* group) digs a trench along them. Its properties list its length, width, depth and volumes, with a warning when part of it is off the terrain, too narrow for the pipes or shallower than them. *Edit Type* sets the bottom width (or the clearances it is worked out from), the bedding and the fill over the pipe with their materials, a least cover and the lean of the sides.
+
+**Supports.** With pipes selected, *Supports* sets clamps along them, near fittings and valves and evenly in between; use it again after changing the pipes to replace them. *Support spacing*, under the fittings in the *Pipe Catalog*, holds the greatest distance for each size. Values in gray are indicative: put the maker's in their place. *Systems* counts the supports with the pipes to buy.
+
 Where pipes of one series meet, the fitting is matched to the series' catalog (see `mep_fittings` in the automation guide): after a pipe is drawn, the status bar names the fittings it made ("Fittings: Elbow 90° PVC soldável 25 mm") or warns of one the series does not sell, with the reason. The fittings table of *Systems* lists catalog fittings by name; a missing one is marked ⚠ in red, with the reason in its tooltip, and a composite one lists its pieces in its tooltip.
 
 Under the fittings, *Transitions to other series* lists the adapters between a project's series and others: pick the other series, name the adapter if you like, and *Add Transition*. Where pipes of both series meet, the fitting is of this series and an adapter joins each pipe of the other; two pipes in line take the adapter alone. Without a transition the fitting is reported as missing.

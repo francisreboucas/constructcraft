@@ -8,6 +8,7 @@ use crate::pipe_series::{
     CatalogFitting, FittingRowKind, MAX_FILE_BYTES, MAX_FITTINGS, MAX_SIZES, PipeJoint, PipeMaterial, PipeSeries,
     PipeSeriesId, PipeSize, PipeUse, SeriesSource, Transition,
 };
+use crate::pipe_support::SupportRow;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -47,6 +48,9 @@ pub struct SeriesFile {
     /// The adapters to pipes of other series, `length` in millimeters.
     #[serde(default)]
     pub transitions: Vec<Transition>,
+    /// The greatest distances between supports, in millimeters.
+    #[serde(default)]
+    pub supports: Vec<SupportRow>,
 }
 
 /// A pipe row of a file, millimeters.
@@ -159,6 +163,11 @@ pub fn read_series(text: &str) -> Result<PipeSeries, PipeFileError> {
             .transitions
             .into_iter()
             .map(|t| Transition { length: t.length.map(|v| v * MM), ..t })
+            .collect(),
+        supports: file
+            .supports
+            .into_iter()
+            .map(|r| SupportRow { horizontal: r.horizontal * MM, vertical: r.vertical * MM, ..r })
             .collect(),
     };
     series.check()?;
@@ -278,9 +287,21 @@ pub fn write_series(series: &PipeSeries) -> String {
             format!("{{{}}}", fields.join(", "))
         })
         .collect();
-    list(&mut out, "fittings", fittings, transitions.is_empty());
+    let supports: Vec<String> = series
+        .supports
+        .iter()
+        .map(|r| {
+            let up_to = r.temperature.map_or_else(String::new, |t| format!(", \"temperature\": {}", number(t)));
+            let (size, h, v) = (quoted(&r.size), mm(r.horizontal), mm(r.vertical));
+            format!("{{\"size\": {size}, \"horizontal\": {h}, \"vertical\": {v}{up_to}}}")
+        })
+        .collect();
+    list(&mut out, "fittings", fittings, transitions.is_empty() && supports.is_empty());
     if !transitions.is_empty() {
-        list(&mut out, "transitions", transitions, true);
+        list(&mut out, "transitions", transitions, supports.is_empty());
+    }
+    if !supports.is_empty() {
+        list(&mut out, "supports", supports, true);
     }
     out += "}\n";
     out

@@ -41,6 +41,11 @@ pub(crate) fn services(
     let ctx = &ctx;
     let mm = ctx.mm();
     let depth = Depth::of(project, level, view);
+    if discipline == D::Plumbing {
+        // Over the ones drawn faint with the terrain.
+        d.prims.retain(|p| p.element().is_none_or(|id| !geom.trenches.contains_key(&id)));
+        crate::trench::plan(d, project, geom, level, |z| depth.reaches(z.min(depth.floor - 1e-5)));
+    }
     // Cable trays first: conduits and devices are drawn over them.
     if matches!(discipline, D::Electrical | D::Communications) {
         for e in project.elements.values() {
@@ -105,6 +110,7 @@ pub(crate) fn services(
         }
     }
     if discipline == MepDiscipline::Plumbing {
+        supports(d, project, level, &depth, mm);
         valves(d, project, geom, level, &depth, mm);
     }
 }
@@ -223,6 +229,31 @@ fn conductor(
         return;
     }
     band(d, s.start, s.end, g.diameter.max(0.5 * mm), color, style, e);
+}
+
+/// The supports of the pipes of `level`, and of those within its view depth:
+/// a stroke across the pipe with a bar at each end, or a ring round a riser.
+fn supports(d: &mut Drawing2D, project: &Project, level: LevelId, depth: &Depth, mm: f64) {
+    for e in project.elements.values().filter(|e| project.is_pipe_support(e.type_id)) {
+        let ElementKind::Component(c) = &e.kind else { continue };
+        if e.level != level && !depth.reaches(project.level_elevation(e.level) + c.base_offset) {
+            continue;
+        }
+        let host = c.host.and_then(|h| project.element(h.element()));
+        let radius = host.and_then(|p| project.element_type(p.type_id)).and_then(|t| t.diameter()).unwrap_or(0.0) / 2.0;
+        let id = Some(e.id);
+        let run = host.and_then(|p| p.as_segment());
+        if run.is_some_and(|s| s.is_vertical()) {
+            d.polyline(&circle(c.position, radius + 0.8 * mm), true, LineStyle::Projection, id);
+            continue;
+        }
+        let along = DVec2::from_angle(c.rotation_deg.to_radians());
+        let across = along.perp() * (radius + 0.8 * mm);
+        d.line(c.position - across, c.position + across, LineStyle::Projection, id);
+        for end in [c.position - across, c.position + across] {
+            d.line(end - along * 0.5 * mm, end + along * 0.5 * mm, LineStyle::Projection, id);
+        }
+    }
 }
 
 /// The valves on the pipes seen from `level`: on its own runs, on risers

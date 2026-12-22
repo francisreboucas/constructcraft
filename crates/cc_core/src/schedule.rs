@@ -103,6 +103,10 @@ pub enum ScheduleField {
     CutVolume,
     /// Volume of earth filled by a pad (a terrain: by its pads).
     FillVolume,
+    /// Volume of the bedding under the pipes of a trench.
+    BeddingVolume,
+    /// Volume of the selected fill around the pipes of a trench.
+    SurroundVolume,
     /// Estimated length of the horizontal cables from a data outlet to its rack.
     CableLength,
     /// Kind of a connection (base plate, end plate…).
@@ -224,6 +228,8 @@ impl ScheduleField {
             ScheduleField::Elevation => "col-elevation",
             ScheduleField::CutVolume => "col-cut-volume",
             ScheduleField::FillVolume => "col-fill-volume",
+            ScheduleField::BeddingVolume => "col-bedding-volume",
+            ScheduleField::SurroundVolume => "col-surround-volume",
             ScheduleField::CableLength => "col-cable-length",
             ScheduleField::InsideDiameter => "col-inside-diameter",
             ScheduleField::Series => "col-pipe-series",
@@ -328,6 +334,9 @@ impl ScheduleField {
             }
             Category::Topography => &[F::Area, F::Volume, F::Material, F::CutVolume, F::FillVolume],
             Category::Pad => &[F::Elevation, F::Area, F::CutVolume, F::FillVolume],
+            Category::Trench => {
+                &[F::Length, F::Width, F::Depth, F::CutVolume, F::BeddingVolume, F::SurroundVolume, F::FillVolume]
+            }
             Category::PropertyLine => &[F::Area, F::Perimeter, F::Misclosure],
             Category::Pipe => &[
                 F::Diameter,
@@ -489,6 +498,9 @@ impl ScheduleField {
             }
             Category::Topography => vec![F::Mark, F::Type, F::Level, F::Area, F::Volume],
             Category::Pad => vec![F::Mark, F::Type, F::Level, F::Elevation, F::Area, F::CutVolume, F::FillVolume],
+            Category::Trench => {
+                vec![F::Mark, F::Type, F::Length, F::CutVolume, F::BeddingVolume, F::SurroundVolume, F::FillVolume]
+            }
             Category::PropertyLine => vec![F::Mark, F::Area, F::Perimeter, F::Misclosure, F::Comments],
             Category::Grid
             | Category::RoomSeparator

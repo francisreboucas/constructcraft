@@ -168,6 +168,10 @@ pub enum UiCommand {
     ElectricalPlan,
     MepSchedules,
     MepConnect,
+    /// A trench along the selected pipes.
+    Trench,
+    /// Supports along the selected pipes.
+    PipeSupports,
     MepSizing,
     PanelDiagram,
     /// Place a communications or lightning protection device (its built-in type made on first use).
@@ -486,6 +490,7 @@ impl UiCommand {
         all.extend([RebarView, SteelSchedule]);
         all.extend(cc_core::connection::ConnectionKind::ALL.map(Connection));
         all.extend([StructuralPlan, NumberStructure, StructureTags]);
+        all.extend([Trench, PipeSupports]);
         all.extend([PlaceFixture, PlaceDevice, MepConnect, Systems, MepSizing, PlumbingPlan, ElectricalPlan]);
         all.extend([MepSchedules, PanelDiagram]);
         all.extend(DEVICE_TOOLS.map(PlaceDeviceOf));
@@ -745,6 +750,8 @@ impl UiCommand {
             ElectricalPlan => Icon::ElectricalPlan,
             MepSchedules => Icon::Schedule,
             MepConnect => Icon::Connect,
+            Trench => Icon::Trench,
+            PipeSupports => Icon::PipeSupports,
             MepSizing => Icon::Sizing,
             PanelDiagram => Icon::Systems,
             Dimension(mode) => dimension_icon(mode),
@@ -1010,6 +1017,8 @@ impl UiCommand {
             ElectricalPlan => t!("action-electrical-plan"),
             MepSchedules => t!("action-mep-schedules"),
             MepConnect => t!("action-mep-connect"),
+            Trench => t!("cmd-trench"),
+            PipeSupports => t!("cmd-pipe-supports"),
             MepSizing => t!("dlg-mep-sizing"),
             PanelDiagram => t!("action-panel-diagram"),
             Dimension(mode) => crate::i18n::tr(mode.key()),
@@ -1284,6 +1293,8 @@ impl UiCommand {
             ElectricalPlan => t!("cmd-desc-electrical-plan"),
             MepSchedules => t!("cmd-desc-mep-schedules"),
             MepConnect => t!("cmd-desc-mep-connect"),
+            Trench => t!("cmd-trench-desc"),
+            PipeSupports => t!("cmd-pipe-supports-desc"),
             MepSizing => t!("cmd-desc-mep-sizing"),
             PanelDiagram => t!("cmd-desc-panel-diagram"),
             Dimension(DimensionMode::Aligned) => t!("cmd-desc-dim-aligned"),
@@ -1625,6 +1636,8 @@ impl UiCommand {
             PlaceFixture | PlaceDevice => "component_place",
             Systems => "system_set",
             MepConnect => "mep_connect",
+            Trench => "trench_create",
+            PipeSupports => "pipe_supports_create",
             MepSizing => "mep_sizing",
             PanelDiagram => "view_create",
             PlumbingPlan | ElectricalPlan | MepSchedules => "view_create",
@@ -1859,6 +1872,9 @@ impl UiCommand {
             // Areas and their lines go in the scheme of the active area plan.
             Place(Category::AreaBoundary | Category::Area) if crate::area_ui::active_scheme(state).is_none() => {
                 Some(t!("why-area-plan"))
+            }
+            Trench | PipeSupports if actions::selected_of(state, Category::Pipe).is_empty() => {
+                Some(t!("why-no-pipe-selected"))
             }
             // Valves go on pipes.
             Place(Category::Valve) if project.elements_of(Category::Pipe).next().is_none() => Some(t!("why-no-pipes")),
@@ -2224,6 +2240,7 @@ fn place_label(category: Category) -> String {
         Category::PropertyLine => t!("tool-property-line"),
         // Made by commands (pile caps, `pile_create`), not drawn.
         Category::Pile => t!("category-pile"),
+        Category::Trench => t!("category-trench"),
     }
 }
 
@@ -2285,6 +2302,7 @@ fn place_description(category: Category) -> String {
         Category::Pad => t!("cmd-desc-pad"),
         Category::PropertyLine => t!("cmd-desc-property-line"),
         Category::Pile => t!("category-pile"),
+        Category::Trench => t!("category-trench"),
     }
 }
 
@@ -2608,6 +2626,8 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
         }
         Systems => state.dialogs.systems = true,
         MepConnect => crate::actions::mep_connect(state),
+        Trench => crate::actions::trench(state),
+        PipeSupports => crate::actions::pipe_supports(state),
         MepSizing => state.dialogs.sizing = true,
         PanelDiagram => crate::actions::open_panel_diagram(state),
         PlumbingPlan => crate::actions::open_mep_plan(state, cc_core::MepDiscipline::Plumbing),

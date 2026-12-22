@@ -613,7 +613,86 @@ fn details(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog) {
         });
     });
     if let Some(id) = project_series {
+        supports(ui, state, d, id);
         transitions(ui, state, d, id);
+    }
+}
+
+/// How far apart the supports of each size of series `id` stand
+/// (`pipe_series_supports_set`): its table, or for the sizes without a row
+/// the indicative distances, in gray, which editing turns into one.
+fn supports(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog, id: PipeSeriesId) {
+    use cc_core::pipe_support::{COLD, HOT, MAX_SPACING, MIN_SPACING, default_spacing};
+    use cc_engine::commands::pipe_supports::{PipeSeriesSupportsSet, SupportSpacing};
+    let Some(series) = state.project().pipe_series_by_id(id) else { return };
+    let mut rows: Vec<SupportSpacing> = Vec::new();
+    // Each row with whether the series has it.
+    let mut own: Vec<bool> = Vec::new();
+    for size in &series.pipes {
+        let first = rows.len();
+        for r in series.supports.iter().filter(|r| r.size == size.size) {
+            let (horizontal, vertical, temperature) = (r.horizontal, r.vertical, r.temperature);
+            rows.push(SupportSpacing { size: size.size.clone(), horizontal, vertical, temperature });
+            own.push(true);
+        }
+        if rows.len() == first {
+            let hot = series.material == cc_core::PipeMaterial::Cpvc;
+            let drain = series.use_ == cc_core::PipeUse::Drain;
+            let s = default_spacing(series.material, drain, size.de, if hot { HOT } else { COLD });
+            let (horizontal, vertical) = (s.horizontal, s.vertical);
+            rows.push(SupportSpacing { size: size.size.clone(), horizontal, vertical, temperature: None });
+            own.push(false);
+        }
+    }
+    let (mut changed, mut reset, mut done) = (None, false, false);
+    table::section_closed(ui, "pipe-catalog-supports", t!("pipe-supports-title"), |ui| {
+        ui.add(egui::Label::new(theme::muted(t!("pipe-supports-hint"))).wrap());
+        egui::Grid::new("pipe-supports-grid").num_columns(4).striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
+            for h in [t!("col-pipe-size"), t!("pipe-supports-horizontal"), t!("pipe-supports-vertical")] {
+                ui.label(theme::muted(h));
+            }
+            ui.end_row();
+            for (i, r) in rows.iter_mut().enumerate() {
+                let up_to = r.temperature.map_or_else(String::new, |t| format!(" ≤ {t} °C"));
+                ui.label(format!("{}{up_to}", r.size));
+                let given = own.get(i).copied().unwrap_or(false);
+                ui.scope(|ui| {
+                    if !given {
+                        ui.visuals_mut().override_text_color = Some(theme::PALETTE.text_muted);
+                    }
+                    let mut field = |ui: &mut Ui, v: &mut f64| {
+                        let drag = crate::properties::length_drag(v).speed(0.01).range(MIN_SPACING..=MAX_SPACING);
+                        let response = ui.add(drag.update_while_editing(false));
+                        if response.changed() {
+                            changed = Some(i);
+                        }
+                        done |= response.drag_stopped() || response.lost_focus();
+                    };
+                    field(ui, &mut r.horizontal);
+                    field(ui, &mut r.vertical);
+                });
+                ui.end_row();
+            }
+        });
+        table::button_row(ui, |ui| {
+            let button = egui::Button::new(t!("pipe-supports-reset"));
+            reset = ui.add_enabled(own.contains(&true), button).clicked();
+        });
+    });
+    let series = Ref::Id(id.0);
+    if reset {
+        run(state, &mut d.error, PipeSeriesSupportsSet { series, rows: Vec::new() });
+    } else if let Some(i) = changed {
+        let mut keep = own.into_iter().enumerate().map(|(k, given)| given || k == i);
+        rows.retain(|_| keep.next().unwrap_or(false));
+        // A drag is one undo step.
+        let key = crate::properties::key((id, "pipe-supports", i));
+        if let Err(e) = state.session.run_merged(key, PipeSeriesSupportsSet { series, rows }) {
+            d.error = Some(e.message);
+        }
+    }
+    if done {
+        state.session.doc.break_merge();
     }
 }
 

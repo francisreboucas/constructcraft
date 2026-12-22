@@ -197,7 +197,9 @@ fn takeoff(p: &Project, g: &ModelGeometry, level: Option<LevelId>, fallback: f64
 /// size's, else the series' (`pipe_series_set`), else the one given here
 /// (`stock_assumed` is then true). `fittings` counts those couplings with
 /// the fittings where pipes meet, by catalog item (composites by their
-/// pieces); `missing` ones are not sold in the series. Lengths in meters.
+/// pieces); `missing` ones are not sold in the series. `supports` counts
+/// those set on pipes (`pipe_supports_create`) by their type and the pipe's
+/// size. Lengths in meters.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct PipeTakeoff {
@@ -232,14 +234,16 @@ impl Command for PipeTakeoff {
                 })
             })
             .collect();
-        Ok(json!({ "pipes": out.pipes, "fittings": fittings }))
+        let level = self.level.as_ref().map(|r| refs::level(s.project(), r)).transpose()?;
+        let supports = super::pipe_supports::takeoff(s.project(), level);
+        Ok(json!({ "pipes": out.pipes, "fittings": fittings, "supports": supports }))
     }
 }
 
 /// Write the pipe takeoff (`pipe_takeoff`) as CSV, a line per item to buy:
 /// series code, item, size, second size, quantity, unit (bars or pieces)
-/// and, for pipes, their cut length and stock length in meters. Semicolons
-/// separate the columns when the decimal comma is used.
+/// and, for pipes, their cut length and stock length in meters; supports
+/// come last. Semicolons separate the columns when the decimal comma is used.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PipeTakeoffExport {
@@ -287,6 +291,19 @@ impl Command for PipeTakeoffExport {
         for ((series, name, size, size2), (_, count, _)) in out.fittings {
             let unit = t!("takeoff-unit-pieces");
             lines.push(vec![series, name, size, size2, count.to_string(), unit, String::new(), String::new()]);
+        }
+        let level = self.level.as_ref().map(|r| refs::level(s.project(), r)).transpose()?;
+        for x in super::pipe_supports::takeoff(s.project(), level) {
+            lines.push(vec![
+                text(&x["series"]),
+                text(&x["name"]),
+                text(&x["size"]),
+                String::new(),
+                x["count"].to_string(),
+                t!("takeoff-unit-pieces"),
+                String::new(),
+                String::new(),
+            ]);
         }
         // A BOM so spreadsheets read UTF-8 (accents) correctly.
         let csv: String = lines.iter().map(|l| cc_views::csv_line(l)).collect();
