@@ -73,6 +73,14 @@ pub fn body(ui: &mut Ui, state: &mut AppState) {
     });
 }
 
+/// The menu entry that opens the Browser Organization dialog.
+pub fn organization_button(ui: &mut Ui, state: &mut AppState) {
+    if ui.button(format!("{}…", t!("action-browser-organization"))).clicked() {
+        crate::browser_org_dialog::open(state);
+        ui.close();
+    }
+}
+
 /// The search field above the tree: what is typed filters the rows by name
 /// (`AppState::browser_search`); the button at its right end clears it.
 fn search_field(ui: &mut Ui, state: &mut AppState) {
@@ -159,12 +167,7 @@ fn nodes(
                 } else if row.clicked() {
                     open = !open;
                 }
-                row.context_menu(|ui| {
-                    if ui.button(format!("{}…", t!("action-browser-organization"))).clicked() {
-                        crate::browser_org_dialog::open(state);
-                        ui.close();
-                    }
-                });
+                row.context_menu(|ui| organization_button(ui, state));
                 if !searching {
                     ui.data_mut(|d| d.insert_persisted(id, open));
                 }

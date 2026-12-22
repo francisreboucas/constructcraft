@@ -7137,6 +7137,54 @@ fn schedule_heading_fields_keep_their_width() {
     assert!(!widths.is_empty() && widths.iter().all(|w| *w > 150.0), "{widths:?}");
 }
 
+/// The menu of the browser's header opens Browser Organization, even when
+/// the scheme in use leaves the tree without a group (issue #759).
+#[test]
+fn the_browser_header_opens_its_organization() {
+    let mut state = sample_state();
+    let create = cc_engine::commands::browser::BrowserSchemeCreate {
+        name: "Flat".into(),
+        group_by: Some(Vec::new()),
+        ..Default::default()
+    };
+    crate::actions::run_command(&mut state, create);
+    assert!(state.project().browser_tree().iter().all(|n| matches!(n, cc_core::browser::Node::View(_))));
+    let mut harness = themed_harness(state, egui::vec2(1200.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::side_panels::show(ui, state);
+    });
+    harness.run();
+    harness.get_by_label(&crate::side_panels::Pane::Browser.title()).click_secondary();
+    harness.run();
+    harness.get_by_label(&format!("{}…", t!("action-browser-organization"))).click();
+    harness.run();
+    assert!(harness.state().dialogs.browser_org.is_some());
+}
+
+/// The properties of a plan tell its discipline (issue #758).
+#[test]
+fn a_plan_tells_its_discipline() {
+    use crate::i18n::tr;
+    let plans = [
+        ("floor_plan", "discipline-architecture"),
+        ("structural_plan", "discipline-structure"),
+        ("plumbing_plan", "discipline-plumbing"),
+    ];
+    for (kind, discipline) in plans {
+        let mut state = sample_state();
+        let level = state.project().levels[0].id.0;
+        let made = state.session.execute("view_create", serde_json::json!({"kind": kind, "level": level})).unwrap();
+        state.active_view = Some(cc_core::ViewId(made["id"].as_u64().unwrap()));
+        state.selection.clear();
+        let mut harness = themed_harness(state, egui::vec2(420.0, 1600.0), egui::Theme::Light, |ui, state| {
+            crate::properties::show(ui, state);
+        });
+        harness.run();
+        for (_, key) in plans {
+            assert_eq!(harness.query_all_by_label(&tr(key)).count(), usize::from(key == discipline), "{kind}: {key}");
+        }
+    }
+}
+
 /// The project browser follows the organization scheme in use (issue #278):
 /// a scheme by view type and level nests the plans under their levels, and
 /// the Browser Organization dialog undoes its changes on Cancel.
