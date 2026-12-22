@@ -91,6 +91,12 @@ fn a_drain_never_rises_along_its_flow() {
     assert!(t.iter().all(|p| p[1] <= p[0] - 1e-9), "{t:?}");
     assert!(t.windows(2).all(|w| (w[0][1] - w[1][0]).abs() < 1e-6), "joined end to end: {t:?}");
     assert!((t.last().unwrap()[1] + 0.26).abs() < 1e-6, "{t:?}");
+    // The first pipe begun lower takes down all that goes on from it.
+    run(&mut s, "element_set", json!({"id": a, "params": {"start": [1, 5]}}));
+    near(&tops(&s), &[[-0.3, -0.39], [-0.39, -0.41], [-0.41, -0.47]]);
+    // Laid once more, the pipes stay where they are.
+    run(&mut s, "element_set", json!({"id": b, "params": {"end": [18, 5]}}));
+    near(&tops(&s), &[[-0.3, -0.39], [-0.39, -0.41], [-0.41, -0.47]]);
 }
 
 #[test]

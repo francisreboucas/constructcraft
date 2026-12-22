@@ -13,7 +13,7 @@ use glam::{DVec2, DVec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How far a pipe may stray from the ground's profile, meters.
 pub const TOLERANCE: f64 = 0.02;
@@ -23,11 +23,12 @@ pub const MAX_COVER: f64 = 50.0;
 
 type Triangles = Vec<[DVec3; 3]>;
 
-/// The surfaces already built, and where the pipes laid so far end.
+/// The surfaces already built, and what is left to lay.
 #[derive(Default)]
 struct Laying {
     surfaces: BTreeMap<ElementId, Option<Triangles>>,
-    joints: Vec<(DVec2, f64, Option<SystemId>)>,
+    /// The pipes still to be laid in this pass: none goes on from them yet.
+    pending: BTreeSet<ElementId>,
 }
 
 impl Laying {
@@ -50,8 +51,19 @@ impl Laying {
         // from where the pipe it continues ends.
         if buried.min_slope > 0.0 {
             let level = p.level_elevation(e.level);
-            let from = self.joints.iter().filter(|(at, _, sys)| at.distance(s.start) < 1e-3 && *sys == s.system());
-            if let (Some(low), Some(first)) = (from.map(|j| j.1 - level).reduce(f64::min), line.first_mut()) {
+            let from = p.elements.values().filter_map(|x| match &x.kind {
+                ElementKind::Pipe(o)
+                    if x.id != id
+                        && o.buried.is_some_and(|b| b.min_slope > 0.0)
+                        && !self.pending.contains(&x.id)
+                        && o.end.distance(s.start) < 1e-3
+                        && o.system() == s.system() =>
+                {
+                    Some(o.end_offset + p.level_elevation(x.level) - level)
+                }
+                _ => None,
+            });
+            if let (Some(low), Some(first)) = (from.reduce(f64::min), line.first_mut()) {
                 first.1 = first.1.min(low);
             }
             for i in 1..line.len() {
@@ -83,8 +95,7 @@ impl Laying {
         let first = runs.first()?.clone();
         let old = e.project().element(id)?.clone();
         let ElementKind::Pipe(was) = &old.kind else { return None };
-        let level = e.project().level_elevation(old.level);
-        self.joints.extend(runs.iter().map(|r| (r.end, r.end_offset + level, r.system())));
+        self.pending.remove(&id);
         let valves: Vec<(ElementId, f64)> =
             e.project().valves_of(id).map(|(v, valve)| (v.id, valve.fraction(was) * was.plan_length())).collect();
         if *was != first
@@ -121,9 +132,59 @@ impl Laying {
     }
 }
 
+/// The buried pipes `picked` takes and the drains that go on from them, each
+/// after the pipes it continues (a loop is opened at its lowest id).
+fn along_the_flow(p: &Project, picked: impl Fn(ElementId, &Buried) -> bool) -> Vec<(ElementId, MepSegment, Buried)> {
+    type Joint = (i64, i64, Option<SystemId>);
+    let joint =
+        |at: DVec2, s: &MepSegment| -> Joint { ((at.x * 1e3).round() as i64, (at.y * 1e3).round() as i64, s.system()) };
+    let mut pipes: BTreeMap<ElementId, (MepSegment, Buried)> = BTreeMap::new();
+    let mut starting: BTreeMap<Joint, Vec<ElementId>> = BTreeMap::new();
+    for x in p.elements.values() {
+        let ElementKind::Pipe(s) = &x.kind else { continue };
+        let Some(buried) = s.buried else { continue };
+        pipes.insert(x.id, (s.clone(), buried));
+        if buried.min_slope > 0.0 {
+            starting.entry(joint(s.start, s)).or_default().push(x.id);
+        }
+    }
+    let next = |id: &ElementId| -> &[ElementId] {
+        let drain = pipes.get(id).filter(|(_, b)| b.min_slope > 0.0);
+        drain.and_then(|(s, _)| starting.get(&joint(s.end, s))).map_or(&[], Vec::as_slice)
+    };
+    let mut taken: BTreeSet<ElementId> =
+        pipes.iter().filter(|(id, (_, b))| picked(**id, b)).map(|(id, _)| *id).collect();
+    let mut open: Vec<ElementId> = taken.iter().copied().collect();
+    while let Some(id) = open.pop() {
+        open.extend(next(&id).iter().copied().filter(|n| taken.insert(*n)));
+    }
+    // How many of the pipes taken still come before each.
+    let mut before: BTreeMap<ElementId, usize> = taken.iter().map(|id| (*id, 0)).collect();
+    for n in taken.iter().flat_map(|id| next(id).iter().filter(move |n| *n != id)) {
+        *before.entry(*n).or_default() += 1;
+    }
+    let mut ready: Vec<ElementId> = before.iter().filter(|(_, n)| **n == 0).map(|(id, _)| *id).rev().collect();
+    let mut out = Vec::new();
+    while let Some(id) = ready.pop().or_else(|| taken.first().copied()) {
+        if !taken.remove(&id) {
+            continue;
+        }
+        for n in next(&id).iter().filter(|n| **n != id) {
+            if let Some(count) = before.get_mut(n) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    ready.push(*n);
+                }
+            }
+        }
+        out.extend(pipes.get(&id).map(|(s, b)| (id, s.clone(), *b)));
+    }
+    out
+}
+
 /// Lay again the buried pipes this edit touched: those under a terrain it
-/// changed (its points, outline, level or pads) and those whose own line it
-/// changed. One given other elevations by hand is no longer kept at its
+/// changed (its points, outline, level or pads), those whose own line it
+/// changed and the drains that go on from any of them. One given other elevations by hand is no longer kept at its
 /// cover, nor one whose terrain is gone; one now partly off the terrain
 /// stays as it is.
 pub(crate) fn follow(e: &mut EditCtx) {
@@ -132,7 +193,7 @@ pub(crate) fn follow(e: &mut EditCtx) {
         return;
     }
     let p = e.project();
-    let mut terrains = std::collections::BTreeSet::new();
+    let mut terrains = BTreeSet::new();
     let mut touched: BTreeMap<ElementId, Option<MepSegment>> = BTreeMap::new();
     for (id, before) in e.element_changes() {
         for state in [before, p.element(id)].into_iter().flatten() {
@@ -154,16 +215,10 @@ pub(crate) fn follow(e: &mut EditCtx) {
             touched.insert(id, was);
         }
     }
-    let mut work = Vec::new();
-    for x in p.elements.values() {
-        let ElementKind::Pipe(s) = &x.kind else { continue };
-        let Some(buried) = s.buried else { continue };
-        if terrains.contains(&buried.terrain) || touched.contains_key(&x.id) {
-            work.push((x.id, s.clone(), buried));
-        }
-    }
-    let mut laying = Laying::default();
+    let work = along_the_flow(p, |id, buried| terrains.contains(&buried.terrain) || touched.contains_key(&id));
+    let mut laying = Laying { pending: work.iter().map(|w| w.0).collect(), ..Default::default() };
     for (id, now, buried) in work {
+        laying.pending.remove(&id);
         let gone = !matches!(e.project().element(buried.terrain).map(|x| &x.kind), Some(ElementKind::Topography(_)));
         // The elevations of an unmoved pipe changed, and not to where the ground puts them.
         let by_hand = !terrains.contains(&buried.terrain)
@@ -272,6 +327,7 @@ impl Command for PipeBury {
         let buried = Buried { terrain, cover, min_slope };
         let out = edit(s, t!("tx-pipe-bury"), |e| {
             let mut out = Vec::new();
+            laying.pending = ids.iter().copied().collect();
             for id in &ids {
                 let made = laying
                     .lay(e, *id, &buried)
