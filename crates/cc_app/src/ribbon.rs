@@ -1687,11 +1687,13 @@ fn view_tab(ui: &mut Ui, state: &mut AppState) {
 fn manage_tab(ui: &mut Ui, state: &mut AppState) {
     use UiCommand::*;
     group(ui, t!("group-project"), |ui| {
-        command_buttons(ui, state, &[ProjectInfo, Units, Measurements, Levels, ProjectParameters, GlobalParams, Zones])
+        // In a narrow window these are columns of three: the short names share the last.
+        let list = [ProjectInfo, Measurements, Finishes, ProjectParameters, GlobalParams, Units, Levels, Zones];
+        command_buttons(ui, state, &list)
     });
     // The project's definitions; line styles, tag types and the pipe catalog also open from launchers.
     group(ui, t!("group-standards"), |ui| {
-        command_buttons(ui, state, &[Materials, FillPatterns, LineStyles, TagTypes, Profiles, PipeCatalog, Finishes])
+        command_buttons(ui, state, &[Materials, FillPatterns, LineStyles, TagTypes, Profiles, PipeCatalog])
     });
     // View templates and filters live in View, the site's location in Massing & Site.
     group(ui, t!("group-browser"), |ui| command_button(ui, state, BrowserOrganization));

@@ -403,7 +403,7 @@ fn ribbon_buttons_are_accessible() {
         state.prefs.structure_material = material;
         // File is a page over the window: it needs the window's height.
         let height = if tab == RibbonTab::File { 800.0 } else { 150.0 };
-        let mut harness = ribbon_harness_sized(state, egui::vec2(1800.0, height));
+        let mut harness = ribbon_harness_sized(state, egui::vec2(1600.0, height));
         // Families too long for the row open as menus, and File's exports are a page: open each one.
         let menus = [t!("group-temporary"), t!("group-documentation"), t!("group-export")];
         let mut open = vec![None];
@@ -12377,4 +12377,98 @@ fn the_finish_manager_follows_the_project_unit_for_base_finishes() {
     let finish = harness.state().project().finish_types.values().next().unwrap().clone();
     assert_eq!(finish.unit, cc_core::finish::FinishUnit::SquareMetre, "area switches back to area");
     assert!(harness.query_all_by_role(Role::ComboBox).any(|n| n.value().as_deref() == Some("ft²")));
+}
+
+/// Dragging a number of a finish (an attribute, a layer's thickness) is one
+/// undo step, and the next drag is another.
+#[test]
+fn the_finish_manager_drags_are_one_undo_step() {
+    let mut state = sample_state();
+    let finish = serde_json::json!({
+        "name": "Tile", "surface": "floor", "unit": "square_metre",
+        "attributes": [{"name": "Slip", "value": {"type": "number", "value": 10.0, "unit": ""}}],
+        "build_up": {"layers": [{"name": "Screed", "role": "screed", "thickness": 0.05}]},
+    });
+    state.session.execute("finish_create", finish).unwrap();
+    crate::finish_manager::open(&mut state);
+    // Tall enough to show the attribute and the layer without scrolling.
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let read = |h: &Harness<'static, AppState>| {
+        let f = h.state().project().finish_types.values().next().unwrap();
+        let cc_core::finish::FinishValue::Number { value, .. } = f.attributes[0].value else { panic!("a number") };
+        (value, f.build_up.as_ref().unwrap().layers[0].thickness.unwrap())
+    };
+    let drag = |h: &mut Harness<'static, AppState>, nth: usize| {
+        let field = h.query_all_by_role(Role::SpinButton).nth(nth).expect("a number field");
+        field.scroll_to_me();
+        h.run();
+        let at = h.query_all_by_role(Role::SpinButton).nth(nth).expect("a number field").rect().center();
+        h.hover_at(at);
+        h.run();
+        h.drag_at(at);
+        h.run();
+        for step in 1..=5 {
+            h.hover_at(at + egui::vec2(8.0 * step as f32, 0.0));
+            h.run();
+        }
+        h.drop_at(at + egui::vec2(40.0, 0.0));
+        h.run();
+    };
+    let depth = harness.state().session.doc.undo_depth();
+    let before = read(&harness);
+    drag(&mut harness, 0);
+    let first = read(&harness);
+    assert!(first.0 > before.0, "the attribute was dragged: {first:?}");
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1, "one step for the drag");
+    drag(&mut harness, 0);
+    assert!(read(&harness).0 > first.0);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 2, "another drag is another step");
+    drag(&mut harness, 1);
+    assert!(read(&harness).1 > before.1, "the layer was dragged");
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 3);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(read(&harness), before, "Cancel undoes the drags");
+}
+
+/// The only finish of a scheme can be changed but not cleared, since the
+/// engine takes no scheme without one; with two, either can be cleared.
+#[test]
+fn the_finish_manager_keeps_the_last_finish_of_a_scheme() {
+    let mut state = sample_state();
+    let mut create = |name: &str, surface: &str| {
+        let args = serde_json::json!({"name": name, "surface": surface, "unit": "square_metre"});
+        state.session.execute("finish_create", args).unwrap()["id"].as_u64().unwrap()
+    };
+    let (tile, paint) = (create("Tile", "floor"), create("Paint", "wall"));
+    let scheme = serde_json::json!({"name": "Wet", "surfaces": {"floor": tile, "wall": paint}});
+    state.session.execute("finish_scheme_create", scheme).unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    let open_combo = |h: &mut Harness<'static, AppState>, value: &str| {
+        let combo = h.query_all_by_role(Role::ComboBox).find(|n| n.value().as_deref() == Some(value));
+        combo.expect("surface combo").click();
+        h.run();
+    };
+    let unset = |h: &Harness<'static, AppState>| h.query_all_by_role_and_label(Role::Button, &t!("fm-not-set")).count();
+    let surfaces =
+        |h: &Harness<'static, AppState>| h.state().project().finish_schemes.values().next().unwrap().surfaces.len();
+    open_combo(&mut harness, "Paint");
+    assert_eq!(unset(&harness), 1, "one of two can be cleared");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-not-set")).click();
+    harness.run();
+    assert_eq!(surfaces(&harness), 1);
+    open_combo(&mut harness, "Tile");
+    assert_eq!(unset(&harness), 0, "the last one cannot");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    if harness.state().dialogs.finishes.is_some() {
+        harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+        harness.run();
+    }
+    assert!(harness.state().dialogs.finishes.is_none(), "OK closes the dialog");
 }

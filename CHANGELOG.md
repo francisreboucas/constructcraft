@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Room Finishes** (*Manage → Project → Room Finishes*, #717): the project's floor, wall, ceiling and base finishes, each with a unit, a material, attributes and an ordered build-up of layers, and schemes that combine them by surface for the rooms. A finish in use can be deleted with another taking its place. The rooms' schedule of finishes comes later.
 - **Buried pipes** follow the terrain (#691): *Bury* in a pipe's properties, or `pipe_bury`, lays pipes at a cover depth under the ground. A pipe is split where the ground breaks, optionally with a least fall along the flow, and is laid again when the terrain, its pads or the pipe's own ends change.
 - **Hydraulic calculation** of branched pressure networks (#689): `pipe_hydraulics` adds up the flows of the outlets (and of the emitters along drip lines) and returns the flow, speed and head loss of each pipe (Hazen-Williams or Darcy-Weisbach, with fittings and valves), the pressure at each outlet, the worst path and the pressure needed at the source.
 - Beam stirrups with **four or more legs** and **single-leg ties** in beams (#598): *Legs* in a stirrup set's properties adds closed loops inside the outer one, around the inner bottom bars, each with its hooks, length and mark; *Add Ties* on a beam runs a hooked bar from each inner bottom bar to the top bar above it. `rebar_create` takes `legs`, and `ties` with `tie_bars` for beams.

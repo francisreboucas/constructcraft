@@ -1,7 +1,7 @@
-//! The Finish Manager (*Manage → Standards → Room Finishes*): the project's
+//! The Finish Manager (*Manage → Project → Room Finishes*): the project's
 //! finish definitions and schemes. Every change runs a `finish_*` engine
 //! command inside one undoable dialog session; OK keeps the edits and Cancel
-//! undoes them all. The measurement convention lives in the Measurements &
+//! undoes them all; a number being dragged is one undo step. The measurement convention lives in the Measurements &
 //! Quantities dialog, which the footer links to.
 
 use crate::dialog::Dialog;
@@ -15,7 +15,7 @@ use crate::t;
 use crate::theme::PALETTE;
 use cc_core::finish::{
     FinishAttribute, FinishBuildUp, FinishDef, FinishLayer, FinishLayerRole, FinishScheme, FinishUnit, FinishValue,
-    SurfaceKind,
+    MAX_LAYER_THICKNESS, SurfaceKind,
 };
 use cc_core::{BuildUpId, FinishId, FinishSchemeId, Uid};
 use cc_engine::Ref;
@@ -31,11 +31,46 @@ const WIDTH: f32 = 920.0;
 const LIST_HEIGHT: f32 = 395.0;
 /// Fixed height of the details pane, so switching tabs or a selected finish
 /// does not resize the dialog.
-const DETAILS_HEIGHT: f32 = 430.0;
-/// Width of form text fields, matching the Materials dialog.
-const FIELD_WIDTH: f32 = 320.0;
-/// Width of form combo boxes, matching the Materials dialog.
-const COMBO_WIDTH: f32 = 200.0;
+const DETAILS_HEIGHT: f32 = 525.0;
+/// Room between the two columns of fields.
+const COLUMN_GAP: f32 = 16.0;
+/// The thinnest layer a drag gives, in meters (the engine takes no zero).
+const MIN_LAYER_THICKNESS: f64 = 0.0001;
+
+/// What the editor's fields changed in a frame.
+#[derive(Default)]
+struct Changes {
+    /// A value was set: an undo step of its own.
+    set: bool,
+    /// A number is being dragged: the edits of this key are one undo step.
+    drag: Option<u64>,
+    /// The drag, or typing the number, ended.
+    drag_ended: bool,
+}
+
+impl Changes {
+    /// A text field: its text is kept when the field loses the focus.
+    fn text(&mut self, r: &egui::Response) {
+        self.set |= r.lost_focus();
+    }
+
+    /// A dragged number, whose edits merge while `key` is the same.
+    fn number(&mut self, r: &egui::Response, key: impl std::hash::Hash) {
+        if r.changed() {
+            self.drag = Some(properties::key(key));
+        }
+        self.drag_ended |= r.drag_stopped() || r.lost_focus();
+    }
+
+    /// The merge key of the edit to run: none when something else changed too.
+    fn merge(&self) -> Option<u64> {
+        if self.set { None } else { self.drag }
+    }
+
+    fn any(&self) -> bool {
+        self.set || self.drag.is_some()
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -92,12 +127,17 @@ impl FinishManagerDialog {
         }
     }
 
-    fn reload(&mut self, state: &AppState) {
-        self.revision = state.session.doc.revision();
-        self.status = None;
+    /// Forget the texts being typed for the selected finish.
+    fn clear_buffers(&mut self) {
         self.attr_allowed.clear();
         self.attr_min.clear();
         self.attr_max.clear();
+    }
+
+    fn reload(&mut self, state: &AppState) {
+        self.revision = state.session.doc.revision();
+        self.status = None;
+        self.clear_buffers();
         if self.replace_pending.is_some_and(|id| state.project().finish_by_id(id).is_none()) {
             self.replace_pending = None;
             self.replace_with = None;
@@ -207,7 +247,7 @@ fn commit_pending(state: &mut AppState, d: &mut FinishManagerDialog) -> bool {
     let finish_changed = d.finish_draft.as_ref().is_some_and(|def| state.project().finish_by_id(def.id) != Some(def));
     if finish_changed
         && let Some(def) = d.finish_draft.clone()
-        && !commit_finish_def(state, d, &def)
+        && !commit_finish_def(state, d, &def, None)
     {
         return true;
     }
@@ -228,7 +268,21 @@ fn run<C: cc_engine::Command + serde::Serialize>(
     error: &mut Option<String>,
     command: C,
 ) -> Option<serde_json::Value> {
-    match state.session.run(command) {
+    run_merged(state, error, command, None)
+}
+
+/// [`run`], merged into the previous edit of the same `merge` key.
+fn run_merged<C: cc_engine::Command + serde::Serialize>(
+    state: &mut AppState,
+    error: &mut Option<String>,
+    command: C,
+    merge: Option<u64>,
+) -> Option<serde_json::Value> {
+    let result = match merge {
+        Some(key) => state.session.run_merged(key, command),
+        None => state.session.run(command),
+    };
+    match result {
         Ok(out) => {
             *error = None;
             Some(out)
@@ -261,18 +315,18 @@ fn finish_set_from(def: &FinishDef) -> cmd::FinishSet {
     }
 }
 
-fn commit_finish_def(state: &mut AppState, d: &mut FinishManagerDialog, def: &FinishDef) -> bool {
+/// Save `def` with `finish_set`; the edits of one `merge` key (a number being
+/// dragged) are one undo step.
+fn commit_finish_def(state: &mut AppState, d: &mut FinishManagerDialog, def: &FinishDef, merge: Option<u64>) -> bool {
     let command = finish_set_from(def);
-    if run(state, &mut d.error, command).is_none() {
+    if run_merged(state, &mut d.error, command, merge).is_none() {
         return false;
     }
     d.revision = state.session.doc.revision();
     if let Some(saved) = state.project().finish_by_id(def.id) {
         d.finish_draft = Some(saved.clone());
     }
-    d.attr_allowed.clear();
-    d.attr_min.clear();
-    d.attr_max.clear();
+    d.clear_buffers();
     true
 }
 
@@ -317,7 +371,7 @@ fn commit_draft(state: &mut AppState, d: &mut FinishManagerDialog, page: Page) -
             if state.project().finish_by_id(def.id) == Some(&def) {
                 return true;
             }
-            commit_finish_def(state, d, &def)
+            commit_finish_def(state, d, &def, None)
         }
         Page::Schemes => {
             let Some(def) = d.scheme_draft.clone() else { return true };
@@ -365,14 +419,86 @@ fn surface_options() -> Vec<SurfaceKind> {
     [SurfaceKind::floor(), SurfaceKind::wall(), SurfaceKind::ceiling(), SurfaceKind::base()].into_iter().collect()
 }
 
-/// A two-column form grid laid out like the Materials dialog: a muted label
-/// column at least 150 wide and the control column.
-fn form_grid(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui)) {
-    egui::Grid::new(id).num_columns(2).spacing([12.0, 6.0]).min_col_width(150.0).show(ui, add);
+/// A field with a text, as wide as its column; whether it lost the focus is
+/// noted in `changes`.
+fn text_field(ui: &mut Ui, label: &str, text: &mut String, changes: &mut Changes) {
+    settings::field(ui, label, None, |ui| changes.text(&ui.add(settings::text_edit(text, f32::INFINITY))));
 }
 
-fn form_label(ui: &mut Ui, label: &str) {
-    ui.label(crate::theme::muted(label.to_string()));
+/// A field with a combo box choosing among `items` (value and name), as wide
+/// as its column; `empty` shows while the value is none of them. Returns
+/// whether another one was picked.
+fn combo_field<T: PartialEq + Clone>(
+    ui: &mut Ui,
+    label: &str,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    value: &mut T,
+    items: &[(T, String)],
+    empty: &str,
+) -> bool {
+    let before = value.clone();
+    settings::field(ui, label, None, |ui| {
+        ui.spacing_mut().interact_size.y = 28.0;
+        let shown = items.iter().find(|(v, _)| v == value).map_or(empty, |(_, name)| name.as_str());
+        egui::ComboBox::from_id_salt(("fm-combo", id))
+            .width(ui.available_width())
+            .truncate()
+            .selected_text(shown)
+            .show_ui(ui, |ui| {
+                for (v, name) in items {
+                    ui.selectable_value(value, v.clone(), name);
+                }
+            });
+    });
+    *value != before
+}
+
+/// The project's materials as combo items, *Not set* (no name) first.
+fn material_items(names: &[String]) -> Vec<(String, String)> {
+    std::iter::once((String::new(), t!("fm-not-set"))).chain(names.iter().map(|n| (n.clone(), n.clone()))).collect()
+}
+
+/// A card with the fields of one item (an attribute, a layer).
+fn item_card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let spacing = ui.spacing().item_spacing;
+    settings::card(ui, |ui| {
+        egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
+            ui.spacing_mut().item_spacing = spacing;
+            add(ui);
+        });
+    });
+    ui.add_space(8.0);
+}
+
+/// A limit of a number attribute, typed in `buffer` until the field loses the
+/// focus; empty is no limit. A text that is no number is an error, and the
+/// limit stays.
+fn limit_field(
+    ui: &mut Ui,
+    label: &str,
+    limit: &mut Option<f64>,
+    buffer: &mut BTreeMap<usize, String>,
+    index: usize,
+    error: &mut Option<String>,
+    changes: &mut Changes,
+) {
+    let mut text = buffer.remove(&index).unwrap_or_else(|| limit.map(|v| v.to_string()).unwrap_or_default());
+    let left =
+        settings::field(ui, label, None, |ui| ui.add(settings::text_edit(&mut text, f32::INFINITY)).lost_focus());
+    if !left {
+        buffer.insert(index, text);
+        return;
+    }
+    let typed = text.trim();
+    let value =
+        if typed.is_empty() { Some(None) } else { typed.parse::<f64>().ok().filter(|v| v.is_finite()).map(Some) };
+    match value {
+        Some(value) => {
+            *limit = value;
+            changes.set = true;
+        }
+        None => *error = Some(t!("fm-bad-number")),
+    }
 }
 
 fn list_pane(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
@@ -442,9 +568,7 @@ fn finishes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog)
                         d.replace_pending = None;
                         d.status = None;
                         d.error = None;
-                        d.attr_allowed.clear();
-                        d.attr_min.clear();
-                        d.attr_max.clear();
+                        d.clear_buffers();
                     }
                 }
             });
@@ -534,7 +658,7 @@ fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDial
             .map(|f| (f.id, f.name.clone()))
             .collect();
         candidates.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then(a.0.cmp(&b.0)));
-        ui.group(|ui| {
+        item_card(ui, |ui| {
             ui.label(RichText::new(t!("fm-delete-in-use", "name" => name)).size(13.0).color(PALETTE.danger));
             if !rooms.is_empty() {
                 ui.label(
@@ -553,23 +677,16 @@ fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDial
             if candidates.is_empty() {
                 ui.label(t!("fm-no-replacement"));
             } else {
-                let current = d.replace_with;
-                let shown = candidates
-                    .iter()
-                    .find(|(id, _)| Some(*id) == current)
-                    .map(|(_, l)| l.clone())
-                    .unwrap_or_else(|| t!("fm-select-replacement"));
-                ui.horizontal(|ui| {
-                    ui.label(t!("fm-replace-with"));
-                    egui::ComboBox::from_id_salt("fm-replace-with").width(240.0).selected_text(shown).show_ui(
-                        ui,
-                        |ui| {
-                            for (id, label) in &candidates {
-                                ui.selectable_value(&mut d.replace_with, Some(*id), label);
-                            }
-                        },
-                    );
-                });
+                let items: Vec<(Option<FinishId>, String)> =
+                    candidates.iter().map(|(id, name)| (Some(*id), name.clone())).collect();
+                combo_field(
+                    ui,
+                    &t!("fm-replace-with"),
+                    "replace-with",
+                    &mut d.replace_with,
+                    &items,
+                    &t!("fm-select-replacement"),
+                );
             }
             ui.horizontal(|ui| {
                 if settings::button(ui, d.replace_with.is_some(), &t!("fm-replace-delete")).clicked()
@@ -601,11 +718,14 @@ fn finishes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDial
     }
     if let Some(def) = d.finish_draft.take() {
         let mut def = def;
-        let mut commit = false;
-        finish_editor(ui, state, d, &mut def, &mut commit);
-        let committed = commit && commit_finish_def(state, d, &def);
+        let mut changes = Changes::default();
+        finish_editor(ui, state, d, &mut def, &mut changes);
+        let committed = changes.any() && commit_finish_def(state, d, &def, changes.merge());
         if !committed {
             d.finish_draft = Some(def);
+        }
+        if changes.drag_ended {
+            state.session.doc.break_merge();
         }
     } else {
         settings::empty_state(ui, Icon::Finishes, &t!("fm-select-finish"));
@@ -617,16 +737,59 @@ fn finish_editor(
     state: &mut AppState,
     d: &mut FinishManagerDialog,
     def: &mut FinishDef,
-    commit: &mut bool,
+    changes: &mut Changes,
 ) {
     ui.set_width(ui.available_width());
     let materials = material_names(state);
-    let units = state.project().units.clone();
+    main_fields(ui, state, def, &materials, changes);
+    ui.add_space(6.0);
+    attributes(ui, d, def, changes);
+    ui.add_space(6.0);
+    build_up(ui, def, &materials, changes);
+}
+
+/// The finish's name, surface, unit, material and description.
+fn main_fields(ui: &mut Ui, state: &AppState, def: &mut FinishDef, materials: &[String], changes: &mut Changes) {
+    let units = &state.project().units;
     let length_symbol = cc_views::format::unit_symbol(units.length.unit.symbol()).to_string();
     let area_symbol = cc_views::format::unit_symbol(units.area.unit.symbol()).to_string();
-    let current = def.material.clone().unwrap_or_default();
-    let mut chosen = current.clone();
-    let material_info = def.material.as_deref().and_then(|name| state.project().material(name)).map(|m| {
+    let mut material = def.material.clone().unwrap_or_default();
+    settings::columns(ui, COLUMN_GAP, |ui, column| {
+        if column == 0 {
+            text_field(ui, &t!("fm-name"), &mut def.name, changes);
+        } else if combo_field(
+            ui,
+            &t!("fm-material"),
+            "material",
+            &mut material,
+            &material_items(materials),
+            &material_name(def),
+        ) {
+            def.material = (!material.is_empty()).then(|| material.clone());
+            changes.set = true;
+        }
+    });
+    settings::columns(ui, COLUMN_GAP, |ui, column| {
+        if column == 0 {
+            let surfaces: Vec<_> = surface_options().into_iter().map(|s| (s.clone(), surface_label(&s))).collect();
+            let shown = surface_label(&def.surface);
+            if combo_field(ui, &t!("fm-surface"), "surface", &mut def.surface, &surfaces, &shown) {
+                if !def.unit.fits_surface(&def.surface) {
+                    def.unit = FinishUnit::for_surface(&def.surface);
+                }
+                changes.set = true;
+            }
+        } else {
+            let label = |unit| unit_label(unit, &length_symbol, &area_symbol);
+            let units: Vec<_> = surface_units(&def.surface).into_iter().map(|u| (u, label(u))).collect();
+            let shown = label(def.unit);
+            changes.set |= combo_field(ui, &t!("fm-measured-in"), "unit", &mut def.unit, &units, &shown);
+        }
+    });
+    if materials.is_empty() {
+        settings::note(ui, &t!("fm-no-materials"));
+    }
+    if let Some(m) = def.material.as_deref().and_then(|name| state.project().material(name)) {
         let details = format!(
             "{}: {}  •  {}: {}",
             t!("fm-material-class"),
@@ -634,421 +797,269 @@ fn finish_editor(
             t!("fm-appearance"),
             tr(m.appearance.finish.key())
         );
-        let mut product = Vec::new();
-        if !m.identity.manufacturer.is_empty() {
-            product.push(m.identity.manufacturer.clone());
+        settings::note(ui, &details);
+        let product: Vec<&str> = [&m.identity.manufacturer, &m.identity.model, &m.identity.url]
+            .into_iter()
+            .map(String::as_str)
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !product.is_empty() {
+            settings::note(ui, &product.join(" · "));
         }
-        if !m.identity.model.is_empty() {
-            product.push(m.identity.model.clone());
-        }
-        if !m.identity.url.is_empty() {
-            product.push(m.identity.url.clone());
-        }
-        (details, product.join(" · "))
-    });
-    form_grid(ui, "fm-finish-main", |ui| {
-        form_label(ui, &t!("fm-name"));
-        if ui.add(TextEdit::singleline(&mut def.name).desired_width(FIELD_WIDTH)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
-        form_label(ui, &t!("fm-description"));
-        if ui.add(TextEdit::multiline(&mut def.description).desired_rows(2).desired_width(FIELD_WIDTH)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
-        form_label(ui, &t!("fm-surface"));
-        let options = surface_options();
-        let mut chosen_surface = def.surface.clone();
-        let before = chosen_surface.clone();
-        egui::ComboBox::from_id_salt("fm-surface-combo")
-            .width(COMBO_WIDTH)
-            .selected_text(surface_label(&chosen_surface))
-            .show_ui(ui, |ui| {
-                for option in &options {
-                    ui.selectable_value(&mut chosen_surface, option.clone(), surface_label(option));
-                }
-            });
-        if chosen_surface != before {
-            def.surface = chosen_surface;
-            if !def.unit.fits_surface(&def.surface) {
-                def.unit = FinishUnit::for_surface(&def.surface);
-            }
-            *commit = true;
-        }
-        ui.end_row();
-        form_label(ui, &t!("fm-measured-in"));
-        let mut unit = def.unit;
-        let before = unit;
-        let options = surface_units(&def.surface);
-        egui::ComboBox::from_id_salt("fm-unit-combo")
-            .width(COMBO_WIDTH)
-            .selected_text(unit_label(unit, &length_symbol, &area_symbol))
-            .show_ui(ui, |ui| {
-                for option in options {
-                    ui.selectable_value(&mut unit, option, unit_label(option, &length_symbol, &area_symbol));
-                }
-            });
-        if unit != before {
-            def.unit = unit;
-            *commit = true;
-        }
-        ui.end_row();
-        form_label(ui, &t!("fm-material"));
-        egui::ComboBox::from_id_salt("fm-finish-material")
-            .width(COMBO_WIDTH)
-            .selected_text(if chosen.is_empty() { t!("fm-not-set") } else { chosen.clone() })
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut chosen, String::new(), t!("fm-not-set"));
-                for name in &materials {
-                    ui.selectable_value(&mut chosen, name.clone(), name);
-                }
-            });
-        ui.end_row();
-    });
-    if chosen != current {
-        def.material = if chosen.is_empty() { None } else { Some(chosen) };
-        *commit = true;
     }
-    if materials.is_empty() || material_info.is_some() {
-        form_grid(ui, "fm-finish-material-info", |ui| {
-            ui.label("");
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                if materials.is_empty() {
-                    ui.label(RichText::new(t!("fm-no-materials")).size(11.5).color(PALETTE.text_muted));
-                }
-                if let Some((details, product)) = &material_info {
-                    ui.label(RichText::new(details).size(11.5).color(PALETTE.text_muted));
-                    if !product.is_empty() {
-                        ui.label(RichText::new(product).size(11.0).color(PALETTE.text_muted));
-                    }
-                }
-            });
-            ui.end_row();
-        });
-    }
-    ui.add_space(8.0);
+    settings::field(ui, &t!("fm-description"), None, |ui| {
+        let text = TextEdit::multiline(&mut def.description)
+            .margin(egui::Margin::symmetric(8, 6))
+            .desired_rows(2)
+            .desired_width(f32::INFINITY);
+        changes.text(&ui.add(text));
+    });
+}
 
-    // Attributes
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("fm-attributes")).family(crate::theme::semibold()));
-        if settings::button(ui, true, &t!("fm-add-attribute")).clicked() {
-            def.attributes.push(FinishAttribute {
-                name: String::new(),
-                definition: String::new(),
-                source: String::new(),
-                value: FinishValue::Text { value: String::new() },
-                allowed: Vec::new(),
-                min: None,
-                max: None,
-            });
-            d.attr_allowed.clear();
-            d.attr_min.clear();
-            d.attr_max.clear();
-        }
+/// The name shown for a material the project no longer has.
+fn material_name(def: &FinishDef) -> String {
+    def.material.clone().unwrap_or_else(|| t!("fm-not-set"))
+}
+
+fn attributes(ui: &mut Ui, d: &mut FinishManagerDialog, def: &mut FinishDef, changes: &mut Changes) {
+    let mut add = false;
+    settings::list_title(ui, &t!("fm-attributes"), None, |ui| {
+        add = settings::button(ui, true, &t!("fm-add-attribute")).clicked();
     });
-    let mut remove_attr = None;
+    let finish = def.id;
+    let mut removed = None;
     for (i, attr) in def.attributes.iter_mut().enumerate() {
-        ui.group(|ui| {
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if settings::button(ui, true, &t!("action-delete")).clicked() {
-                        remove_attr = Some(i);
-                    }
-                });
-            });
-            crate::table::row(ui, &t!("fm-name"), |ui| {
-                if ui.add(TextEdit::singleline(&mut attr.name).desired_width(f32::INFINITY)).lost_focus() {
-                    *commit = true;
+        item_card(ui, |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if settings::icon_button(ui, Icon::Delete, &t!("action-delete"), true, true).clicked() {
+                    removed = Some(i);
                 }
             });
-            let mut kind = match attr.value {
-                FinishValue::Text { .. } => 0u8,
-                FinishValue::Number { .. } => 1,
-                FinishValue::Bool { .. } => 2,
-                FinishValue::Choice { .. } => 3,
-            };
-            let before = kind;
-            crate::table::row(ui, &t!("fm-type"), |ui| {
-                egui::ComboBox::from_id_salt(("fm-attr-kind", i))
-                    .width(ui.available_width() - 4.0)
-                    .selected_text(tr(match kind {
-                        0 => "fm-kind-text",
-                        1 => "fm-kind-number",
-                        2 => "fm-kind-bool",
-                        _ => "fm-kind-choice",
-                    }))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut kind, 0, tr("fm-kind-text"));
-                        ui.selectable_value(&mut kind, 1, tr("fm-kind-number"));
-                        ui.selectable_value(&mut kind, 2, tr("fm-kind-bool"));
-                        ui.selectable_value(&mut kind, 3, tr("fm-kind-choice"));
-                    });
-            });
-            if kind != before {
-                attr.allowed.clear();
-                attr.min = None;
-                attr.max = None;
-                d.attr_allowed.clear();
-                d.attr_min.clear();
-                d.attr_max.clear();
-                attr.value = match kind {
-                    0 => FinishValue::Text { value: String::new() },
-                    1 => FinishValue::Number { value: 0.0, unit: String::new() },
-                    2 => FinishValue::Bool { value: false },
-                    _ => FinishValue::Choice { value: String::new() },
-                };
-                *commit = true;
-            }
-            match &mut attr.value {
-                FinishValue::Text { value } => {
-                    crate::table::row(ui, &t!("fm-value"), |ui| {
-                        if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
-                            *commit = true;
-                        }
-                    });
-                }
-                FinishValue::Number { value, unit } => {
-                    crate::table::row(ui, &t!("fm-value"), |ui| {
-                        if ui.add(egui::DragValue::new(value).speed(0.1)).changed() {
-                            *commit = true;
-                        }
-                    });
-                    crate::table::row(ui, &t!("fm-unit"), |ui| {
-                        if ui.add(TextEdit::singleline(unit).desired_width(f32::INFINITY)).lost_focus() {
-                            *commit = true;
-                        }
-                    });
-                    let mut min =
-                        d.attr_min.remove(&i).unwrap_or_else(|| attr.min.map(|v| v.to_string()).unwrap_or_default());
-                    crate::table::row(ui, &t!("fm-min"), |ui| {
-                        let r = ui.add(TextEdit::singleline(&mut min).desired_width(f32::INFINITY));
-                        if r.lost_focus() {
-                            attr.min = if min.trim().is_empty() {
-                                None
-                            } else {
-                                match min.trim().parse::<f64>() {
-                                    Ok(v) if v.is_finite() => Some(v),
-                                    _ => {
-                                        d.error = Some(t!("fm-bad-number"));
-                                        attr.min
-                                    }
-                                }
-                            };
-                            *commit = true;
-                        } else {
-                            d.attr_min.insert(i, min);
-                        }
-                    });
-                    let mut max =
-                        d.attr_max.remove(&i).unwrap_or_else(|| attr.max.map(|v| v.to_string()).unwrap_or_default());
-                    crate::table::row(ui, &t!("fm-max"), |ui| {
-                        let r = ui.add(TextEdit::singleline(&mut max).desired_width(f32::INFINITY));
-                        if r.lost_focus() {
-                            attr.max = if max.trim().is_empty() {
-                                None
-                            } else {
-                                match max.trim().parse::<f64>() {
-                                    Ok(v) if v.is_finite() => Some(v),
-                                    _ => {
-                                        d.error = Some(t!("fm-bad-number"));
-                                        attr.max
-                                    }
-                                }
-                            };
-                            *commit = true;
-                        } else {
-                            d.attr_max.insert(i, max);
-                        }
-                    });
-                }
-                FinishValue::Bool { value } => {
-                    crate::table::row(ui, &t!("fm-value"), |ui| {
-                        if ui.checkbox(value, t!("fm-yes")).changed() {
-                            *commit = true;
-                        }
-                    });
-                }
-                FinishValue::Choice { value } => {
-                    let mut text = d.attr_allowed.remove(&i).unwrap_or_else(|| attr.allowed.join(", "));
-                    crate::table::row(ui, &t!("fm-allowed"), |ui| {
-                        let r = ui.add(TextEdit::singleline(&mut text).desired_width(f32::INFINITY));
-                        if r.changed() {
-                            d.attr_allowed.insert(i, text.clone());
-                        } else if r.lost_focus() {
-                            attr.allowed =
-                                text.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
-                            if !attr.allowed.contains(value) {
-                                *value = attr.allowed.first().cloned().unwrap_or_default();
-                            }
-                            *commit = true;
-                        } else {
-                            d.attr_allowed.insert(i, text.clone());
-                        }
-                    });
-                    if attr.allowed.is_empty() {
-                        crate::table::row(ui, &t!("fm-value"), |ui| {
-                            if ui.add(TextEdit::singleline(value).desired_width(f32::INFINITY)).lost_focus() {
-                                *commit = true;
-                            }
-                        });
-                    } else {
-                        let allowed = attr.allowed.clone();
-                        crate::table::row(ui, &t!("fm-value"), |ui| {
-                            let mut current = value.clone();
-                            egui::ComboBox::from_id_salt(("fm-attr-choice", i))
-                                .width(ui.available_width() - 4.0)
-                                .selected_text(current.clone())
-                                .show_ui(ui, |ui| {
-                                    for option in &allowed {
-                                        ui.selectable_value(&mut current, option.clone(), option);
-                                    }
-                                });
-                            if current != *value {
-                                *value = current;
-                                *commit = true;
-                            }
-                        });
-                    }
-                }
-            }
-            crate::table::row(ui, &t!("fm-attribute-definition"), |ui| {
-                if ui.add(TextEdit::singleline(&mut attr.definition).desired_width(f32::INFINITY)).lost_focus() {
-                    *commit = true;
-                }
-            });
-            crate::table::row(ui, &t!("fm-source"), |ui| {
-                if ui.add(TextEdit::singleline(&mut attr.source).desired_width(f32::INFINITY)).lost_focus() {
-                    *commit = true;
-                }
-            });
+            attribute_fields(ui, d, finish, i, attr, changes);
         });
     }
-    if let Some(i) = remove_attr {
-        def.attributes.remove(i);
-        d.attr_allowed.clear();
-        d.attr_min.clear();
-        d.attr_max.clear();
-        *commit = true;
+    if add {
+        // Saved once it has a name: the engine takes no attribute without one.
+        def.attributes.push(FinishAttribute {
+            name: String::new(),
+            definition: String::new(),
+            source: String::new(),
+            value: FinishValue::Text { value: String::new() },
+            allowed: Vec::new(),
+            min: None,
+            max: None,
+        });
+        d.clear_buffers();
     }
-    ui.add_space(8.0);
+    if let Some(i) = removed {
+        def.attributes.remove(i);
+        d.clear_buffers();
+        changes.set = true;
+    }
+}
 
-    // Build-up layers
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(t!("fm-build-up")).family(crate::theme::semibold()));
-        if def.build_up.is_none() && settings::button(ui, true, &t!("fm-add-build-up")).clicked() {
-            def.build_up =
-                Some(FinishBuildUp { id: BuildUpId(0), uid: Uid::default(), layers: vec![FinishLayer::default()] });
+fn attribute_fields(
+    ui: &mut Ui,
+    d: &mut FinishManagerDialog,
+    finish: FinishId,
+    i: usize,
+    attr: &mut FinishAttribute,
+    changes: &mut Changes,
+) {
+    let kinds: Vec<(u8, String)> = ["fm-kind-text", "fm-kind-number", "fm-kind-bool", "fm-kind-choice"]
+        .into_iter()
+        .zip(0..)
+        .map(|(key, kind)| (kind, tr(key)))
+        .collect();
+    let mut kind = match attr.value {
+        FinishValue::Text { .. } => 0,
+        FinishValue::Number { .. } => 1,
+        FinishValue::Bool { .. } => 2,
+        FinishValue::Choice { .. } => 3,
+    };
+    settings::columns(ui, COLUMN_GAP, |ui, column| {
+        if column == 0 {
+            text_field(ui, &t!("fm-name"), &mut attr.name, changes);
+        } else if combo_field(ui, &t!("fm-type"), ("kind", i), &mut kind, &kinds, "") {
+            attr.allowed.clear();
+            attr.min = None;
+            attr.max = None;
+            d.clear_buffers();
+            attr.value = match kind {
+                0 => FinishValue::Text { value: String::new() },
+                1 => FinishValue::Number { value: 0.0, unit: String::new() },
+                2 => FinishValue::Bool { value: false },
+                _ => FinishValue::Choice { value: String::new() },
+            };
+            changes.set = true;
         }
     });
-    let mut add_layer = false;
-    let mut remove_build_up = false;
+    match &mut attr.value {
+        FinishValue::Text { value } => text_field(ui, &t!("fm-value"), value, changes),
+        FinishValue::Number { value, unit } => {
+            settings::columns(ui, COLUMN_GAP, |ui, column| {
+                if column == 0 {
+                    settings::field(ui, &t!("fm-value"), None, |ui| {
+                        let r = settings::drag_wide(ui, properties::number_drag(value).speed(0.1));
+                        changes.number(&r, ("finish-attribute", finish, i));
+                    });
+                } else {
+                    text_field(ui, &t!("fm-unit"), unit, changes);
+                }
+            });
+            settings::columns(ui, COLUMN_GAP, |ui, column| {
+                let (label, limit, buffer) = if column == 0 {
+                    (t!("fm-min"), &mut attr.min, &mut d.attr_min)
+                } else {
+                    (t!("fm-max"), &mut attr.max, &mut d.attr_max)
+                };
+                limit_field(ui, &label, limit, buffer, i, &mut d.error, changes);
+            });
+        }
+        FinishValue::Bool { value } => {
+            settings::field(ui, &t!("fm-value"), None, |ui| {
+                changes.set |= crate::table::labeled_checkbox(ui, value, t!("fm-yes")).changed();
+            });
+        }
+        FinishValue::Choice { value } => settings::columns(ui, COLUMN_GAP, |ui, column| {
+            if column == 0 {
+                let mut text = d.attr_allowed.remove(&i).unwrap_or_else(|| attr.allowed.join(", "));
+                let left = settings::field(ui, &t!("fm-allowed"), None, |ui| {
+                    ui.add(settings::text_edit(&mut text, f32::INFINITY)).lost_focus()
+                });
+                if left {
+                    attr.allowed = text.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                    if !attr.allowed.contains(value) {
+                        *value = attr.allowed.first().cloned().unwrap_or_default();
+                    }
+                    changes.set = true;
+                } else {
+                    d.attr_allowed.insert(i, text);
+                }
+            } else if attr.allowed.is_empty() {
+                text_field(ui, &t!("fm-value"), value, changes);
+            } else {
+                let items: Vec<_> = attr.allowed.iter().map(|v| (v.clone(), v.clone())).collect();
+                changes.set |= combo_field(ui, &t!("fm-value"), ("choice", i), value, &items, "");
+            }
+        }),
+    }
+    settings::columns(ui, COLUMN_GAP, |ui, column| {
+        if column == 0 {
+            text_field(ui, &t!("fm-attribute-definition"), &mut attr.definition, changes);
+        } else {
+            text_field(ui, &t!("fm-source"), &mut attr.source, changes);
+        }
+    });
+}
+
+fn build_up(ui: &mut Ui, def: &mut FinishDef, materials: &[String], changes: &mut Changes) {
+    let finish = def.id;
+    let mut add = false;
+    let mut remove = false;
+    settings::list_title(ui, &t!("fm-build-up"), None, |ui| {
+        if def.build_up.is_none() {
+            add = settings::button(ui, true, &t!("fm-add-build-up")).clicked();
+        } else {
+            remove = settings::button(ui, true, &t!("fm-remove-build-up")).clicked();
+            add = settings::button(ui, true, &t!("fm-add-layer")).clicked();
+        }
+    });
     if let Some(build) = &mut def.build_up {
-        let mut remove_layer = None;
-        let mut move_layer: Option<(usize, usize)> = None;
+        let mut removed = None;
+        let mut moved: Option<(usize, usize)> = None;
         let count = build.layers.len();
         for (i, layer) in build.layers.iter_mut().enumerate() {
-            ui.group(|ui| {
+            item_card(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(format!("{} {}", t!("fm-layer"), i + 1)).size(12.0).color(PALETTE.text_muted),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if settings::button(ui, true, &t!("action-delete")).clicked() {
-                            remove_layer = Some(i);
+                        if settings::icon_button(ui, Icon::Delete, &t!("action-delete"), true, true).clicked() {
+                            removed = Some(i);
                         }
                         if i + 1 < count && ui.small_button("↓").clicked() {
-                            move_layer = Some((i, i + 1));
+                            moved = Some((i, i + 1));
                         }
                         if i > 0 && ui.small_button("↑").clicked() {
-                            move_layer = Some((i, i - 1));
+                            moved = Some((i, i - 1));
                         }
                     });
                 });
-                crate::table::row(ui, &t!("fm-name"), |ui| {
-                    if ui.add(TextEdit::singleline(&mut layer.name).desired_width(f32::INFINITY)).lost_focus() {
-                        *commit = true;
-                    }
-                });
-                let before = layer.role;
-                crate::table::row(ui, &t!("fm-role"), |ui| {
-                    egui::ComboBox::from_id_salt(("fm-layer-role", i))
-                        .width(ui.available_width() - 4.0)
-                        .selected_text(role_label(layer.role))
-                        .show_ui(ui, |ui| {
-                            for role in FinishLayerRole::ALL {
-                                ui.selectable_value(&mut layer.role, role, role_label(role));
-                            }
-                        });
-                });
-                if layer.role != before {
-                    *commit = true;
-                }
-                crate::table::row(ui, &t!("fm-thickness"), |ui| {
+                layer_fields(ui, finish, i, layer, materials, changes);
+            });
+        }
+        if let Some((a, b)) = moved {
+            build.layers.swap(a, b);
+            changes.set = true;
+        }
+        if let Some(i) = removed {
+            build.layers.remove(i);
+            changes.set = true;
+            // A build-up has at least one layer.
+            remove |= build.layers.is_empty();
+        }
+        if add {
+            // Saved once it has a name: the engine takes no layer without one.
+            build.layers.push(FinishLayer::default());
+        }
+    } else if add {
+        def.build_up =
+            Some(FinishBuildUp { id: BuildUpId(0), uid: Uid::default(), layers: vec![FinishLayer::default()] });
+    }
+    if remove {
+        def.build_up = None;
+        changes.set = true;
+    }
+}
+
+fn layer_fields(
+    ui: &mut Ui,
+    finish: FinishId,
+    i: usize,
+    layer: &mut FinishLayer,
+    materials: &[String],
+    changes: &mut Changes,
+) {
+    settings::columns(ui, COLUMN_GAP, |ui, column| {
+        if column == 0 {
+            text_field(ui, &t!("fm-name"), &mut layer.name, changes);
+        } else {
+            let roles: Vec<_> = FinishLayerRole::ALL.into_iter().map(|r| (r, role_label(r))).collect();
+            changes.set |= combo_field(ui, &t!("fm-role"), ("role", i), &mut layer.role, &roles, "");
+        }
+    });
+    settings::columns(ui, COLUMN_GAP, |ui, column| {
+        if column == 0 {
+            settings::field(ui, &t!("fm-thickness"), None, |ui| {
+                ui.horizontal(|ui| {
+                    ui.set_min_height(28.0);
                     let mut has = layer.thickness.is_some();
-                    if ui.checkbox(&mut has, t!("fm-optional")).changed() {
-                        layer.thickness = if has { Some(0.01) } else { None };
-                        *commit = true;
+                    if crate::table::labeled_checkbox(ui, &mut has, t!("fm-optional")).changed() {
+                        layer.thickness = has.then_some(0.01);
+                        changes.set = true;
                     }
-                    if let Some(t) = &mut layer.thickness {
-                        let r = ui.add(properties::length_drag(t));
-                        if r.changed() {
-                            *commit = true;
-                        }
-                    }
-                });
-                let materials = material_names(state);
-                let before = layer.material.clone();
-                crate::table::row(ui, &t!("fm-material"), |ui| {
-                    egui::ComboBox::from_id_salt(("fm-layer-material", i))
-                        .width(ui.available_width() - 4.0)
-                        .selected_text(if before.is_empty() { t!("fm-not-set") } else { before.clone() })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut layer.material, String::new(), t!("fm-not-set"));
-                            for name in &materials {
-                                ui.selectable_value(&mut layer.material, name.clone(), name);
-                            }
-                        });
-                });
-                if layer.material != before {
-                    *commit = true;
-                }
-                crate::table::row(ui, &t!("fm-note"), |ui| {
-                    if ui.add(TextEdit::singleline(&mut layer.note).desired_width(f32::INFINITY)).lost_focus() {
-                        *commit = true;
+                    if let Some(thickness) = &mut layer.thickness {
+                        let range = MIN_LAYER_THICKNESS..=MAX_LAYER_THICKNESS;
+                        let r = settings::drag(ui, properties::length_drag(thickness).speed(0.001).range(range));
+                        changes.number(&r, ("finish-layer-thickness", finish, i));
                     }
                 });
             });
+        } else {
+            let shown = layer.material.clone();
+            changes.set |= combo_field(
+                ui,
+                &t!("fm-material"),
+                ("layer-material", i),
+                &mut layer.material,
+                &material_items(materials),
+                &shown,
+            );
         }
-        if let Some((a, b)) = move_layer {
-            build.layers.swap(a, b);
-            *commit = true;
-        }
-        if let Some(i) = remove_layer {
-            build.layers.remove(i);
-            if build.layers.is_empty() {
-                remove_build_up = true;
-            } else {
-                *commit = true;
-            }
-        }
-        ui.horizontal(|ui| {
-            if settings::button(ui, true, &t!("fm-add-layer")).clicked() {
-                add_layer = true;
-            }
-            if settings::button(ui, true, &t!("fm-remove-build-up")).clicked() {
-                remove_build_up = true;
-            }
-        });
-    }
-    if add_layer && let Some(build) = &mut def.build_up {
-        build.layers.push(FinishLayer::default());
-    }
-    if remove_build_up {
-        def.build_up = None;
-        *commit = true;
-    }
+    });
+    text_field(ui, &t!("fm-note"), &mut layer.note, changes);
 }
 
 fn schemes_side(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialog) {
@@ -1141,9 +1152,9 @@ fn schemes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialo
     }
     if let Some(def) = d.scheme_draft.take() {
         let mut def = def;
-        let mut commit = false;
-        scheme_editor(ui, state, &mut def, &mut commit);
-        let committed = commit && commit_scheme(state, d, &def);
+        let mut changes = Changes::default();
+        scheme_editor(ui, state, &mut def, &mut changes);
+        let committed = changes.any() && commit_scheme(state, d, &def);
         if !committed {
             d.scheme_draft = Some(def);
         }
@@ -1152,60 +1163,39 @@ fn schemes_details(ui: &mut Ui, state: &mut AppState, d: &mut FinishManagerDialo
     }
 }
 
-fn scheme_editor(ui: &mut Ui, state: &mut AppState, def: &mut FinishScheme, commit: &mut bool) {
+fn scheme_editor(ui: &mut Ui, state: &AppState, def: &mut FinishScheme, changes: &mut Changes) {
     ui.set_width(ui.available_width());
-    form_grid(ui, "fm-scheme-main", |ui| {
-        form_label(ui, &t!("fm-name"));
-        if ui.add(TextEdit::singleline(&mut def.name).desired_width(FIELD_WIDTH)).lost_focus() {
-            *commit = true;
-        }
-        ui.end_row();
-    });
-    ui.add_space(10.0);
+    text_field(ui, &t!("fm-name"), &mut def.name, changes);
     let mut surfaces = surface_options();
     for key in def.surfaces.keys() {
         if !surfaces.contains(key) {
             surfaces.push(key.clone());
         }
     }
-    let finishes: Vec<(FinishId, String)> = {
-        let mut list: Vec<&FinishDef> = state.project().finish_types.values().collect();
-        list.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
-        list.into_iter().map(|f| (f.id, f.name.clone())).collect()
-    };
-    form_grid(ui, "fm-scheme-surfaces", |ui| {
-        for surface in surfaces {
-            form_label(ui, &surface_label(&surface));
-            let current = def.surfaces.get(&surface).copied().unwrap_or(FinishId(0));
+    let mut finishes: Vec<&FinishDef> = state.project().finish_types.values().collect();
+    finishes.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
+    for pair in surfaces.chunks(2) {
+        settings::columns(ui, COLUMN_GAP, |ui, column| {
+            let Some(surface) = pair.get(column) else { return };
+            let current = def.surfaces.get(surface).copied();
             let mut chosen = current;
-            let label = finishes
-                .iter()
-                .find(|(id, _)| *id == current)
-                .map(|(_, l)| l.clone())
-                .unwrap_or_else(|| t!("fm-not-set"));
-            egui::ComboBox::from_id_salt(("fm-pkg-surface", surface.as_str()))
-                .width(COMBO_WIDTH)
-                .selected_text(label)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut chosen, FinishId(0), t!("fm-not-set"));
-                    for (id, label) in &finishes {
-                        if state.project().finish_by_id(*id).is_some_and(|f| f.surface == surface) {
-                            ui.selectable_value(&mut chosen, *id, label);
-                        }
-                    }
-                });
-            if chosen != current {
-                if chosen.0 == 0 {
-                    def.surfaces.remove(&surface);
-                } else {
-                    def.surfaces.insert(surface.clone(), chosen);
-                }
-                *commit = true;
+            let mut items: Vec<(Option<FinishId>, String)> = Vec::new();
+            // A scheme needs a surface, so its only finish can be changed but not cleared.
+            if current.is_none() || def.surfaces.len() > 1 {
+                items.push((None, t!("fm-not-set")));
             }
-            ui.end_row();
-        }
-    });
-    ui.add_space(8.0);
+            items.extend(finishes.iter().filter(|f| f.surface == *surface).map(|f| (Some(f.id), f.name.clone())));
+            let id = ("scheme-surface", surface.as_str());
+            if combo_field(ui, &surface_label(surface), id, &mut chosen, &items, &t!("fm-not-set")) {
+                match chosen {
+                    Some(finish) => def.surfaces.insert(surface.clone(), finish),
+                    None => def.surfaces.remove(surface),
+                };
+                changes.set = true;
+            }
+        });
+    }
+    settings::note(ui, &t!("fm-scheme-needs-finish"));
     let rooms = if def.id.0 == 0 { 0 } else { state.project().finish_scheme_rooms(def.id).len() };
-    ui.label(RichText::new(t!("fm-scheme-used-by", "count" => rooms.to_string())).size(11.5).color(PALETTE.text_muted));
+    settings::note(ui, &t!("fm-scheme-used-by", "count" => rooms.to_string()));
 }
