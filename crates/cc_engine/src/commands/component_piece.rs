@@ -11,7 +11,7 @@ use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use cc_core::component::ProfilePoint;
 use cc_core::component_array::{ArrayPath, PieceArray};
-use cc_core::{ComponentItem, ComponentShape, expr};
+use cc_core::{ComponentDef, ComponentItem, ComponentShape, expr};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

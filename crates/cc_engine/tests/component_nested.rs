@@ -112,8 +112,8 @@ fn a_nested_component_travels_in_the_files() {
     let mut s = Session::default();
     let (chair, table) = furniture(&mut s);
     run(&mut s, "component_piece_nest", json!({"type": table, "component": chair, "x": 1}));
-    let text = cc_core::persist::to_ron(s.project()).unwrap();
-    let (opened, repairs) = cc_core::persist::from_ron_with_repairs(&text).unwrap();
+    let text = cc_core::to_ron(s.project()).unwrap();
+    let (opened, repairs) = cc_core::from_ron_with_repairs(&text).unwrap();
     assert_eq!(repairs, 0);
     assert_eq!(&opened, s.project());
 }

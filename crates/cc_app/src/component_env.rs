@@ -1874,11 +1874,14 @@ fn hosting_row(ui: &mut Ui, state: &mut AppState, def: &cc_core::ComponentDef) {
     }
     let mut chosen = def.host;
     crate::table::row_tip(ui, &t!("comp-env-hosting"), Some(&t!("comp-env-hosting-tip")), |ui| {
-        egui::ComboBox::from_id_salt("comp-env-hosting").selected_text(tr(chosen.key())).show_ui(ui, |ui| {
-            for h in ComponentHosting::ALL {
-                ui.selectable_value(&mut chosen, h, tr(h.key()));
-            }
-        });
+        egui::ComboBox::from_id_salt("comp-env-hosting").selected_text(crate::i18n::tr(chosen.key())).show_ui(
+            ui,
+            |ui| {
+                for h in ComponentHosting::ALL {
+                    ui.selectable_value(&mut chosen, h, crate::i18n::tr(h.key()));
+                }
+            },
+        );
     });
     if chosen != def.host {
         let command = cc_engine::commands::component_host::ComponentHostingSet {
@@ -1979,13 +1982,14 @@ fn array_rows(
     }
     let Some(mut new) = array.cloned() else { return };
     let mut changed = false;
-    let mut field = |ui: &mut Ui, state: &mut AppState, label: String, key: &str, value: &mut String, axis| {
-        let planes = axis.map(|a| planes_on(def, a)).unwrap_or_default();
-        if let Some(text) = expr_row(ui, state, &label, &format!("array-{key}:{index}"), value, &planes) {
-            *value = text;
-            changed = true;
-        }
-    };
+    let mut field =
+        |ui: &mut Ui, state: &mut AppState, label: String, key: &str, value: &mut String, axis: Option<PlaneAxis>| {
+            let planes = axis.map(|a| planes_on(def, a)).unwrap_or_default();
+            if let Some(text) = expr_row(ui, state, &label, &format!("array-{key}:{index}"), value, &planes) {
+                *value = text;
+                changed = true;
+            }
+        };
     field(ui, state, t!("comp-env-array-count"), "count", &mut new.count, None);
     match &mut new.path {
         ArrayPath::Linear { x, y, z } => {

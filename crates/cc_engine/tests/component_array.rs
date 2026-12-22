@@ -55,12 +55,12 @@ fn a_linear_array_follows_the_component_size() {
     run(&mut s, "component_piece_array", array);
     assert!(near(&blades(&mut s, placed), &[9.0, 9.4, 9.8, 10.2, 10.6, 11.0]), "{:?}", blades(&mut s, placed));
     // Narrower, this one takes fewer blades; one is left when none would fit.
-    run(&mut s, "component_params_set", json!({"elements": [placed], "values": {"Width": 0.8}}));
+    run(&mut s, "component_params_set", json!({"elements": [placed], "name": "Width", "value": 0.8}));
     assert!(near(&blades(&mut s, placed), &[9.6, 10.0, 10.4]), "{:?}", blades(&mut s, placed));
     // Filling the width: the ends stay on the sides, whatever the count.
     let array = json!({"type": ty, "index": 0, "count": 3, "x": "Width - 0.05", "extent": true});
     run(&mut s, "component_piece_array", array);
-    run(&mut s, "component_params_set", json!({"elements": [placed], "values": {"Width": 1.05}}));
+    run(&mut s, "component_params_set", json!({"elements": [placed], "name": "Width", "value": 1.05}));
     assert!(near(&blades(&mut s, placed), &[9.475, 9.975, 10.475]), "{:?}", blades(&mut s, placed));
 
     // A renamed parameter is renamed in the array; the file keeps it.
