@@ -4428,6 +4428,7 @@ impl<'a> Importer<'a> {
                 plan_only: false,
                 detail: Default::default(),
                 visible: String::new(),
+                array: None,
             });
         }
         let ifc = Some(self.ifc_class(id, e));

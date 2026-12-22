@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Arrays in components** (#636): a piece repeats along a line or about a vertical axis, with a count and a spacing that can be expressions (`Width / Spacing + 1`), so louvers, balusters, shelves and spokes follow the component's size. *First to last* spreads the copies over a distance instead, such as the one between two reference planes. It is the *Array* row of a piece in the component editor, and the new command `component_piece_array`.
+- **Nested components** (#635): a component can hold another one as a piece, placed, turned and sized by expressions over its own parameters (a handle on a door, chairs around a table). *+ Nested component* in the component editor's panel, or `component_piece_nest`. The piece keeps a copy, so files stay self-contained.
+- **Components on walls and ceilings** (#634): a component can be made for walls or ceilings (*Placed on* in its editor). It is placed against the wall's face, facing the room, or hanging from the ceiling, follows that wall or ceiling when it moves, turns, is flipped or changes thickness or height, and is deleted with it. *Attach* and *Detach* in the properties do the same for components already placed. `component_hosting_set`, `component_host_set` and `host` in `component_place`.
 - *Show Title* in a viewport's properties hides its name, scale and line on the sheet (#756). `sheet_place_view` and `sheet_viewport_set` take `show_title`.
 - A door or window component that draws its own plan symbol can keep the category's **swing arcs** over its own jambs and leaves: `own_swing` in its `opening`, beside `own_symbol` (#755).
 - **Roof plans** (#730): the model seen from above, uncut, where the roof hides the beams, purlins and openings under it and what stands on it shows. *Roof Plan* in the browser's + menu of floor plans, a switch in a floor plan's properties, or `view_create` `roof_plan`.

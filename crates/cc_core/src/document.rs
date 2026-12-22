@@ -316,6 +316,7 @@ impl<'a> EditCtx<'a> {
             // A wall's framing goes with it (and the framing's members with the framing).
             pending.extend(self.project.framings_of(id));
             pending.extend(self.project.valves_of(id).map(|(e, _)| e.id));
+            pending.extend(self.project.components_on(id).map(|e| e.id));
             self.touch_element(id);
             self.project.elements.remove(&id);
             // A pinned element removed with its host or view takes its pin along.
@@ -1494,6 +1495,7 @@ impl<'a> EditCtx<'a> {
         self.sync_attachments();
         self.sync_wall_splines();
         self.sync_wall_profiles();
+        self.sync_component_hosts();
         // Locked dimensions move what they lock before the dimensions follow.
         self.hold_locked_dimensions();
         self.sync_dimensions();
