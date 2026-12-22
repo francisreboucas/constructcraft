@@ -698,6 +698,20 @@ impl crate::EditCtx<'_> {
                     (v.host, v.rotation_deg) = (n, deg);
                 }
             }
+            // Copied components hold on to the copies of their walls and ceilings,
+            // else to the one they came from, on its level.
+            for id in &created[first..] {
+                let Some(e) = self.project().element(*id) else { continue };
+                let ElementKind::Component(c) = &e.kind else { continue };
+                let Some(host) = c.host else { continue };
+                let host = match remap.get(&host.element()) {
+                    Some(n) => Some(host.on(*n)),
+                    None => self.project().element(host.element()).filter(|w| w.level == e.level).map(|_| host),
+                };
+                if let Some(ElementKind::Component(c)) = self.element_mut(*id).map(|e| &mut e.kind) {
+                    c.host = host;
+                }
+            }
             // Copied framings frame the copies of their walls.
             for id in &created[first..] {
                 let Some(ElementKind::WallFraming(f)) = self.element_mut(*id).map(|e| &mut e.kind) else { continue };

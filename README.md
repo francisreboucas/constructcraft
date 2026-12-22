@@ -248,7 +248,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and project rules.
 
 ## Roadmap
 
-- Hosted components (on walls and ceilings).
 - Native (editable) import of stairs and railings.
 - Run a macro as a single undo step; parameters in macros.
 - Material textures.

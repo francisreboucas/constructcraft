@@ -693,6 +693,25 @@ impl Project {
                 repairs += 1;
             }
         }
+        // Components hold on to walls and ceilings that exist.
+        let faces: std::collections::BTreeMap<crate::ElementId, bool> = self
+            .elements
+            .values()
+            .filter_map(|e| match &e.kind {
+                ElementKind::Wall(_) => Some((e.id, true)),
+                ElementKind::Ceiling(_) => Some((e.id, false)),
+                _ => None,
+            })
+            .collect();
+        for e in self.elements.values_mut() {
+            if let ElementKind::Component(c) = &mut e.kind
+                && let Some(h) = c.host
+                && (!h.is_finite() || faces.get(&h.element()) != Some(&matches!(h, crate::ComponentHost::Wall { .. })))
+            {
+                c.host = None;
+                repairs += 1;
+            }
+        }
         // Component overrides and imported properties must be finite.
         for e in self.elements.values_mut() {
             if let ElementKind::Component(c) = &mut e.kind {
@@ -1236,6 +1255,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
         hotspots,
         sheet,
         actions,
+        host,
     } = def;
     let items = items
         .iter()
@@ -1275,6 +1295,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
         hotspots: hotspots.clone(),
         sheet: sheet.clone(),
         actions: actions.clone(),
+        host: *host,
     };
     crate::ElementType {
         id: *id,

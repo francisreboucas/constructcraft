@@ -692,7 +692,10 @@ impl Command for ComponentPieceNest {
             for (name, value) in params {
                 match nested.def.param(&name) {
                     None => {
-                        return Err(EngineError::not_found(format!("'{}' has no parameter '{name}'", nested.component)));
+                        return Err(EngineError::not_found(format!(
+                            "'{}' has no parameter '{name}'",
+                            nested.component
+                        )));
                     }
                     Some(p) if p.kind.is_text() => {
                         return Err(EngineError::invalid(format!(

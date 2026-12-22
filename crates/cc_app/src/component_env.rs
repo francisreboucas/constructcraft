@@ -919,6 +919,7 @@ fn panel_content(ui: &mut Ui, state: &mut AppState, name: &str, def: &cc_core::C
     ui.label(theme::title(name.to_string()));
     types_row(ui, state);
     ui.add_space(6.0);
+    hosting_row(ui, state, def);
     crate::table::section(ui, "comp-env-params", t!("comp-params"), |ui| params(ui, state, def, false));
     crate::table::section(ui, "comp-env-actions", t!("section-actions"), |ui| actions(ui, state, def));
     nest_button(ui, state);
@@ -1862,6 +1863,29 @@ fn nested_rows(
     let moved = [&set.x, &set.y, &set.z, &set.rotation].iter().any(|v| v.is_some());
     if moved || !set.params.is_empty() {
         crate::actions::run_command(state, set);
+    }
+}
+
+/// What the component is made to be placed on (not for what goes in a wall's opening).
+fn hosting_row(ui: &mut Ui, state: &mut AppState, def: &cc_core::ComponentDef) {
+    use cc_core::{ComponentHosting, ComponentKind as K};
+    if matches!(def.kind, K::Door | K::Window | K::Niche | K::WallOpening) || def.kind.is_2d() {
+        return;
+    }
+    let mut chosen = def.host;
+    crate::table::row_tip(ui, &t!("comp-env-hosting"), Some(&t!("comp-env-hosting-tip")), |ui| {
+        egui::ComboBox::from_id_salt("comp-env-hosting").selected_text(tr(chosen.key())).show_ui(ui, |ui| {
+            for h in ComponentHosting::ALL {
+                ui.selectable_value(&mut chosen, h, tr(h.key()));
+            }
+        });
+    });
+    if chosen != def.host {
+        let command = cc_engine::commands::component_host::ComponentHostingSet {
+            type_ref: type_ref(state),
+            hosting: chosen.name().to_string(),
+        };
+        crate::actions::run_command(state, command);
     }
 }
 

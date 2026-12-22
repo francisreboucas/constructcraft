@@ -538,6 +538,8 @@ registry![
         component_piece::ComponentPieceSet,
         component_piece::ComponentPieceArray,
         component_piece::ComponentPieceNest,
+        component_host::ComponentHostingSet,
+        component_host::ComponentHostSet,
         component_piece::ComponentPieceDelete,
         component_connector::ComponentConnectorAdd,
         component_connector::ComponentConnectorSet,

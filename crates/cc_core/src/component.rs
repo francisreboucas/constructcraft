@@ -982,6 +982,9 @@ pub struct ComponentDef {
     /// detail component (see [`crate::detail_component`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sheet: Vec<crate::title_block::SheetItem>,
+    /// What it is made to be placed on (see [`crate::component_host`]).
+    #[serde(default, skip_serializing_if = "crate::ComponentHosting::is_free")]
+    pub host: crate::ComponentHosting,
 }
 
 /// An IFC entity class with its predefined and object types.
