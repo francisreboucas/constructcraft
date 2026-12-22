@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Buried pipes** follow the terrain (#691): *Bury* in a pipe's properties, or `pipe_bury`, lays pipes at a cover depth under the ground. A pipe is split where the ground breaks, optionally with a least fall along the flow, and is laid again when the terrain, its pads or the pipe's own ends change.
 - **Your own project templates** (#633): *File → Save as Template…* keeps a project's units, levels, materials, types, views, schedules and sheets, with or without its elements, and *New* lists the saved templates under the metric and imperial ones. The folder is in *Preferences → File locations*. New command `project_template_save`, and `project_new` takes a `file`.
 - Pipes of **different series** can be joined (#688): a series declares its *Transitions* in the Pipe Catalog, and where pipes of both meet an adapter joins them, drawn in 3D, counted in the pipe takeoff and exported to IFC. Without one the fitting is reported as missing. New commands `pipe_transition_set` and `pipe_transition_delete`.
 - Flexible conduits are drawn **corrugated** in 3D, and the templates have **rigid conduits** as well (#680). A conduit type's *Flexible (corrugated)* box tells them apart; the template's conduits of older projects open as flexible.

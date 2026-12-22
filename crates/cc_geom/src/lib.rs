@@ -9,6 +9,7 @@ pub mod bar_marks;
 pub mod bar_shape;
 mod beam;
 mod build;
+pub mod buried;
 mod cap_rebar;
 pub mod clash;
 pub mod component;

@@ -345,6 +345,7 @@ registry![
     ],
     "Building services" => [
         mep::PipeCreate,
+        buried::PipeBury,
         mep::ConduitCreate,
         cable_tray::CableTrayCreate,
         cable_tray::CableTrayTypeCreate,

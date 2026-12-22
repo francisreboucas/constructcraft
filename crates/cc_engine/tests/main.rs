@@ -17,6 +17,7 @@ mod beam_anchorage;
 mod beams_under_slabs;
 mod bracing;
 mod browser_org;
+mod buried_pipes;
 mod cad;
 mod cad_explode;
 mod callouts;

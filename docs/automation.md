@@ -254,6 +254,8 @@ Floors, ceilings, roofs, foundation slabs and masses take their outline as `curv
 
 `pad_create` grades a building pad into a terrain: a flat area at `elevation` (meters above the terrain's level) inside an `outline` or `curves`, with a cut slope where the ground stands above it and a fill slope where it lies below, each running out to the existing ground. Slopes are the horizontal run per unit of rise (`cut_slope` 1 is 1:1, `fill_slope` 1.5 is 1:1.5); without them the pad uses its type's (`pad_type_create`, `type_set`). The `host` terrain defaults to the one whose boundary holds the outline's center. A pad lives on its terrain's level, moves with it and is deleted with it; pads of one terrain apply in creation order. `element_get` shows a pad's `cut`, `fill`, `net` (fill − cut), `area` and warnings (`off-terrain`, `coarse`, `failed`) in `derived.pad`, and a terrain's `derived.topography` sums its pads' `cut` and `fill`. Pad schedules have `Elevation`, `CutVolume` and `FillVolume`, which total like volumes.
 
+`pipe_bury` lays pipes under a terrain: the top of each stays `cover` meters below the ground (within 2 cm), so it is split where the ground breaks and its valves go to the piece they are on. `min_slope` (percent) makes it fall along the flow, from the start of the first of `pipes` on, going deeper where the ground rises. The pipes are laid again, in the same undo step, when an edit changes the terrain, its pads or the ends of a pipe; elevations given by hand (`element_set`) or `release` end that. A pipe partly off the terrain is refused, or left as it is when the terrain shrinks.
+
 ```text
 {"command": "pad_create", "args": {"outline": [[6, 3], [14, 3], [14, 8], [6, 8]], "elevation": 1.2}}
 ```
