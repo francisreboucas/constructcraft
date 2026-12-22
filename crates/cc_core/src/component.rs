@@ -20,6 +20,7 @@
 //! other pieces; see [`crate::component_script`].
 
 use crate::MepData;
+use crate::component_array::{PieceArray, Placement};
 use crate::expr::{self, ExprError};
 pub use crate::profile::{ProfilePoint, SketchPlane};
 use glam::{DVec2, DVec3};
@@ -398,6 +399,9 @@ pub struct ComponentItem {
     /// how a component shows one state or another (a leaf open or closed).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub visible: String,
+    /// The piece repeated along a line or about an axis (see [`crate::component_array`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub array: Option<Box<PieceArray>>,
 }
 
 impl ComponentItem {
@@ -1195,6 +1199,14 @@ impl ComponentDef {
                     continue;
                 }
             }
+            // Where its copies stand: itself alone without an array.
+            let copies = match item.array.as_ref().map(|a| a.placements(&lookup)).transpose() {
+                Ok(at) => at.unwrap_or_else(|| vec![Placement::HERE]),
+                Err(e) => {
+                    errors.push((i, e));
+                    continue;
+                }
+            };
             if let ComponentShape::Script { source } = &item.shape {
                 let input = input.get_or_insert_with(|| crate::component_script::ScriptInput {
                     numbers: scope.values.clone(),
@@ -1209,14 +1221,14 @@ impl ComponentDef {
                 for sub in result.items.iter().flat_map(|items| items.iter()) {
                     let sub = merged_item(item, sub);
                     match resolve_item(&sub, &|_: &str| None) {
-                        Ok(r) => parts.push(part(i, &sub, r)),
+                        Ok(r) => repeat(&mut parts, part(i, &sub, r), &copies),
                         Err(e) => errors.push((i, e)),
                     }
                 }
                 continue;
             }
             match resolve_item(item, &lookup) {
-                Ok(r) => parts.push(part(i, item, r)),
+                Ok(r) => repeat(&mut parts, part(i, item, r), &copies),
                 Err(e) => errors.push((i, e)),
             }
         }
@@ -1277,6 +1289,9 @@ impl ComponentDef {
                 *e = replace_name(e, old, new);
             }
             item.visible = replace_name(&item.visible, old, new);
+            if let Some(array) = &mut item.array {
+                array.rename(old, new);
+            }
         }
         for action in &mut self.actions {
             if action.param == old {
@@ -1365,6 +1380,21 @@ fn part(item_index: usize, item: &ComponentItem, (footprint, z0, z1, faces): Res
     }
 }
 
+/// Adds `piece` to `parts` at each of `copies`.
+fn repeat(parts: &mut Vec<ComponentPart>, piece: ComponentPart, copies: &[Placement]) {
+    if copies == [Placement::HERE] {
+        parts.push(piece);
+        return;
+    }
+    parts.extend(copies.iter().map(|at| ComponentPart {
+        footprint: piece.footprint.iter().map(|p| at.plan(*p)).collect(),
+        z0: piece.z0 + at.shift.z,
+        z1: piece.z1 + at.shift.z,
+        faces: piece.faces.iter().map(|f| f.iter().map(|p| at.point(*p)).collect()).collect(),
+        ..piece.clone()
+    }));
+}
+
 /// A piece a script returned, with the script piece's material and flags
 /// where it sets none.
 fn merged_item(script: &ComponentItem, sub: &ComponentItem) -> ComponentItem {
@@ -1377,6 +1407,7 @@ fn merged_item(script: &ComponentItem, sub: &ComponentItem) -> ComponentItem {
         plan_only: sub.plan_only || script.plan_only,
         detail: if sub.detail.is_all() { script.detail } else { sub.detail },
         visible: String::new(),
+        array: None,
     }
 }
 
@@ -1588,6 +1619,7 @@ pub fn library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, ComponentDef)
             plan_only: false,
             detail: Default::default(),
             visible: String::new(),
+            array: None,
         }
     };
     let s = |v: &str| v.to_string();
@@ -1810,6 +1842,7 @@ pub fn library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, ComponentDef)
                 plan_only: false,
                 detail: Default::default(),
                 visible: String::new(),
+                array: None,
             },
             bx(
                 &n("tpl-part-tank"),
@@ -1873,6 +1906,7 @@ pub fn library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, ComponentDef)
                 plan_only: false,
                 detail: Default::default(),
                 visible: String::new(),
+                array: None,
             },
         ],
         ..Default::default()
@@ -1932,6 +1966,7 @@ pub fn mep_library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, Component
         plan_only: false,
         detail: Default::default(),
         visible: String::new(),
+        array: None,
     };
     // A box W x D x H with its back on the X axis, standing out towards -Y.
     let wall_box = |z: &str| ComponentShape::Box {
@@ -2089,6 +2124,7 @@ pub fn device_library(device: crate::DeviceKind, n: &dyn Fn(&str) -> String) -> 
         plan_only: false,
         detail: Default::default(),
         visible: String::new(),
+        array: None,
     };
     let cylinder = |z: String, radius: &str, height: String| ComponentShape::Cylinder {
         x: "0".into(),
@@ -2252,6 +2288,7 @@ mod tests {
             plan_only: false,
             detail: Default::default(),
             visible: String::new(),
+            array: None,
         };
         let def = ComponentDef { items: vec![item.clone()], ..Default::default() };
         let (parts, errors) = def.resolve(&BTreeMap::new());

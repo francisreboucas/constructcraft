@@ -15,6 +15,7 @@ pub mod cad;
 pub mod callout;
 pub mod clash;
 pub mod component;
+pub mod component_array;
 pub mod component_file;
 pub mod component_ref;
 pub mod component_script;

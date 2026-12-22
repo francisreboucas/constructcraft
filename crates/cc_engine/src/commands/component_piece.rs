@@ -10,6 +10,7 @@ use crate::refs::{self, Ref};
 use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use cc_core::component::ProfilePoint;
+use cc_core::component_array::{ArrayPath, PieceArray};
 use cc_core::{ComponentItem, ComponentShape, expr};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -265,6 +266,7 @@ impl Command for ComponentPieceAdd {
                 plan_only: false,
                 detail: Default::default(),
                 visible: self.visible.as_deref().map(str::trim).unwrap_or_default().to_string(),
+                array: None,
             });
             Ok(def.items.len() - 1)
         })?;
@@ -455,6 +457,97 @@ impl ComponentPieceSet {
             Some(ComponentShape::Blend { .. }) => Some("blend"),
             _ => None,
         }
+    }
+}
+
+/// Repeat a piece of a component: along a line by the move `x`, `y`, `z`, or,
+/// with an `angle`, about the vertical axis through (`x`, `y`). `count` is
+/// how many there are, the piece itself included, and the move (or angle)
+/// goes from each to the next, or, with `extent`, from the first to the
+/// last. Each value is a number or an expression over the parameters and
+/// reference planes, so the array follows the component's size: `count`
+/// `Width / 0.15 + 1`, or `x` `Right - Left` with `extent` to keep its ends
+/// on two planes. The count is rounded down and kept from 1 to 500.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComponentPieceArray {
+    /// A type of the component: id or name.
+    #[serde(rename = "type")]
+    pub type_ref: Ref,
+    /// The piece's index (from `component_get`).
+    pub index: usize,
+    /// How many, the piece itself included; left out, the piece is no
+    /// longer an array.
+    #[serde(default)]
+    pub count: Option<ExprArg>,
+    /// The move along the component's X, meters, or the axis's X (default 0).
+    #[serde(default)]
+    pub x: Option<ExprArg>,
+    /// The move along the component's Y, meters, or the axis's Y (default 0).
+    #[serde(default)]
+    pub y: Option<ExprArg>,
+    /// The move up, meters (default 0; not with an `angle`).
+    #[serde(default)]
+    pub z: Option<ExprArg>,
+    /// Degrees counter-clockwise about the axis: makes the array radial.
+    #[serde(default)]
+    pub angle: Option<ExprArg>,
+    /// The move or angle goes from the first to the last, not from each to
+    /// the next.
+    #[serde(default)]
+    pub extent: bool,
+}
+
+impl ComponentPieceArray {
+    /// The command that makes piece `index` the array `array` (none: a single piece).
+    pub fn of(type_ref: Ref, index: usize, array: Option<&PieceArray>) -> Self {
+        let text = |t: &String| (!t.trim().is_empty()).then(|| ExprArg::Text(t.clone()));
+        let mut set = Self { type_ref, index, count: None, x: None, y: None, z: None, angle: None, extent: false };
+        if let Some(a) = array {
+            set.count = text(&a.count);
+            set.extent = a.extent;
+            match &a.path {
+                ArrayPath::Linear { x, y, z } => (set.x, set.y, set.z) = (text(x), text(y), text(z)),
+                ArrayPath::Radial { x, y, angle } => (set.x, set.y, set.angle) = (text(x), text(y), text(angle)),
+            }
+        }
+        set
+    }
+
+    fn array(&self) -> Result<Option<PieceArray>> {
+        let text = |e: &Option<ExprArg>| e.as_ref().map(ExprArg::text).transpose().map(Option::unwrap_or_default);
+        let (x, y, z, angle) = (text(&self.x)?, text(&self.y)?, text(&self.z)?, text(&self.angle)?);
+        let Some(count) = self.count.as_ref().map(ExprArg::text).transpose()? else {
+            if [&x, &y, &z, &angle].iter().any(|e| !e.is_empty()) || self.extent {
+                return Err(EngineError::invalid("an array needs a count"));
+            }
+            return Ok(None);
+        };
+        let path = match (angle.is_empty(), z.is_empty()) {
+            (true, _) if x.is_empty() && y.is_empty() && z.is_empty() => {
+                return Err(EngineError::invalid("an array needs a move (x, y, z) or an angle"));
+            }
+            (true, _) => ArrayPath::Linear { x, y, z },
+            (false, true) => ArrayPath::Radial { x, y, angle },
+            (false, false) => return Err(EngineError::invalid("a radial array does not move up (z)")),
+        };
+        Ok(Some(PieceArray { path, count, extent: self.extent }))
+    }
+}
+
+impl Command for ComponentPieceArray {
+    const NAME: &'static str = "component_piece_array";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let array = self.array()?.map(Box::new);
+        edit_def(s, &self.type_ref, &[], |def| {
+            let Some(item) = def.items.get_mut(self.index) else {
+                return Err(EngineError::not_found(format!("no piece {}", self.index)));
+            };
+            item.array = array;
+            Ok(())
+        })?;
+        Ok(json!({ "index": self.index }))
     }
 }
 

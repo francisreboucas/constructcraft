@@ -1141,6 +1141,8 @@ Um componente pode mudar de estado quando é clicado, mostrar ou deixar de fora 
 
 **Condições.** As expressões comparam com `<`, `<=`, `>`, `>=`, `==` e `!=` (1 quando verdadeiro, 0 quando falso) e aceitam `if(condição, então, senão)`, `not(x)`, `and(a, b, …)` e `or(a, b, …)`. Um parâmetro de sim/não (`component_param_add` com `"kind": "boolean"`) vale 1 ou 0, então já é uma condição. O `visible` de uma peça (`component_piece_add`, `component_piece_set`) é uma condição: a peça faz parte do componente só enquanto ela não for zero.
 
+**Repetição.** `component_piece_array` repete uma peça `count` vezes ao longo de um deslocamento (`x`, `y`, `z`) ou, com um `angle`, em torno do eixo vertical que passa por (`x`, `y`). O deslocamento vai de cada cópia à seguinte, ou da primeira à última com `extent`. Todos são números ou expressões; sem `count`, a peça volta a ser uma só.
+
 **Ações.** `component_action_add` dá ao componente uma ação sobre um dos seus parâmetros de instância: um parâmetro de sim/não inverte, uma escolha passa para a próxima, e um comprimento, ângulo ou número percorre `values` (voltando ao primeiro depois do último). `component_interact` executa uma ação num componente inserido (a primeira, por padrão), como faz um clique com a ferramenta Interagir; só aquele elemento muda. `component_action_set` e `component_action_delete` alteram e removem ações; `component_params_get` as lista.
 
 **Opções.** `component_param_set` (e `component_param_add`) aceitam um `label`, o `group` em que o parâmetro é listado, `hidden` para deixá-lo fora das opções de um componente inserido, e `min`/`max` (`clear_range` os remove); `component_params_set` recusa um valor fora da faixa.

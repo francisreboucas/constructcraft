@@ -1808,8 +1808,76 @@ pub fn piece_props(ui: &mut Ui, state: &mut AppState, def: &cc_core::ComponentDe
     if changed {
         crate::actions::run_command(state, set);
     }
+    array_rows(ui, state, def, index, item.array.as_deref());
     if ui.button(t!("action-delete")).clicked() {
         delete_pick(state);
+    }
+}
+
+/// How a piece repeats: not at all, along a line or about an axis, how many
+/// times and how far, each an expression lockable to a plane.
+fn array_rows(
+    ui: &mut Ui,
+    state: &mut AppState,
+    def: &cc_core::ComponentDef,
+    index: usize,
+    array: Option<&cc_core::component_array::PieceArray>,
+) {
+    use cc_core::component_array::{ArrayPath, PieceArray};
+    use cc_engine::commands::component_piece::ComponentPieceArray;
+    let kind = array.map_or(0, |a| match a.path {
+        ArrayPath::Linear { .. } => 1,
+        ArrayPath::Radial { .. } => 2,
+    });
+    let names = [t!("comp-env-array-none"), t!("comp-env-array-linear"), t!("comp-env-array-radial")];
+    let mut picked = kind;
+    crate::table::row_tip(ui, &t!("comp-env-array"), Some(&t!("comp-env-array-tip")), |ui| {
+        egui::ComboBox::from_id_salt("comp-env-array")
+            .selected_text(names.get(kind).cloned().unwrap_or_default())
+            .show_ui(ui, |ui| {
+                for (i, name) in names.iter().enumerate() {
+                    ui.selectable_value(&mut picked, i, name);
+                }
+            });
+    });
+    if picked != kind {
+        let (count, zero) = (array.map_or_else(|| "3".to_string(), |a| a.count.clone()), String::new);
+        let new = match picked {
+            1 => Some(ArrayPath::Linear { x: "0.2".into(), y: zero(), z: zero() }),
+            2 => Some(ArrayPath::Radial { x: zero(), y: zero(), angle: "30".into() }),
+            _ => None,
+        }
+        .map(|path| PieceArray { path, count, extent: false });
+        crate::actions::run_command(state, ComponentPieceArray::of(type_ref(state), index, new.as_ref()));
+        return;
+    }
+    let Some(mut new) = array.cloned() else { return };
+    let mut changed = false;
+    let mut field = |ui: &mut Ui, state: &mut AppState, label: String, key: &str, value: &mut String, axis| {
+        let planes = axis.map(|a| planes_on(def, a)).unwrap_or_default();
+        if let Some(text) = expr_row(ui, state, &label, &format!("array-{key}:{index}"), value, &planes) {
+            *value = text;
+            changed = true;
+        }
+    };
+    field(ui, state, t!("comp-env-array-count"), "count", &mut new.count, None);
+    match &mut new.path {
+        ArrayPath::Linear { x, y, z } => {
+            field(ui, state, t!("comp-env-array-move", "axis" => "X"), "x", x, Some(PlaneAxis::X));
+            field(ui, state, t!("comp-env-array-move", "axis" => "Y"), "y", y, Some(PlaneAxis::Y));
+            field(ui, state, t!("comp-env-array-move", "axis" => "Z"), "z", z, Some(PlaneAxis::Z));
+        }
+        ArrayPath::Radial { x, y, angle } => {
+            field(ui, state, t!("comp-env-array-axis", "axis" => "X"), "x", x, Some(PlaneAxis::X));
+            field(ui, state, t!("comp-env-array-axis", "axis" => "Y"), "y", y, Some(PlaneAxis::Y));
+            field(ui, state, t!("comp-env-angle"), "angle", angle, None);
+        }
+    }
+    crate::table::row_tip(ui, &t!("comp-env-array-extent"), Some(&t!("comp-env-array-extent-tip")), |ui| {
+        changed |= crate::table::checkbox(ui, &mut new.extent).changed();
+    });
+    if changed {
+        crate::actions::run_command(state, ComponentPieceArray::of(type_ref(state), index, Some(&new)));
     }
 }
 

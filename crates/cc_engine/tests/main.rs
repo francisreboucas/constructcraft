@@ -25,6 +25,7 @@ mod clash;
 mod column_sections;
 mod columns_through_plans;
 mod commands;
+mod component_array;
 mod component_env;
 mod component_interact;
 mod component_script;

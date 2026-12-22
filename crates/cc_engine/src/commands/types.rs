@@ -570,6 +570,7 @@ pub fn starter_def(kind: ComponentKind) -> Option<ComponentDef> {
         plan_only: false,
         detail: Default::default(),
         visible: String::new(),
+        array: None,
     };
     // A box standing on the origin, centered in plan.
     let boxed = |[w, d, h]: [&str; 3]| ComponentShape::Box {

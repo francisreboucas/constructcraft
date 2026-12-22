@@ -1142,6 +1142,8 @@ A component can change state when it is clicked, show or leave out pieces by a c
 
 **Conditions.** Expressions compare with `<`, `<=`, `>`, `>=`, `==` and `!=` (1 when true, 0 when false) and take `if(condition, then, else)`, `not(x)`, `and(a, b, …)` and `or(a, b, …)`. A yes/no parameter (`component_param_add` with `"kind": "boolean"`) is 1 or 0, so it is a condition by itself. A piece's `visible` (`component_piece_add`, `component_piece_set`) is a condition: the piece is part of the component only while it is not zero.
 
+**Arrays.** `component_piece_array` repeats a piece `count` times along a move (`x`, `y`, `z`) or, with an `angle`, about the vertical axis through (`x`, `y`). The move goes from each copy to the next, or from the first to the last with `extent`. All are numbers or expressions; without a `count` the piece is single again.
+
 **Actions.** `component_action_add` gives a component an action on one of its instance parameters: a yes/no parameter flips, a choice takes its next choice, and a length, angle or number steps through `values` (back to the first after the last). `component_interact` runs an action on one placed component (its first action by default), as a click with the Interact tool does; only that element changes. `component_action_set` and `component_action_delete` change and remove actions; `component_params_get` lists them.
 
 **Options.** `component_param_set` (and `component_param_add`) take a `label`, the `group` the parameter is listed under, `hidden` to leave it out of a placed component's options, and `min`/`max` (`clear_range` removes them); `component_params_set` refuses a value outside the range.
