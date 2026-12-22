@@ -726,6 +726,7 @@ mod tests {
             plan_only: false,
             detail: Default::default(),
             visible: String::new(),
+            array: None,
         });
         assert_eq!(repair_def(&mut def), 6);
         assert_eq!((def.sheet.len(), def.items.len()), (MAX_SHEET_PIECES, 0));

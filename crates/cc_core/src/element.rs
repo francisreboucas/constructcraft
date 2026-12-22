@@ -2564,6 +2564,9 @@ pub struct Component {
     /// the mirror image of the component, as the Mirror tool makes it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mirrored: bool,
+    /// The wall or ceiling it holds on to (see [`crate::component_host`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<crate::ComponentHost>,
 }
 
 impl Component {

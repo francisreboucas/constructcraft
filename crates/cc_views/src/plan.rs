@@ -2777,6 +2777,7 @@ mod tests {
             plan_only: false,
             detail: Default::default(),
             visible: String::new(),
+            array: None,
         };
         let id = doc.edit("t", |e| {
             let type_id = ElementTypeId(e.alloc_id());
@@ -2845,6 +2846,7 @@ mod tests {
             plan_only,
             detail: Default::default(),
             visible: String::new(),
+            array: None,
         }
     }
 

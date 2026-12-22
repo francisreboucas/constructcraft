@@ -2789,10 +2789,20 @@ fn component_tool(
     draw_snap(painter, xf, s);
     let rotation = state.interaction.rotation;
     if let Some(cc_core::TypeData::Component { def, .. }) = state.project().element_type(type_id).map(|t| &t.data) {
-        let rot = DVec2::from_angle(rotation.to_radians());
+        // One made for walls or ceilings shows where it would go on the one here.
+        let hosted = (!def.host.is_free()).then(|| {
+            let p = state.project();
+            cc_engine::commands::component_host::hosted_place(p, def, level, s.point, rotation, None).ok()
+        });
+        let (at, turned) = match hosted {
+            Some(None) => (None, rotation),
+            Some(Some(h)) => (Some(h.position), h.rotation_deg),
+            None => (Some(s.point), rotation),
+        };
+        let rot = DVec2::from_angle(turned.to_radians());
         let (parts, _) = cc_geom::resolve_pieces(def, &Default::default(), &[]);
-        for part in parts.iter().filter(|p| p.in_plan && !p.void) {
-            let outline: Vec<Pos2> = part.footprint.iter().map(|p| xf.to_screen(s.point + rot.rotate(*p))).collect();
+        for (part, at) in parts.iter().filter(|p| p.in_plan && !p.void).filter_map(|p| Some((p, at?))) {
+            let outline: Vec<Pos2> = part.footprint.iter().map(|p| xf.to_screen(at + rot.rotate(*p))).collect();
             painter.add(egui::Shape::closed_line(outline, Stroke::new(1.5, PREVIEW)));
         }
     }
@@ -2823,6 +2833,7 @@ fn component_tool(
             level: Some(Ref::Id(level.0)),
             base_offset: None,
             system: system.filter(|id| state.project().system(*id).is_some()).map(|s| Ref::Id(s.0)),
+            host: None,
         };
         run_create(state, command);
     }

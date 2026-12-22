@@ -2211,6 +2211,29 @@ fn component_props(ui: &mut Ui, state: &mut AppState, el: &Element, c: &cc_core:
             });
         }
         finish(state, &r);
+        let held = c
+            .host
+            .and_then(|h| state.project().element(h.element()))
+            .map(|h| format!("{} {}", tr(h.category().key()), h.mark));
+        let (value, action, tip) = match &held {
+            Some(on) => (on.trim().to_string(), t!("action-host-detach"), t!("hint-host-detach")),
+            None => (t!("comp-host-free"), t!("action-host-attach"), t!("hint-host-attach")),
+        };
+        let clicked = row(ui, &t!("prop-host"), |ui| {
+            ui.horizontal(|ui| {
+                ui.label(value);
+                ui.small_button(action).on_hover_text(tip).clicked()
+            })
+            .inner
+        });
+        if clicked {
+            let command = cc_engine::commands::component_host::ComponentHostSet {
+                elements: vec![id.0],
+                host: None,
+                detach: held.is_some(),
+            };
+            crate::actions::run_command(state, command);
+        }
     });
     component_services(ui, state, el, c);
     // The definition is borrowed, not copied (mesh pieces can be large): only the parameters the

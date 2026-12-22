@@ -219,6 +219,7 @@ mod tests {
                 plan_only: false,
                 detail: DetailLevels::default(),
                 visible: String::new(),
+                array: None,
             };
             ScriptResult { items: Some(Arc::new(vec![item])), error: None }
         }
@@ -249,6 +250,7 @@ mod tests {
                 plan_only: false,
                 detail: DetailLevels::default(),
                 visible: String::new(),
+                array: None,
             }],
             hotspots: vec![Hotspot { name: "end".into(), position: [0.5, 0.0, 0.0], ..Default::default() }],
             ..Default::default()

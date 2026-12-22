@@ -20,6 +20,7 @@
 //! other pieces; see [`crate::component_script`].
 
 use crate::MepData;
+use crate::component_array::{PieceArray, Placement};
 use crate::expr::{self, ExprError};
 pub use crate::profile::{ProfilePoint, SketchPlane};
 use glam::{DVec2, DVec3};
@@ -267,6 +268,8 @@ pub enum ComponentShape {
     /// [`crate::component_script`]); they take this piece's material and
     /// flags where they set none.
     Script { source: String },
+    /// Another component set in this one (see [`crate::component_nested`]).
+    Nested(Box<crate::component_nested::NestedComponent>),
 }
 
 impl ComponentShape {
@@ -312,6 +315,7 @@ impl ComponentShape {
                 out.push(("depth", depth));
                 out
             }
+            ComponentShape::Nested(n) => n.expressions(),
             ComponentShape::Mesh { .. } | ComponentShape::Script { .. } => Vec::new(),
         }
     }
@@ -349,6 +353,7 @@ impl ComponentShape {
                 out.extend([offset, depth]);
                 out
             }
+            ComponentShape::Nested(n) => n.expressions_mut(),
             ComponentShape::Mesh { .. } | ComponentShape::Script { .. } => Vec::new(),
         }
     }
@@ -398,6 +403,9 @@ pub struct ComponentItem {
     /// how a component shows one state or another (a leaf open or closed).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub visible: String,
+    /// The piece repeated along a line or about an axis (see [`crate::component_array`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub array: Option<Box<PieceArray>>,
 }
 
 impl ComponentItem {
@@ -978,6 +986,9 @@ pub struct ComponentDef {
     /// detail component (see [`crate::detail_component`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sheet: Vec<crate::title_block::SheetItem>,
+    /// What it is made to be placed on (see [`crate::component_host`]).
+    #[serde(default, skip_serializing_if = "crate::ComponentHosting::is_free")]
+    pub host: crate::ComponentHosting,
 }
 
 /// An IFC entity class with its predefined and object types.
@@ -1033,6 +1044,8 @@ pub enum PartError {
     Degenerate,
     /// A script piece failed (its last pieces that worked may still be shown).
     Script(String),
+    /// More pieces, or components inside components, than a component may have.
+    TooMany,
 }
 
 impl std::fmt::Display for PartError {
@@ -1041,6 +1054,12 @@ impl std::fmt::Display for PartError {
             PartError::Expr { field, error } => write!(f, "{field}: {error}"),
             PartError::Degenerate => write!(f, "zero or negative size"),
             PartError::Script(message) => write!(f, "script: {message}"),
+            PartError::TooMany => write!(
+                f,
+                "too many pieces (at most {} in all, and {} levels of components inside components)",
+                crate::component_nested::MAX_PARTS,
+                crate::component_nested::MAX_NESTING
+            ),
         }
     }
 }
@@ -1098,6 +1117,7 @@ impl ComponentDef {
     /// Whether any piece is a script.
     pub fn has_script(&self) -> bool {
         self.items.iter().any(|i| matches!(i.shape, ComponentShape::Script { .. }))
+            || self.nested().any(|n| n.def.has_script())
     }
 
     /// Width and height of the opening a door or window cuts (`None` for
@@ -1199,13 +1219,39 @@ impl ComponentDef {
                     continue;
                 }
             }
+            // Where its copies stand: itself alone without an array.
+            let copies = match item.array.as_ref().map(|a| a.placements(&lookup)).transpose() {
+                Ok(at) => at.unwrap_or_else(|| vec![Placement::HERE]),
+                Err(e) => {
+                    errors.push((i, e));
+                    continue;
+                }
+            };
+            if parts.len() > crate::component_nested::MAX_PARTS {
+                errors.push((i, PartError::TooMany));
+                break;
+            }
+            if let ComponentShape::Nested(nested) = &item.shape {
+                match nested.parts((i, item), &lookup, ctx) {
+                    Ok((inner, error)) => {
+                        errors.extend(error.map(|e| (i, e)));
+                        if parts.len() + inner.len().saturating_mul(copies.len()) > crate::component_nested::MAX_PARTS {
+                            errors.push((i, PartError::TooMany));
+                            continue;
+                        }
+                        inner.into_iter().for_each(|p| repeat(&mut parts, p, &copies));
+                    }
+                    Err(e) => errors.push((i, e)),
+                }
+                continue;
+            }
             if let ComponentShape::Script { source } = &item.shape {
                 let input = input.get_or_insert_with(|| crate::component_script::ScriptInput {
                     numbers: scope.values.clone(),
                     texts: self.texts(ctx.texts),
                     hotspots: self.hotspot_positions(ctx.hotspots),
                 });
-                let owner = crate::component_script::ScriptOwner { piece: i, ..ctx.owner };
+                let owner = crate::component_script::ScriptOwner { piece: ctx.piece(i), ..ctx.owner };
                 let result = ctx.scripts.eval(source, input, owner);
                 if let Some(error) = result.error {
                     errors.push((i, PartError::Script(error)));
@@ -1213,14 +1259,14 @@ impl ComponentDef {
                 for sub in result.items.iter().flat_map(|items| items.iter()) {
                     let sub = merged_item(item, sub);
                     match resolve_item(&sub, &|_: &str| None) {
-                        Ok(r) => parts.push(part(i, &sub, r)),
+                        Ok(r) => repeat(&mut parts, part(i, &sub, r), &copies),
                         Err(e) => errors.push((i, e)),
                     }
                 }
                 continue;
             }
             match resolve_item(item, &lookup) {
-                Ok(r) => parts.push(part(i, item, r)),
+                Ok(r) => repeat(&mut parts, part(i, item, r), &copies),
                 Err(e) => errors.push((i, e)),
             }
         }
@@ -1281,6 +1327,9 @@ impl ComponentDef {
                 *e = replace_name(e, old, new);
             }
             item.visible = replace_name(&item.visible, old, new);
+            if let Some(array) = &mut item.array {
+                array.rename(old, new);
+            }
         }
         for action in &mut self.actions {
             if action.param == old {
@@ -1321,6 +1370,16 @@ pub struct ResolveCtx<'a> {
     pub scripts: &'a dyn crate::component_script::ScriptEval,
     /// Whose pieces these are (for the last script result that worked).
     pub owner: crate::component_script::ScriptOwner,
+    /// How many components hold the one resolved (0: it is placed itself).
+    pub depth: usize,
+}
+
+impl ResolveCtx<'_> {
+    /// The number piece `index` goes by in the scripts' owner: its index,
+    /// after that of the piece holding this component when one does.
+    pub(crate) fn piece(&self, index: usize) -> usize {
+        self.owner.piece.saturating_mul(1024).saturating_add(index)
+    }
 }
 
 static EMPTY_NUMBERS: BTreeMap<String, f64> = BTreeMap::new();
@@ -1336,6 +1395,7 @@ impl Default for ResolveCtx<'_> {
             extra: &[],
             scripts: &crate::component_script::NoScripts,
             owner: Default::default(),
+            depth: 0,
         }
     }
 }
@@ -1349,6 +1409,7 @@ fn resolve_item(item: &ComponentItem, lookup: &dyn Fn(&str) -> Option<f64>) -> R
         | ComponentShape::Sweep { .. }
         | ComponentShape::Blend { .. } => resolve_profile(&item.shape, lookup),
         ComponentShape::Script { .. } => Err(PartError::Script("a script cannot return a script piece".into())),
+        ComponentShape::Nested(_) => Err(PartError::Degenerate),
         shape => resolve_shape(shape, lookup).map(|(footprint, z0, z1)| (footprint, z0, z1, Vec::new())),
     }
 }
@@ -1369,6 +1430,15 @@ fn part(item_index: usize, item: &ComponentItem, (footprint, z0, z1, faces): Res
     }
 }
 
+/// Adds `piece` to `parts` at each of `copies`.
+fn repeat(parts: &mut Vec<ComponentPart>, piece: ComponentPart, copies: &[Placement]) {
+    if copies == [Placement::HERE] {
+        parts.push(piece);
+        return;
+    }
+    parts.extend(copies.iter().map(|at| at.part(&piece)));
+}
+
 /// A piece a script returned, with the script piece's material and flags
 /// where it sets none.
 fn merged_item(script: &ComponentItem, sub: &ComponentItem) -> ComponentItem {
@@ -1381,6 +1451,7 @@ fn merged_item(script: &ComponentItem, sub: &ComponentItem) -> ComponentItem {
         plan_only: sub.plan_only || script.plan_only,
         detail: if sub.detail.is_all() { script.detail } else { sub.detail },
         visible: String::new(),
+        array: None,
     }
 }
 
@@ -1555,7 +1626,8 @@ fn resolve_shape(
         | ComponentShape::Revolution { .. }
         | ComponentShape::Sweep { .. }
         | ComponentShape::Blend { .. }
-        | ComponentShape::Script { .. } => Err(PartError::Degenerate),
+        | ComponentShape::Script { .. }
+        | ComponentShape::Nested(_) => Err(PartError::Degenerate),
     }
 }
 
@@ -1592,6 +1664,7 @@ pub fn library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, ComponentDef)
             plan_only: false,
             detail: Default::default(),
             visible: String::new(),
+            array: None,
         }
     };
     let s = |v: &str| v.to_string();
@@ -1814,6 +1887,7 @@ pub fn library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, ComponentDef)
                 plan_only: false,
                 detail: Default::default(),
                 visible: String::new(),
+                array: None,
             },
             bx(
                 &n("tpl-part-tank"),
@@ -1877,6 +1951,7 @@ pub fn library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, ComponentDef)
                 plan_only: false,
                 detail: Default::default(),
                 visible: String::new(),
+                array: None,
             },
         ],
         ..Default::default()
@@ -1936,6 +2011,7 @@ pub fn mep_library(n: &dyn Fn(&str) -> String) -> Vec<(String, String, Component
         plan_only: false,
         detail: Default::default(),
         visible: String::new(),
+        array: None,
     };
     // A box W x D x H with its back on the X axis, standing out towards -Y.
     let wall_box = |z: &str| ComponentShape::Box {
@@ -2093,6 +2169,7 @@ pub fn device_library(device: crate::DeviceKind, n: &dyn Fn(&str) -> String) -> 
         plan_only: false,
         detail: Default::default(),
         visible: String::new(),
+        array: None,
     };
     let cylinder = |z: String, radius: &str, height: String| ComponentShape::Cylinder {
         x: "0".into(),
@@ -2256,6 +2333,7 @@ mod tests {
             plan_only: false,
             detail: Default::default(),
             visible: String::new(),
+            array: None,
         };
         let def = ComponentDef { items: vec![item.clone()], ..Default::default() };
         let (parts, errors) = def.resolve(&BTreeMap::new());
