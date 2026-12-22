@@ -71,6 +71,8 @@ pub enum Icon {
     FillPatterns,
     Profiles,
     PipeCatalog,
+    Trench,
+    PipeSupports,
     MacroRecord,
     MacroRun,
     MacroEdit,
@@ -257,7 +259,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 237] = [
+    pub const ALL: [Icon; 239] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -313,6 +315,8 @@ impl Icon {
         Icon::FillPatterns,
         Icon::Profiles,
         Icon::PipeCatalog,
+        Icon::Trench,
+        Icon::PipeSupports,
         Icon::MacroRecord,
         Icon::MacroRun,
         Icon::MacroEdit,
@@ -555,6 +559,8 @@ impl Icon {
             Icon::FillPatterns => include_str!("../../../assets/icons/ui/fill-patterns.svg"),
             Icon::Profiles => include_str!("../../../assets/icons/ui/profiles.svg"),
             Icon::PipeCatalog => include_str!("../../../assets/icons/ui/pipe_catalog.svg"),
+            Icon::Trench => include_str!("../../../assets/icons/ui/trench.svg"),
+            Icon::PipeSupports => include_str!("../../../assets/icons/ui/pipe_supports.svg"),
             Icon::MacroRecord => include_str!("../../../assets/icons/ui/macro-record.svg"),
             Icon::MacroRun => include_str!("../../../assets/icons/ui/macro-run.svg"),
             Icon::MacroEdit => include_str!("../../../assets/icons/ui/macro-edit.svg"),

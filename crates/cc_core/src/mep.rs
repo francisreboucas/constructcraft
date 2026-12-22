@@ -532,6 +532,8 @@ pub enum MepData {
         #[serde(default = "one", skip_serializing_if = "is_one")]
         ports: u32,
     },
+    /// A support of pipes (see [`crate::pipe_support`]).
+    PipeSupport,
 }
 
 impl MepData {
@@ -543,7 +545,7 @@ impl MepData {
     pub fn device(&self) -> Option<DeviceKind> {
         match *self {
             MepData::Device { device, .. } => Some(device),
-            MepData::Fixture { .. } => None,
+            MepData::Fixture { .. } | MepData::PipeSupport => None,
         }
     }
 
@@ -551,7 +553,7 @@ impl MepData {
     pub fn power(&self) -> f64 {
         match *self {
             MepData::Device { power, .. } => power,
-            MepData::Fixture { .. } => 0.0,
+            MepData::Fixture { .. } | MepData::PipeSupport => 0.0,
         }
     }
 

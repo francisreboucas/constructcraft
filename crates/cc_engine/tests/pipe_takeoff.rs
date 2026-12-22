@@ -114,8 +114,8 @@ fn levels_and_empty_models() {
     let levels = run(&mut s, "levels_list", json!({}));
     let last = levels.as_array().unwrap().last().unwrap()["id"].clone();
     let out = run(&mut s, "pipe_takeoff", json!({"level": last}));
-    assert_eq!(out, json!({"pipes": [], "fittings": []}), "the pipes are on the first level");
+    assert_eq!(out, json!({"pipes": [], "fittings": [], "supports": []}), "the pipes are on the first level");
     assert!(s.execute("pipe_takeoff", json!({"stock_length": 0})).is_err());
     let out = run(&mut Session::default(), "pipe_takeoff", json!({}));
-    assert_eq!(out, json!({"pipes": [], "fittings": []}));
+    assert_eq!(out, json!({"pipes": [], "fittings": [], "supports": []}));
 }

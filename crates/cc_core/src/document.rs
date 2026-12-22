@@ -317,6 +317,8 @@ impl<'a> EditCtx<'a> {
             pending.extend(self.project.framings_of(id));
             pending.extend(self.project.valves_of(id).map(|(e, _)| e.id));
             pending.extend(self.project.components_on(id).map(|e| e.id));
+            // A trench goes with the last pipe in it.
+            pending.extend(self.leave_trenches(id));
             self.touch_element(id);
             self.project.elements.remove(&id);
             // A pinned element removed with its host or view takes its pin along.

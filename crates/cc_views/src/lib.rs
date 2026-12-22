@@ -50,6 +50,7 @@ pub mod sun_path;
 pub mod tag;
 pub mod text_fonts;
 mod topography;
+mod trench;
 
 pub use annotate::{
     DimensionLayout, HIGHLIGHT_ONLY, dimension_layout, dimension_type, draw_dimension, draw_marks, grid_style,
@@ -468,7 +469,7 @@ fn pick_ranks(d: &mut Drawing2D, project: &Project) {
             Some(C::Grid | C::Level) => {
                 d.datum.insert(id);
             }
-            Some(C::Floor | C::Ceiling | C::Roof | C::Foundation | C::Topography | C::Pad) => {
+            Some(C::Floor | C::Ceiling | C::Roof | C::Foundation | C::Topography | C::Pad | C::Trench) => {
                 d.yielding.insert(id);
             }
             _ => {}

@@ -356,7 +356,7 @@ fn totals(p: &Project, id: SystemId) -> Value {
                 units += drain_units;
                 weight += supply_weight;
             }
-            None => {}
+            Some(MepData::PipeSupport) | None => {}
         }
     }
     let mut v = json!({"elements": count, "length": length});
@@ -929,6 +929,7 @@ impl Command for MepConnect {
                 continue;
             }
             match mep {
+                MepData::PipeSupport => {}
                 MepData::Fixture { drain_units, supply_weight, hot_water } => {
                     let mut kinds = vec![SystemKind::Sanitary];
                     if supply_weight > 0.0 {

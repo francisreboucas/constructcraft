@@ -6,6 +6,7 @@
 //! Lengths are meters; files hold millimeters.
 
 use crate::Uid;
+use crate::pipe_support::{MAX_SUPPORT_ROWS, SupportRow};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fmt;
@@ -351,6 +352,9 @@ pub struct PipeSeries {
     /// The adapters from its fittings to pipes of other series, one per series.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<Transition>,
+    /// How far apart its supports stand, by size and temperature (see [`crate::pipe_support`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supports: Vec<SupportRow>,
 }
 
 fn no_waste(waste: &f64) -> bool {
@@ -542,6 +546,19 @@ impl PipeSeries {
                 return Err(PipeFileError::Header(format!("the transition to {} repeats", t.to)));
             }
         }
+        if self.supports.len() > MAX_SUPPORT_ROWS {
+            return Err(PipeFileError::Header(format!("more than {MAX_SUPPORT_ROWS} support rows")));
+        }
+        let mut rows = BTreeSet::new();
+        for r in &self.supports {
+            r.check().map_err(PipeFileError::Header)?;
+            if !sizes.contains(r.size.as_str()) {
+                return Err(PipeFileError::Header(format!("supports: {:?} is not a pipe size of the series", r.size)));
+            }
+            if !rows.insert(r.key()) {
+                return Err(PipeFileError::Header(format!("the supports of size {:?} repeat", r.size)));
+            }
+        }
         Ok(())
     }
 
@@ -617,6 +634,11 @@ impl PipeSeries {
         self.transitions.retain(|t| t.check(&sizes).is_ok() && to.insert(t.to.trim().to_lowercase()));
         self.transitions.truncate(MAX_TRANSITIONS);
         fixes += before - self.transitions.len();
+        let before = self.supports.len();
+        let mut rows = BTreeSet::new();
+        self.supports.retain(|r| r.check().is_ok() && sizes.contains(r.size.as_str()) && rows.insert(r.key()));
+        self.supports.truncate(MAX_SUPPORT_ROWS);
+        fixes += before - self.supports.len();
         fixes
     }
 }
@@ -640,6 +662,7 @@ mod tests {
             stock: None,
             waste: 0.0,
             transitions: Vec::new(),
+            supports: Vec::new(),
             sources: Vec::new(),
             pipes: vec![
                 PipeSize { size: "20".into(), de: 0.020, e: 0.0015, di: 0.017, stock: None },

@@ -482,6 +482,7 @@ impl Tool {
             // Imported, not drawn; bar tags are placed by their command;
             // levels are made in the levels dialog.
             Category::BarTag
+            | Category::Trench
             | Category::Level
             | Category::Tag
             | Category::ViewMark
@@ -2144,7 +2145,7 @@ pub fn component_group(project: &Project, type_id: ElementTypeId) -> ComponentGr
             ComponentGroup::Own(device)
         }
         Some(cc_core::MepData::Device { .. }) => ComponentGroup::Device,
-        None => ComponentGroup::Generic,
+        Some(cc_core::MepData::PipeSupport) | None => ComponentGroup::Generic,
     }
 }
 
@@ -2176,7 +2177,7 @@ pub fn mep_component_type(project: &Project, device: bool) -> Option<ElementType
                     device && d.class() == cc_core::SystemClass::Circuit
                 }
                 Some(cc_core::MepData::Fixture { .. }) => !device,
-                None => false,
+                Some(cc_core::MepData::PipeSupport) | None => false,
             },
             _ => false,
         })

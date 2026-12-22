@@ -577,6 +577,9 @@ pub(crate) fn element_json(s: &mut Session, id: ElementId) -> Option<Value> {
     if let Some(g) = geom.pads.get(&id) {
         super::pad::derived(g, &mut derived);
     }
+    if let Some(g) = geom.trenches.get(&id) {
+        super::trench::derived(g, &mut derived);
+    }
     if let Some(beam) = geom.beams.get(&id) {
         // Where each end is framed: a column's face, other beams, or free.
         let framing = |end: cc_geom::BeamEnd| match end {

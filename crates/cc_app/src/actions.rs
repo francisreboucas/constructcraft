@@ -1125,7 +1125,7 @@ pub fn beams_on_grids(state: &mut AppState) {
 }
 
 /// Ids of the selected elements of `category`.
-fn selected_of(state: &AppState, category: Category) -> Vec<u64> {
+pub(crate) fn selected_of(state: &AppState, category: Category) -> Vec<u64> {
     let project = state.project();
     state
         .selection
@@ -1133,6 +1133,25 @@ fn selected_of(state: &AppState, category: Category) -> Vec<u64> {
         .filter(|id| project.element(**id).is_some_and(|e| e.category() == category))
         .map(|id| id.0)
         .collect()
+}
+
+/// A trench along the selected pipes.
+pub fn trench(state: &mut AppState) {
+    let pipes = selected_of(state, Category::Pipe);
+    let command = cc_engine::commands::trench::TrenchCreate { pipes, ..Default::default() };
+    if let Some(id) = run(state, command).and_then(|out| out["id"].as_u64()) {
+        state.selection = [cc_core::ElementId(id)].into();
+    }
+}
+
+/// Supports along the selected pipes, in place of those they have.
+pub fn pipe_supports(state: &mut AppState) {
+    let pipes = selected_of(state, Category::Pipe);
+    let command = cc_engine::commands::pipe_supports::PipeSupportsCreate { pipes, ..Default::default() };
+    if let Some(out) = run(state, command) {
+        let count = out["supports"].as_array().map_or(0, Vec::len);
+        state.message = t!("msg-pipe-supports", "count" => count);
+    }
 }
 
 /// Pad footings under the selected columns, or every column of the active level.

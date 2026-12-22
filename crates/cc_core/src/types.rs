@@ -61,6 +61,8 @@ pub enum Category {
     Topography,
     /// Building pads graded into terrain.
     Pad,
+    /// Trenches dug for buried pipes.
+    Trench,
     /// Title blocks: sheet layouts (components drawn on sheets).
     TitleBlock,
     /// Detail lines: 2D lines of one view.
@@ -109,7 +111,7 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Category; 53] = [
+    pub const ALL: [Category; 54] = [
         Category::Wall,
         Category::Door,
         Category::Window,
@@ -163,6 +165,7 @@ impl Category {
         Category::WallFraming,
         Category::Topography,
         Category::Pad,
+        Category::Trench,
     ];
 
     /// Every category by name: [`Category::ALL`] (the ones views draw and
@@ -211,7 +214,7 @@ impl Category {
     ];
 
     /// Categories that can be listed in a schedule.
-    pub const SCHEDULABLE: [Category; 30] = [
+    pub const SCHEDULABLE: [Category; 31] = [
         Category::Wall,
         Category::Door,
         Category::Window,
@@ -241,6 +244,7 @@ impl Category {
         Category::Mass,
         Category::Topography,
         Category::Pad,
+        Category::Trench,
         Category::PropertyLine,
     ];
 
@@ -298,6 +302,7 @@ impl Category {
             Category::WallFraming => "category-wall-framing",
             Category::Topography => "category-topography",
             Category::Pad => "category-pad",
+            Category::Trench => "category-trench",
             Category::Component => "category-component",
             Category::Foundation => "category-foundation",
             Category::Rebar => "category-rebar",
@@ -755,6 +760,8 @@ pub enum TypeData {
         #[serde(default = "crate::types::default_fill_slope")]
         fill_slope: f64,
     },
+    /// Trenches: their width, layers, depth and sides.
+    Trench(crate::trench::TrenchSpec),
 }
 
 pub(crate) fn default_cut_slope() -> f64 {
@@ -858,6 +865,7 @@ impl TypeData {
             | TypeData::Connection {}
             | TypeData::WallFraming {}
             | TypeData::Pad { .. } => Vec::new(),
+            TypeData::Trench(t) => vec![&t.bedding_material, &t.surround_material, &t.backfill_material],
         }
     }
 
@@ -947,6 +955,9 @@ impl TypeData {
             | TypeData::Connection {}
             | TypeData::WallFraming {}
             | TypeData::Pad { .. } => {}
+            TypeData::Trench(t) => {
+                [&mut t.bedding_material, &mut t.surround_material, &mut t.backfill_material].into_iter().for_each(fix);
+            }
         }
     }
 }
@@ -1200,6 +1211,7 @@ impl ElementType {
             TypeData::WallFraming {} => Category::WallFraming,
             TypeData::Topography { .. } => Category::Topography,
             TypeData::Pad { .. } => Category::Pad,
+            TypeData::Trench(_) => Category::Trench,
         }
     }
 
@@ -1404,6 +1416,7 @@ impl ElementType {
             | TypeData::Connection {}
             | TypeData::WallFraming {}
             | TypeData::Pad { .. } => "",
+            TypeData::Trench(t) => &t.backfill_material,
             TypeData::Column { material, .. }
             | TypeData::Beam { material, .. }
             | TypeData::Foundation { material, .. }

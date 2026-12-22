@@ -256,6 +256,17 @@ Pisos, forros, telhados, radiers e massas recebem o contorno como `curves` em ve
 
 `pipe_bury` enterra tubos sob um terreno: o topo de cada um fica `cover` metros abaixo do solo (com tolerância de 2 cm), então ele é dividido onde o terreno muda de inclinação e seus registros vão para o trecho em que estão. `min_slope` (por cento) faz o tubo descer no sentido do fluxo, a partir do início do primeiro de `pipes`, indo mais fundo onde o terreno sobe. Os tubos são reposicionados, no mesmo passo de desfazer, quando uma edição muda o terreno, seus platôs ou as pontas de um tubo; elevações dadas à mão (`element_set`) ou `release` encerram isso. Um tubo parcialmente fora do terreno é recusado, ou fica como está quando o terreno encolhe.
 
+`trench_create` abre uma vala ao longo de `pipes` (ou de um `path`, com `depth`). Tubos próximos o bastante para suas valas se sobreporem dividem a mesma; cantos e ramais são escavados uma vez só. `element_get` dá o comprimento (`length`), a largura (`width`), a profundidade (`depth`) e os volumes, em m³ e sem empolamento, da escavação (`excavation`), do berço (`bedding`), da envoltória (`surround`, sem os tubos), do reaterro (`backfill`) e dos tubos (`pipes`); `trench_takeoff` dá os de todas as valas, com o total. Os volumes vão até o terreno, ou até o nível da vala onde não há terreno (`warnings` traz `off-terrain` se só uma parte está fora dele). `trench_type_create` define a largura (`width`), ou a folga lateral (`side_clearance`) e a largura mínima (`min_width`) de que ela é calculada, o berço e a envoltória com seus materiais, um cobrimento mínimo (`min_cover`) e a inclinação das paredes (`side_angle`); `type_set` os muda. A vala acompanha seus tubos e some com o último deles. Ela não tem sólido em 3D nem é exportada para IFC.
+
+`pipe_supports_create` coloca suportes ao longo de `pipes`, ou de todos os tubos de um `system` ou de um `level`: um a `end_distance` (0,15 m) de cada ponta, dos dois lados de um registro e depois de cada ramal, e os demais distribuídos por igual entre eles. A distância máxima vem da tabela da série (`pipe_series_supports_set`: `size`, `horizontal`, `vertical` e, se importar, `temperature`), ou de `horizontal` e `vertical`. Sem nenhum dos dois ela é **indicativa** (o `source` do resultado diz isso): valores gerais por material e diâmetro, não os de um fabricante; confira antes de executar. Sistemas de água quente são tomados a 60 °C, salvo se `temperature` disser outra coisa. Tubos enterrados não recebem suportes, nem os trechos dentro de uma laje. Rodado de novo, o comando substitui os suportes que os tubos tinham. Eles são componentes de um tipo cujo dado de instalação é `PipeSupport`: os três primeiros parâmetros de instância recebem o diâmetro do tubo, o comprimento do pendural até a laje e 1 em trechos verticais, então uma peça de fabricante feita assim pode ser dada em `type`. `pipe_takeoff` os conta em `supports`.
+
+```text
+{"command": "trench_create", "args": {"pipes": [210, 211]}}
+{"command": "trench_type_create", "args": {"name": "Vala 60", "width": 0.6, "bedding": 0.1, "surround": 0.3, "side_angle": 15}}
+{"command": "pipe_series_supports_set", "args": {"series": "BR-PVC-SOLD", "rows": [{"size": "25 mm", "horizontal": 1.0, "vertical": 2.0}]}}
+{"command": "pipe_supports_create", "args": {"system": "Água fria"}}
+```
+
 ```text
 {"command": "pad_create", "args": {"outline": [[6, 3], [14, 3], [14, 8], [6, 8]], "elevation": 1.2}}
 ```

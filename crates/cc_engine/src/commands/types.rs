@@ -268,6 +268,9 @@ impl Command for TypeSet {
         if let Some(d) = &data {
             super::pipes::check_size(p, d)?;
             check_layer_extents(d)?;
+            if let TypeData::Trench(spec) = d {
+                super::trench::check_spec(spec)?;
+            }
             if let TypeData::ViewMark { style, .. } = d {
                 super::view_marks::check_style(p, style)?;
             }

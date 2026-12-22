@@ -346,6 +346,11 @@ registry![
     "Building services" => [
         mep::PipeCreate,
         buried::PipeBury,
+        pipe_supports::PipeSupportsCreate,
+        pipe_supports::PipeSeriesSupportsSet,
+        trench::TrenchCreate,
+        trench::TrenchTypeCreate,
+        trench::TrenchTakeoff,
         mep::ConduitCreate,
         cable_tray::CableTrayCreate,
         cable_tray::CableTrayTypeCreate,

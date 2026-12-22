@@ -32,7 +32,7 @@ fn finish(state: &mut AppState, r: &egui::Response) {
 }
 
 /// Apply `f` to type `tid`, merging consecutive edits of the same field.
-fn update(state: &mut AppState, tid: ElementTypeId, field: &str, f: impl FnOnce(&mut ElementType)) {
+pub(crate) fn update(state: &mut AppState, tid: ElementTypeId, field: &str, f: impl FnOnce(&mut ElementType)) {
     crate::engine_edit::element_type(state, tid, Some(key((tid, field))), f);
 }
 
@@ -575,6 +575,10 @@ fn parameters(ui: &mut Ui, state: &mut AppState, ty: &ElementType) {
                 finish(state, &r);
             }
         });
+    }
+
+    if let TypeData::Trench(spec) = &ty.data {
+        crate::trench_ui::type_section(ui, state, tid, spec);
     }
 
     crate::region_ui::type_section(ui, state, ty);

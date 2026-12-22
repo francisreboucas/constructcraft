@@ -103,13 +103,17 @@ impl Laying {
         {
             *s = first;
         }
+        // What lies in the ground hangs from nothing.
+        super::pipe_supports::remove_from(e, id);
         let mut ids = vec![id];
         for run in &runs[1..] {
             let mut piece = old.clone();
             piece.id = ElementId(e.alloc_id());
             piece.uid = Default::default();
             piece.kind = ElementKind::Pipe(run.clone());
-            ids.push(e.add_element(piece));
+            let piece = e.add_element(piece);
+            e.join_trenches(id, piece);
+            ids.push(piece);
         }
         if was.plan_length() > 0.0 {
             for (valve, mut along) in valves {

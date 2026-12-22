@@ -295,6 +295,7 @@ pub fn legend(project: &Project, types: &[ElementTypeId], scale: u32) -> Drawing
             | TypeData::Connection {}
             | TypeData::WallFraming {}
             | TypeData::Topography { .. }
+            | TypeData::Trench(_)
             | TypeData::Pad { .. } => {}
         }
         let width = plan_bounds.map_or(0.0, |(lo, hi)| hi.x - lo.x);
