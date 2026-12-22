@@ -44,8 +44,8 @@ fn tops(s: &Session) -> Vec<[f64; 2]> {
 }
 
 fn near(got: &[[f64; 2]], want: &[[f64; 2]]) {
-    let same = got.len() == want.len()
-        && got.iter().flatten().zip(want.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-6);
+    let same =
+        got.len() == want.len() && got.iter().flatten().zip(want.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-6);
     assert!(same, "{got:?} instead of {want:?}");
 }
 

@@ -21,6 +21,7 @@ mod cut;
 pub mod faces;
 pub mod finish;
 pub mod fitting_catalog;
+pub mod hydraulics;
 pub mod level_mark;
 pub mod lightning;
 pub mod link;

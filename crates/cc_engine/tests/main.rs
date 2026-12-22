@@ -53,6 +53,7 @@ mod graph;
 mod graphics;
 mod grid_from_walls;
 mod groups;
+mod hydraulics;
 mod image;
 mod imperial_text;
 mod interior_elevations;

@@ -36,6 +36,7 @@ pub mod global_params;
 pub mod graph;
 pub mod graphics;
 pub mod grid_frame;
+pub mod hydraulics;
 pub mod interior;
 pub mod io;
 pub mod level_heads;

@@ -370,6 +370,7 @@ registry![
         mep::MepFittings,
         mep::MepConnect,
         mep::MepSizing,
+        hydraulics::PipeHydraulics,
         mep::MepSizeApply,
         pipes::PipeCatalog,
         pipes::PipeSeriesList,
