@@ -123,6 +123,7 @@ mod stair_plans;
 mod steel_building;
 mod step;
 mod stirrup_hooks;
+mod stirrup_legs;
 mod structure_materials;
 mod structure_stress;
 mod sun;

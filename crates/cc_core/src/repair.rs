@@ -821,6 +821,26 @@ impl Project {
                 repairs += 1;
             }
         }
+        // Stirrup legs out of range, or on a set that is not a beam's stirrups: two.
+        let strips: std::collections::HashSet<crate::ElementId> = self
+            .elements
+            .values()
+            .filter(|e| {
+                matches!(&e.kind, ElementKind::Foundation(f) if matches!(f.shape, crate::FoundationShape::Strip { .. }))
+            })
+            .map(|e| e.id)
+            .collect();
+        for e in self.elements.values_mut() {
+            if let ElementKind::Rebar(r) = &mut e.kind
+                && r.legs != 2
+                && !(crate::Rebar::legs_are_valid(r.legs)
+                    && matches!(r.layout, crate::RebarLayout::Stirrups { .. })
+                    && (beams.contains(&r.host) || strips.contains(&r.host)))
+            {
+                r.legs = 2;
+                repairs += 1;
+            }
+        }
         // Lap splices out of range: whole bars.
         for e in self.elements.values_mut() {
             if let ElementKind::Rebar(r) = &mut e.kind
