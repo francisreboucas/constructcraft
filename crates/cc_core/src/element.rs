@@ -1643,6 +1643,10 @@ pub enum RebarLayout {
     /// at a corner, across the section to the bar opposite. With `faces`,
     /// only from the bars on those faces of the section (their indices in
     /// the order the column's bars are given face by face); empty for all.
+    /// In a beam, every `spacing` along it: from the bars of its bottom
+    /// set's lowest layer up to the top bar above each (or to the top
+    /// bars' height). `faces` then lists those bars, from 0 at the left of
+    /// the beam's axis; empty for all but the two at the stirrup's corners.
     Ties {
         spacing: f64,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -2292,6 +2296,11 @@ pub struct Rebar {
     /// following the whole outline.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub overlapping: bool,
+    /// Vertical legs of a beam's stirrups, an even number up to
+    /// [`Rebar::MAX_LEGS`]: the outer loop's two and two more for each closed
+    /// loop inside it, around the beam's inner bottom bars.
+    #[serde(default = "two_legs", skip_serializing_if = "is_two_legs")]
+    pub legs: u32,
     /// Heights above a column's base where its vertical bars are cut, rising:
     /// the bars of each lift start at one and run a lap past the next (empty:
     /// whole bars, or the equal lifts of `splice`).
@@ -2307,7 +2316,23 @@ pub struct Rebar {
     pub bar_mark: Option<String>,
 }
 
+fn two_legs() -> u32 {
+    2
+}
+
+fn is_two_legs(legs: &u32) -> bool {
+    *legs == two_legs()
+}
+
 impl Rebar {
+    /// Most vertical legs of a beam's stirrups.
+    pub const MAX_LEGS: u32 = 20;
+
+    /// Whether a stirrup may have `legs` vertical legs: closed loops have two each.
+    pub fn legs_are_valid(legs: u32) -> bool {
+        (2..=Self::MAX_LEGS).contains(&legs) && legs.is_multiple_of(2)
+    }
+
     /// Most heights a set's bars are cut at.
     pub const MAX_LIFTS: usize = 64;
 
@@ -2322,6 +2347,7 @@ impl Rebar {
             lap_at_joins: false,
             anchorage: None,
             overlapping: false,
+            legs: two_legs(),
             lifts: Vec::new(),
             partition: String::new(),
             bar_mark: None,
@@ -2538,6 +2564,9 @@ pub struct Component {
     /// the mirror image of the component, as the Mirror tool makes it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mirrored: bool,
+    /// The wall or ceiling it holds on to (see [`crate::component_host`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<crate::ComponentHost>,
 }
 
 impl Component {

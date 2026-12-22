@@ -918,7 +918,7 @@ impl TypeData {
             | TypeData::Topography { material, .. }
             | TypeData::Sweep { material, .. } => fix(material),
             TypeData::Component { def, .. } => {
-                def.items.iter_mut().for_each(|i| fix(&mut i.material));
+                def.each_item_mut(&mut |i| fix(&mut i.material));
                 def.params.iter_mut().filter(|p| p.kind == crate::ParamKind::Material).for_each(|p| fix(&mut p.text));
             }
             TypeData::Room {}

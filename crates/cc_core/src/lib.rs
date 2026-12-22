@@ -15,7 +15,10 @@ pub mod cad;
 pub mod callout;
 pub mod clash;
 pub mod component;
+pub mod component_array;
 pub mod component_file;
+pub mod component_host;
+pub mod component_nested;
 pub mod component_ref;
 pub mod component_script;
 pub mod connection;
@@ -118,6 +121,8 @@ pub use component::{
     ComponentDef, ComponentItem, ComponentKind, ComponentParam, ComponentShape, DoorOperation, ParamKind, ResolveCtx,
     SymbolLine, WindowOperation,
 };
+pub use component_host::{ComponentHost, ComponentHosting};
+pub use component_nested::NestedComponent;
 pub use component_ref::{PlaneAxis, RefDimension, RefEqual, RefLine, RefPlane};
 pub use component_script::{Hotspot, HotspotShape, ParamChoice, ScriptEval, ScriptInput, ScriptOwner, ScriptResult};
 pub use connection::{Connection, ConnectionKind, ConnectionParams, MemberEnd};

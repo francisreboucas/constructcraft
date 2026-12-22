@@ -92,6 +92,7 @@ impl Command for ComponentScriptSet {
                         plan_only: false,
                         detail: DetailLevels::default(),
                         visible: String::new(),
+                        array: None,
                     });
                     def.items.len() - 1
                 }

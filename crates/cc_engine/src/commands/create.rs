@@ -1228,6 +1228,9 @@ impl Command for RailingCreate {
 /// level; in imperial projects outlets 1'-6", switches 4'-0", boards and
 /// racks 4'-6", wall lights 7'-0") and may be put on a circuit or system of their kind; lightning
 /// protection devices join the first lightning protection system by default.
+/// On a wall, it is set with its back against the face at the point, and
+/// `rotation` turns it from facing the room; under a ceiling, with its top
+/// against it. It then follows that wall or ceiling.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComponentPlace {
@@ -1248,6 +1251,10 @@ pub struct ComponentPlace {
     /// Circuit or system id, name or code to connect it to.
     #[serde(default)]
     pub system: Option<Ref>,
+    /// The wall or ceiling (element id) it holds on to. A component made for
+    /// walls or ceilings (`component_hosting_set`) finds the one at the point.
+    #[serde(default)]
+    pub host: Option<u64>,
 }
 
 impl Command for ComponentPlace {
@@ -1294,10 +1301,21 @@ impl Command for ComponentPlace {
             };
             super::mep::check_fits(p, super::mep::mep_classes(mep), id)?;
         }
+        let position = point(self.position)?;
+        let rotation = finite(self.rotation.unwrap_or(0.0), "rotation")?;
+        let host = self.host.map(|id| refs::element(p, id)).transpose()?;
+        let hosted = match p.element_type(type_id).map(|t| &t.data) {
+            Some(cc_core::TypeData::Component { def, .. }) if host.is_some() || !def.host.is_free() => {
+                Some(super::component_host::hosted_place(p, def, level, position, rotation, host)?)
+            }
+            _ => None,
+        };
+        let height = hosted.and_then(|h| h.base_offset).unwrap_or(height);
         let component = Component {
-            position: point(self.position)?,
-            rotation_deg: finite(self.rotation.unwrap_or(0.0), "rotation")?,
+            position: hosted.map_or(position, |h| h.position),
+            rotation_deg: hosted.map_or(rotation, |h| h.rotation_deg),
             base_offset: finite(self.base_offset.unwrap_or(height), "base_offset")?,
+            host: hosted.map(|h| h.host),
             overrides: Default::default(),
             properties: Vec::new(),
             system,

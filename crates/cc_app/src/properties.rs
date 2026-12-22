@@ -2257,6 +2257,29 @@ fn component_props(ui: &mut Ui, state: &mut AppState, el: &Element, c: &cc_core:
             });
         }
         finish(state, &r);
+        let held = c
+            .host
+            .and_then(|h| state.project().element(h.element()))
+            .map(|h| format!("{} {}", tr(h.category().key()), h.mark));
+        let (value, action, tip) = match &held {
+            Some(on) => (on.trim().to_string(), t!("action-host-detach"), t!("hint-host-detach")),
+            None => (t!("comp-host-free"), t!("action-host-attach"), t!("hint-host-attach")),
+        };
+        let clicked = row(ui, &t!("prop-host"), |ui| {
+            ui.horizontal(|ui| {
+                ui.label(value);
+                ui.small_button(action).on_hover_text(tip).clicked()
+            })
+            .inner
+        });
+        if clicked {
+            let command = cc_engine::commands::component_host::ComponentHostSet {
+                elements: vec![id.0],
+                host: None,
+                detach: held.is_some(),
+            };
+            crate::actions::run_command(state, command);
+        }
     });
     component_services(ui, state, el, c);
     // The definition is borrowed, not copied (mesh pieces can be large): only the parameters the
@@ -2838,6 +2861,17 @@ fn reinforcement(ui: &mut Ui, state: &mut AppState, host: ElementId) {
                 cc_engine::commands::rebar::RebarCreate { host: host.0, layout: "sides".into(), ..Default::default() };
             crate::actions::run_command(state, command);
         }
+        // ...and one with inner bottom bars ties holding them.
+        let ties = sets.iter().any(|(_, layout, _)| matches!(layout, cc_core::RebarLayout::Ties { .. }));
+        if beam
+            && !ties
+            && cc_geom::rebar::beam_bottom_bars(state.project(), host) > 2
+            && row(ui, "", |ui| ui.small_button(t!("action-rebar-ties")).clicked())
+        {
+            let command =
+                cc_engine::commands::rebar::RebarCreate { host: host.0, layout: "ties".into(), ..Default::default() };
+            crate::actions::run_command(state, command);
+        }
         if !sets.is_empty() {
             let geom = state.session.geom();
             let weight: f64 = sets.iter().filter_map(|(id, ..)| geom.rebar.get(id)).map(|r| r.weight()).sum();
@@ -2861,6 +2895,25 @@ fn rebar_props(ui: &mut Ui, state: &mut AppState, el: &Element, r: &cc_core::Reb
         | cc_core::RebarLayout::PileTies { hooks, .. } = r.layout
         {
             stirrup_hook_rows(ui, state, id, hooks);
+        }
+        let host_kind = state.project().element(r.host).map(|h| h.kind.clone());
+        let in_beam = matches!(&host_kind, Some(ElementKind::Beam(_)))
+            || matches!(&host_kind, Some(ElementKind::Foundation(f)) if matches!(f.shape, cc_core::FoundationShape::Strip { .. }));
+        if in_beam && matches!(r.layout, cc_core::RebarLayout::Stirrups { .. }) {
+            let mut legs = r.legs;
+            let range = 2..=cc_core::Rebar::MAX_LEGS;
+            let resp =
+                row(ui, &t!("prop-stirrup-legs"), |ui| ui.add(DragValue::new(&mut legs).range(range).speed(0.1)))
+                    .on_hover_text(t!("tip-stirrup-legs"));
+            if resp.changed() {
+                modify(state, id, "rebar-legs", |e| {
+                    if let ElementKind::Rebar(x) = &mut e.kind {
+                        // Closed loops have two legs each: up to the next even number.
+                        x.legs = legs.next_multiple_of(2);
+                    }
+                });
+            }
+            finish(state, &resp);
         }
         pile_rebar_rows(ui, state, id, &r.layout);
         length_row(ui, state, &t!("prop-cover"), id, "rebar-cover", r.cover, |e, v| {
@@ -3778,6 +3831,9 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
             }
             section(ui, "extents", t!("section-extents"), |ui| {
                 readonly_row(ui, &t!("prop-level"), state.project().level_name(*level).to_string());
+                if let Some(discipline) = cc_core::browser::Discipline::of(&view) {
+                    readonly_row(ui, &t!("browser-group-discipline"), tr(discipline.key()));
+                }
                 let mut h = *cut_height;
                 let locked = crate::graphics_dialog::controlled(state, id, "cut_height");
                 let r = row(ui, &t!("prop-cut-height"), |ui| {

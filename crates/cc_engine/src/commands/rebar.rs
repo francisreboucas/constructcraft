@@ -151,10 +151,41 @@ fn tie_faces(p: &Project, host: ElementId, list: Option<&[FaceRef]>) -> Result<V
     Ok(faces)
 }
 
+/// The bottom bars of a beam its ties hold, each once, in order (none: all
+/// but the outer two, of which there must be one).
+fn tie_bars(p: &Project, host: ElementId, list: Option<&[u32]>) -> Result<Vec<u32>> {
+    let count = cc_geom::rebar::beam_bottom_bars(p, host);
+    let Some(list) = list else {
+        return match count {
+            0..=2 => Err(EngineError::invalid(format!(
+                "the ties of a beam hold the inner bars of its bottom set, and it has none ({count} bottom bars): \
+                 add bottom bars first, or give `tie_bars`"
+            ))),
+            _ => Ok(Vec::new()),
+        };
+    };
+    let mut bars = list.to_vec();
+    bars.sort_unstable();
+    bars.dedup();
+    check_tie_faces(p, host, &bars)?;
+    Ok(bars)
+}
+
 /// Check the faces a column's ties are limited to (`RebarLayout::Ties`'
 /// `faces`): a column with a section, at least one face, each within its
 /// section's faces (`rebar_create` and `element_set` alike).
 pub(crate) fn check_tie_faces(p: &Project, host: ElementId, faces: &[u32]) -> Result<()> {
+    if p.element(host).is_some_and(|e| matches!(e.kind, cc_core::ElementKind::Beam(_))) {
+        // A beam's ties list bars of its bottom set instead.
+        let count = cc_geom::rebar::beam_bottom_bars(p, host);
+        return match faces.iter().find(|f| **f as usize >= count) {
+            None if !faces.is_empty() => Ok(()),
+            None => Err(EngineError::invalid("give `tie_bars` at least one bar, or leave it out for the inner ones")),
+            Some(bad) => Err(EngineError::invalid(format!(
+                "the beam's lowest layer has {count} bottom bars, from 0: no bar {bad}"
+            ))),
+        };
+    }
     let data = p
         .element(host)
         .filter(|e| matches!(e.kind, cc_core::ElementKind::Column(_)))
@@ -376,6 +407,16 @@ pub struct RebarCreate {
     /// following the whole outline. The section must have only square corners.
     #[serde(default)]
     pub overlapping: Option<bool>,
+    /// Beams, `stirrups`: the vertical legs of each stirrup, an even number, 2 (default) to 20:
+    /// the outer loop has two and each closed loop inside it two more, around the beam's inner
+    /// bottom bars (spread evenly across the beam where it has none).
+    #[serde(default)]
+    pub legs: Option<u32>,
+    /// Beams, `ties`: the bars of the bottom set's lowest layer that get a tie up to the top bar
+    /// above, 0 at the left of the beam's axis (default: all but the two in the stirrup's
+    /// corners).
+    #[serde(default)]
+    pub tie_bars: Option<Vec<u32>>,
     /// The part of the structure the sets belong to (e.g. "FOUNDATION", "WALL"), which
     /// schedules filter and group by (default: none).
     #[serde(default)]
@@ -461,7 +502,14 @@ impl Command for RebarCreate {
                     return Err(EngineError::invalid("spacing must be at least 0.02"));
                 }
                 match self.layout.as_str() {
-                    "ties" if beam => return Err(EngineError::invalid("cross-ties go in columns")),
+                    "ties" if beam && self.tie_faces.is_some() => {
+                        return Err(EngineError::invalid(
+                            "`tie_faces` goes with a column: a beam's ties take `tie_bars`",
+                        ));
+                    }
+                    "ties" if beam => {
+                        RebarLayout::Ties { spacing, faces: tie_bars(p, host_id, self.tie_bars.as_deref())? }
+                    }
                     "ties" => RebarLayout::Ties { spacing, faces: tie_faces(p, host_id, self.tie_faces.as_deref())? },
                     _ => RebarLayout::Stirrups { spacing, hooks: stirrup_hooks(self.hook, self.tail)? },
                 }
@@ -477,6 +525,16 @@ impl Command for RebarCreate {
         }
         if (self.hook.is_some() || self.tail.is_some()) && !matches!(layout, RebarLayout::Stirrups { .. }) {
             return Err(EngineError::invalid("`hook` and `tail` go with `stirrups`"));
+        }
+        if self.tie_bars.is_some() && !(beam && matches!(layout, RebarLayout::Ties { .. })) {
+            return Err(EngineError::invalid("`tie_bars` goes with the `ties` of a beam"));
+        }
+        let legs = self.legs.unwrap_or(2);
+        if self.legs.is_some() && !(beam && matches!(layout, RebarLayout::Stirrups { .. })) {
+            return Err(EngineError::invalid("`legs` goes with the `stirrups` of a beam"));
+        }
+        if !Rebar::legs_are_valid(legs) {
+            return Err(EngineError::invalid(format!("legs must be an even number, 2 to {}", Rebar::MAX_LEGS)));
         }
         let by_face = self.faces.is_some() || self.face_spacing.is_some();
         if by_face && (beam || !matches!(layout, RebarLayout::Longitudinal { face: BarFace::Perimeter, .. })) {
@@ -560,6 +618,7 @@ impl Command for RebarCreate {
                 lap_at_joins,
                 anchorage,
                 overlapping,
+                legs,
                 lifts,
                 partition,
                 ..Rebar::new(host, layout, cover)

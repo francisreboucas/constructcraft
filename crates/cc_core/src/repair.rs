@@ -693,6 +693,25 @@ impl Project {
                 repairs += 1;
             }
         }
+        // Components hold on to walls and ceilings that exist.
+        let faces: std::collections::BTreeMap<crate::ElementId, bool> = self
+            .elements
+            .values()
+            .filter_map(|e| match &e.kind {
+                ElementKind::Wall(_) => Some((e.id, true)),
+                ElementKind::Ceiling(_) => Some((e.id, false)),
+                _ => None,
+            })
+            .collect();
+        for e in self.elements.values_mut() {
+            if let ElementKind::Component(c) = &mut e.kind
+                && let Some(h) = c.host
+                && (!h.is_finite() || faces.get(&h.element()) != Some(&matches!(h, crate::ComponentHost::Wall { .. })))
+            {
+                c.host = None;
+                repairs += 1;
+            }
+        }
         // Component overrides and imported properties must be finite.
         for e in self.elements.values_mut() {
             if let ElementKind::Component(c) = &mut e.kind {
@@ -818,6 +837,26 @@ impl Project {
                     .is_some_and(|a| !a.is_valid() || !beams.contains(&r.host) || !crate::Anchorage::fits(&r.layout))
             {
                 r.anchorage = None;
+                repairs += 1;
+            }
+        }
+        // Stirrup legs out of range, or on a set that is not a beam's stirrups: two.
+        let strips: std::collections::HashSet<crate::ElementId> = self
+            .elements
+            .values()
+            .filter(|e| {
+                matches!(&e.kind, ElementKind::Foundation(f) if matches!(f.shape, crate::FoundationShape::Strip { .. }))
+            })
+            .map(|e| e.id)
+            .collect();
+        for e in self.elements.values_mut() {
+            if let ElementKind::Rebar(r) = &mut e.kind
+                && r.legs != 2
+                && !(crate::Rebar::legs_are_valid(r.legs)
+                    && matches!(r.layout, crate::RebarLayout::Stirrups { .. })
+                    && (beams.contains(&r.host) || strips.contains(&r.host)))
+            {
+                r.legs = 2;
                 repairs += 1;
             }
         }
@@ -1248,11 +1287,12 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
         hotspots,
         sheet,
         actions,
+        host,
     } = def;
     let items = items
         .iter()
         .map(|i| {
-            let ComponentItem { name, shape, material, in_plan, void, plan_only, detail, visible } = i;
+            let ComponentItem { name, shape, material, in_plan, void, plan_only, detail, visible, array } = i;
             let shape = match shape {
                 ComponentShape::Mesh { .. } => {
                     ComponentShape::Mesh { vertices: Default::default(), faces: Default::default() }
@@ -1268,6 +1308,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
                 plan_only: *plan_only,
                 detail: *detail,
                 visible: visible.clone(),
+                array: array.clone(),
             }
         })
         .collect();
@@ -1286,6 +1327,7 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
         hotspots: hotspots.clone(),
         sheet: sheet.clone(),
         actions: actions.clone(),
+        host: *host,
     };
     crate::ElementType {
         id: *id,
@@ -1301,14 +1343,21 @@ fn type_for_repair(ty: &crate::ElementType) -> crate::ElementType {
 fn repair_scripted(def: &mut crate::ComponentDef) -> usize {
     use crate::component_script::{MAX_CHOICES, MAX_HOTSPOTS, MAX_SCRIPT_LEN, MAX_TEXT_LEN, truncate};
     let mut repairs = 0;
-    for item in &mut def.items {
+    // Components nested too deep go.
+    let before = def.items.len();
+    def.items.retain(|i| match &i.shape {
+        crate::ComponentShape::Nested(n) => n.def.nesting() < crate::component_nested::MAX_NESTING,
+        _ => true,
+    });
+    repairs += before - def.items.len();
+    def.each_item_mut(&mut |item| {
         if let crate::ComponentShape::Script { source } = &mut item.shape
             && source.len() > MAX_SCRIPT_LEN
         {
             source.clear();
             repairs += 1;
         }
-    }
+    });
     for p in &mut def.params {
         repairs += usize::from(truncate(&mut p.label, MAX_TEXT_LEN)) + usize::from(truncate(&mut p.text, MAX_TEXT_LEN));
         if p.choices.len() > MAX_CHOICES {

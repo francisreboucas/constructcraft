@@ -919,8 +919,10 @@ fn panel_content(ui: &mut Ui, state: &mut AppState, name: &str, def: &cc_core::C
     ui.label(theme::title(name.to_string()));
     types_row(ui, state);
     ui.add_space(6.0);
+    hosting_row(ui, state, def);
     crate::table::section(ui, "comp-env-params", t!("comp-params"), |ui| params(ui, state, def, false));
     crate::table::section(ui, "comp-env-actions", t!("section-actions"), |ui| actions(ui, state, def));
+    nest_button(ui, state);
     let pick = state.component_env.as_ref().and_then(|e| e.pick.clone());
     match pick {
         Some(Pick::Plane(plane)) => {
@@ -1808,8 +1810,204 @@ pub fn piece_props(ui: &mut Ui, state: &mut AppState, def: &cc_core::ComponentDe
     if changed {
         crate::actions::run_command(state, set);
     }
+    if let S::Nested(nested) = &item.shape {
+        nested_rows(ui, state, def, index, nested);
+    }
+    array_rows(ui, state, def, index, item.array.as_deref());
     if ui.button(t!("action-delete")).clicked() {
         delete_pick(state);
+    }
+}
+
+/// A component inside this one: which, where it stands, how it is turned,
+/// and an expression for each of its numeric parameters (its own value when
+/// left empty).
+fn nested_rows(
+    ui: &mut Ui,
+    state: &mut AppState,
+    def: &cc_core::ComponentDef,
+    index: usize,
+    nested: &cc_core::NestedComponent,
+) {
+    use cc_engine::commands::component_piece::{ComponentPieceNest, ExprArg};
+    crate::table::readonly_row(ui, &t!("comp-env-nested"), nested.component.clone());
+    let mut set = ComponentPieceNest {
+        type_ref: type_ref(state),
+        component: None,
+        index: Some(index),
+        name: None,
+        x: None,
+        y: None,
+        z: None,
+        rotation: None,
+        params: Default::default(),
+    };
+    for (label, key, value, axis, slot) in [
+        ("X", "x", &nested.x, PlaneAxis::X, &mut set.x),
+        ("Y", "y", &nested.y, PlaneAxis::Y, &mut set.y),
+        ("Z", "z", &nested.z, PlaneAxis::Z, &mut set.z),
+    ] {
+        *slot = expr_row(ui, state, label, &format!("nested-{key}:{index}"), value, &planes_on(def, axis))
+            .map(ExprArg::Text);
+    }
+    set.rotation = expr_row(ui, state, &t!("comp-env-angle"), &format!("nested-angle:{index}"), &nested.rotation, &[])
+        .map(ExprArg::Text);
+    for p in nested.def.params.iter().filter(|p| !p.kind.is_text() && !p.hidden) {
+        let current = nested.params.get(&p.name).cloned().unwrap_or_default();
+        crate::table::row_tip(ui, p.display(), Some(&t!("comp-env-nested-param-tip", "value" => p.value)), |ui| {
+            if let Some(text) = draft_field(ui, state, &format!("nested-{}:{index}", p.name), &current, 130.0) {
+                set.params.insert(p.name.clone(), (!text.is_empty()).then_some(ExprArg::Text(text)));
+            }
+        });
+    }
+    let moved = [&set.x, &set.y, &set.z, &set.rotation].iter().any(|v| v.is_some());
+    if moved || !set.params.is_empty() {
+        crate::actions::run_command(state, set);
+    }
+}
+
+/// What the component is made to be placed on (not for what goes in a wall's opening).
+fn hosting_row(ui: &mut Ui, state: &mut AppState, def: &cc_core::ComponentDef) {
+    use cc_core::{ComponentHosting, ComponentKind as K};
+    if matches!(def.kind, K::Door | K::Window | K::Niche | K::WallOpening) || def.kind.is_2d() {
+        return;
+    }
+    let mut chosen = def.host;
+    crate::table::row_tip(ui, &t!("comp-env-hosting"), Some(&t!("comp-env-hosting-tip")), |ui| {
+        egui::ComboBox::from_id_salt("comp-env-hosting").selected_text(crate::i18n::tr(chosen.key())).show_ui(
+            ui,
+            |ui| {
+                for h in ComponentHosting::ALL {
+                    ui.selectable_value(&mut chosen, h, crate::i18n::tr(h.key()));
+                }
+            },
+        );
+    });
+    if chosen != def.host {
+        let command = cc_engine::commands::component_host::ComponentHostingSet {
+            type_ref: type_ref(state),
+            hosting: chosen.name().to_string(),
+        };
+        crate::actions::run_command(state, command);
+    }
+}
+
+/// A button listing the project's components, to put one inside this one.
+fn nest_button(ui: &mut Ui, state: &mut AppState) {
+    let Some(own) = component(state).map(|(name, _)| name) else { return };
+    let types: Vec<(ElementTypeId, String)> = state
+        .project()
+        .types
+        .values()
+        .filter_map(|t| match &t.data {
+            TypeData::Component { component, def } if *component != own && !def.kind.is_2d() => {
+                let name = if t.name == *component { t.name.clone() } else { format!("{component}: {}", t.name) };
+                Some((t.id, name))
+            }
+            _ => None,
+        })
+        .collect();
+    let mut picked = None;
+    ui.add_enabled_ui(!types.is_empty(), |ui| {
+        ui.menu_button(format!("+ {}", t!("comp-env-nested")), |ui| {
+            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                for (id, name) in &types {
+                    if ui.button(name).clicked() {
+                        picked = Some(*id);
+                        ui.close();
+                    }
+                }
+            });
+        })
+        .response
+        .on_hover_text(t!("comp-env-nested-tip"));
+    });
+    if let Some(id) = picked {
+        let command = cc_engine::commands::component_piece::ComponentPieceNest {
+            type_ref: type_ref(state),
+            component: Some(cc_engine::Ref::Id(id.0)),
+            index: None,
+            name: None,
+            x: None,
+            y: None,
+            z: None,
+            rotation: None,
+            params: Default::default(),
+        };
+        if let Some(out) = crate::actions::run_command(state, command)
+            && let Some(index) = out["index"].as_u64()
+            && let Some(env) = state.component_env.as_mut()
+        {
+            env.pick = Some(Pick::Piece(index as usize));
+        }
+    }
+}
+
+/// How a piece repeats: not at all, along a line or about an axis, how many
+/// times and how far, each an expression lockable to a plane.
+fn array_rows(
+    ui: &mut Ui,
+    state: &mut AppState,
+    def: &cc_core::ComponentDef,
+    index: usize,
+    array: Option<&cc_core::component_array::PieceArray>,
+) {
+    use cc_core::component_array::{ArrayPath, PieceArray};
+    use cc_engine::commands::component_piece::ComponentPieceArray;
+    let kind = array.map_or(0, |a| match a.path {
+        ArrayPath::Linear { .. } => 1,
+        ArrayPath::Radial { .. } => 2,
+    });
+    let names = [t!("comp-env-array-none"), t!("comp-env-array-linear"), t!("comp-env-array-radial")];
+    let mut picked = kind;
+    crate::table::row_tip(ui, &t!("comp-env-array"), Some(&t!("comp-env-array-tip")), |ui| {
+        egui::ComboBox::from_id_salt("comp-env-array")
+            .selected_text(names.get(kind).cloned().unwrap_or_default())
+            .show_ui(ui, |ui| {
+                for (i, name) in names.iter().enumerate() {
+                    ui.selectable_value(&mut picked, i, name);
+                }
+            });
+    });
+    if picked != kind {
+        let (count, zero) = (array.map_or_else(|| "3".to_string(), |a| a.count.clone()), String::new);
+        let new = match picked {
+            1 => Some(ArrayPath::Linear { x: "0.2".into(), y: zero(), z: zero() }),
+            2 => Some(ArrayPath::Radial { x: zero(), y: zero(), angle: "30".into() }),
+            _ => None,
+        }
+        .map(|path| PieceArray { path, count, extent: false });
+        crate::actions::run_command(state, ComponentPieceArray::of(type_ref(state), index, new.as_ref()));
+        return;
+    }
+    let Some(mut new) = array.cloned() else { return };
+    let mut changed = false;
+    let mut field =
+        |ui: &mut Ui, state: &mut AppState, label: String, key: &str, value: &mut String, axis: Option<PlaneAxis>| {
+            let planes = axis.map(|a| planes_on(def, a)).unwrap_or_default();
+            if let Some(text) = expr_row(ui, state, &label, &format!("array-{key}:{index}"), value, &planes) {
+                *value = text;
+                changed = true;
+            }
+        };
+    field(ui, state, t!("comp-env-array-count"), "count", &mut new.count, None);
+    match &mut new.path {
+        ArrayPath::Linear { x, y, z } => {
+            field(ui, state, t!("comp-env-array-move", "axis" => "X"), "x", x, Some(PlaneAxis::X));
+            field(ui, state, t!("comp-env-array-move", "axis" => "Y"), "y", y, Some(PlaneAxis::Y));
+            field(ui, state, t!("comp-env-array-move", "axis" => "Z"), "z", z, Some(PlaneAxis::Z));
+        }
+        ArrayPath::Radial { x, y, angle } => {
+            field(ui, state, t!("comp-env-array-axis", "axis" => "X"), "x", x, Some(PlaneAxis::X));
+            field(ui, state, t!("comp-env-array-axis", "axis" => "Y"), "y", y, Some(PlaneAxis::Y));
+            field(ui, state, t!("comp-env-angle"), "angle", angle, None);
+        }
+    }
+    crate::table::row_tip(ui, &t!("comp-env-array-extent"), Some(&t!("comp-env-array-extent-tip")), |ui| {
+        changed |= crate::table::checkbox(ui, &mut new.extent).changed();
+    });
+    if changed {
+        crate::actions::run_command(state, ComponentPieceArray::of(type_ref(state), index, Some(&new)));
     }
 }
 

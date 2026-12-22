@@ -17,6 +17,7 @@ pub mod callout;
 pub mod clash;
 pub mod component;
 pub mod component_connector;
+pub mod component_host;
 pub mod component_piece;
 pub mod component_script;
 pub mod connection;
