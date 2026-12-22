@@ -6053,6 +6053,7 @@ fn every_dialog_keeps_its_body_inside() {
         ("tag types".into(), Box::new(crate::tag_type_ui::open_list)),
         ("fill patterns".into(), Box::new(crate::fill_patterns_dialog::open)),
         ("pipe catalog".into(), Box::new(crate::pipe_catalog_dialog::open)),
+        ("finish manager".into(), Box::new(crate::finish_manager::open)),
         ("material library".into(), Box::new(crate::material_library_dialog::open)),
         ("phases".into(), Box::new(crate::phases_dialog::open)),
         ("zones".into(), Box::new(crate::zones_ui::open)),
@@ -11867,6 +11868,609 @@ fn the_measurements_dialog_threshold_follows_project_area_units() {
     harness.run();
     assert!(harness.state().dialogs.measurements.is_none());
     assert_eq!(harness.state().project().finish_measurement.opening_threshold, 0.0, "Cancel undoes the threshold");
+}
+
+fn finish_manager_harness(state: AppState) -> Harness<'static, AppState> {
+    themed_harness(state, egui::vec2(1180.0, 900.0), egui::Theme::Light, |ui, state| {
+        crate::finish_manager::show(ui.ctx(), state)
+    })
+}
+
+/// The Finish Manager creates a finish in its undoable session: Cancel
+/// takes it back, OK keeps it.
+#[test]
+fn the_finish_manager_creates_and_cancels() {
+    for keep in [true, false] {
+        let mut state = sample_state();
+        assert!(state.project().finish_types.is_empty());
+        crate::finish_manager::open(&mut state);
+        let mut harness = finish_manager_harness(state);
+        harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+        harness.run();
+        assert_eq!(harness.state().project().finish_types.len(), 1);
+        assert!(harness.state().dialogs.finishes.is_some());
+        assert!(harness.query_by_label(&t!("fm-surface")).is_some());
+        assert!(harness.query_by_label(&t!("fm-measured-in")).is_some());
+        let label = if keep { t!("action-ok") } else { t!("action-cancel") };
+        harness.get_by_role_and_label(Role::Button, &label).click();
+        harness.run();
+        assert!(harness.state().dialogs.finishes.is_none());
+        assert_eq!(harness.state().project().finish_types.len(), usize::from(keep));
+    }
+}
+
+#[test]
+fn the_finish_manager_replaces_a_finish_in_use_and_cancel_undoes_it() {
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let a = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({ "name": "A finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let b = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({ "name": "B finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let room = state.project().elements.values().find(|e| matches!(e.kind, cc_core::ElementKind::Room(_))).unwrap().id;
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": a}));
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    assert!(harness.query_by_label(&t!("fm-delete-in-use", "name" => "A finish")).is_some(), "replacement panel shown");
+    let (number, name) = match &harness.state().project().element(room).unwrap().kind {
+        cc_core::ElementKind::Room(r) => (r.number.clone(), r.name.clone()),
+        _ => panic!("room"),
+    };
+    let room_line = t!("fm-delete-in-use-rooms", "list" => format!("{number} — {name}"));
+    assert!(harness.query_by_label(&room_line).is_some(), "room usage line");
+    let scheme_prefix = t!("fm-delete-in-use-schemes", "list" => "\u{1}")
+        .split('\u{1}')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_string();
+    let labels: Vec<String> =
+        harness.query_all_by_role(Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
+    assert!(labels.iter().all(|l| !l.starts_with(&scheme_prefix)), "no empty schemes line: {labels:?}");
+    let combo = harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(t!("fm-select-replacement").as_str()))
+        .expect("replacement combo");
+    combo.click();
+    harness.run();
+    harness.get_by_label("B finish").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-replace-delete")).click();
+    harness.run();
+    assert!(harness.state().project().finish_by_id(cc_core::FinishId(a)).is_none());
+    let room = harness.state().project().element(room).unwrap();
+    assert_eq!(
+        harness
+            .state()
+            .project()
+            .room_finish(
+                match &room.kind {
+                    cc_core::ElementKind::Room(r) => r,
+                    _ => panic!("room"),
+                },
+                &cc_core::finish::SurfaceKind::floor()
+            )
+            .map(|(id, _)| id),
+        Some(cc_core::FinishId(b))
+    );
+    // Cancel undoes the replacement and the deletion together.
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+    assert!(harness.state().project().finish_by_id(cc_core::FinishId(a)).is_some());
+    assert_eq!(harness.state().project().finish_users(cc_core::FinishId(a)).rooms.len(), 1);
+}
+
+#[test]
+fn the_finish_manager_schemes_cancel_and_the_measurement_link_opens_its_dialog() {
+    let mut state = sample_state();
+    state
+        .session
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let create_scheme = |h: &mut Harness<'static, AppState>| {
+        h.get_by_label(&t!("fm-page-schemes")).click();
+        h.run();
+        h.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+        h.run();
+        assert_eq!(h.state().project().finish_schemes.len(), 0, "New starts an unsaved scheme draft");
+        let combo = h
+            .query_all_by_role(Role::ComboBox)
+            .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
+            .expect("surface finish combo");
+        combo.click();
+        h.run();
+        h.get_by_label("Tile").click();
+        h.run();
+        let scheme = h.state().project().finish_schemes.values().next().unwrap();
+        assert_eq!(scheme.surfaces.len(), 1, "picking a surface commits the scheme");
+        assert_eq!(
+            scheme
+                .surfaces
+                .values()
+                .next()
+                .and_then(|id| h.state().project().finish_by_id(*id))
+                .map(|f| f.name.as_str()),
+            Some("Tile")
+        );
+    };
+    create_scheme(&mut harness);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+    assert_eq!(harness.state().project().finish_schemes.len(), 0, "Cancel undoes the scheme");
+
+    crate::finish_manager::open(harness.state_mut());
+    harness.run();
+    create_scheme(&mut harness);
+    harness.get_by_role_and_label(Role::Button, &t!("cmd-measurements")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none(), "the link leaves the Finish Manager");
+    assert_eq!(harness.state().project().finish_schemes.len(), 1, "the link keeps the scheme");
+    assert!(harness.state().dialogs.measurements.is_some(), "the link opens Measurements & Quantities");
+}
+
+#[test]
+fn the_finish_manager_links_a_project_material() {
+    let mut state = sample_state();
+    let material = state.project().materials[0].name.clone();
+    state
+        .session
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let combo = harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
+        .expect("finish material combo");
+    combo.click();
+    harness.run();
+    harness.get_by_label(&material).click();
+    harness.run();
+    let finish = harness.state().project().finish_types.values().next().unwrap().clone();
+    assert_eq!(finish.material.as_deref(), Some(material.as_str()));
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(
+        harness.state().project().finish_types.values().next().is_some_and(|f| f.material.is_none()),
+        "Cancel undoes the material link"
+    );
+}
+
+#[test]
+fn the_finish_manager_adds_a_build_up_without_an_immediate_error() {
+    let mut state = sample_state();
+    state
+        .session
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-add-build-up")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_some());
+    let labels: Vec<String> =
+        harness.query_all_by_role(Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
+    assert!(labels.iter().all(|l| !l.contains("build-up needs")), "{labels:?}");
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+}
+
+#[test]
+fn the_finish_manager_keeps_its_size_across_tabs_and_empty_states() {
+    let mut state = sample_state();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let bounds = |h: &Harness<'static, AppState>| {
+        let title = h.get_by_label(&t!("cmd-finishes")).rect();
+        let cancel = h.get_by_role_and_label(Role::Button, &t!("action-cancel")).rect();
+        (title, cancel)
+    };
+    let (title0, cancel0) = bounds(&harness);
+    let same = |h: &Harness<'static, AppState>, what: &str| {
+        let (title, cancel) = bounds(h);
+        assert!((title.min - title0.min).length() < 0.5, "{what}: title moved {title:?} vs {title0:?}");
+        assert!((cancel.min - cancel0.min).length() < 0.5, "{what}: footer moved {cancel:?} vs {cancel0:?}");
+    };
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    same(&harness, "empty schemes tab");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    same(&harness, "new scheme draft");
+    harness.get_by_label(&t!("fm-page-finishes")).click();
+    harness.run();
+    same(&harness, "finishes tab");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    same(&harness, "new finish");
+}
+
+#[test]
+fn the_finish_manager_keeps_a_finish_name_edit_across_tabs() {
+    let mut state = sample_state();
+    state
+        .session
+        .execute("finish_create", serde_json::json!({ "name": "Old name", "surface": "floor", "unit": "square_metre"}))
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let field = harness
+        .query_all_by_role(Role::TextInput)
+        .find(|n| n.value().as_deref() == Some("Old name"))
+        .expect("finish name field");
+    field.click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).unwrap().type_text("New name");
+    harness.run();
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    harness.get_by_label(&t!("fm-page-finishes")).click();
+    harness.run();
+    let values: Vec<String> =
+        harness.query_all_by_role(Role::TextInput).filter_map(|n| n.value().map(|v| v.to_string())).collect();
+    assert!(values.iter().any(|v| v == "New name"), "{values:?}");
+    harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    harness.run();
+    assert!(harness.state().project().finish_types.values().any(|f| f.name == "New name"), "the name was saved");
+    assert!(!harness.state().project().finish_types.values().any(|f| f.name == "Old name"), "the old name is gone");
+}
+
+#[test]
+fn the_finish_manager_lists_only_the_usage_groups_that_apply() {
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let a = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({ "name": "Scheme finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let b = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({ "name": "Both finish", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(&mut state, "finish_scheme_create", serde_json::json!({ "name": "Test scheme", "surfaces": {"floor": a}}));
+    run(&mut state, "finish_scheme_create", serde_json::json!({ "name": "Second scheme", "surfaces": {"floor": b}}));
+    let room = state.project().elements.values().find(|e| matches!(e.kind, cc_core::ElementKind::Room(_))).unwrap().id;
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": b}));
+    let (number, name) = match &state.project().element(room).unwrap().kind {
+        cc_core::ElementKind::Room(r) => (r.number.clone(), r.name.clone()),
+        _ => panic!("room"),
+    };
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let usage = |key: &str, list: &str| crate::i18n::tr_args(key, &[("list", list.to_string())]);
+    let usage_has =
+        |h: &Harness<'static, AppState>, key: &str, list: &str| h.query_by_label(&usage(key, list)).is_some();
+    let prefix = |key: &str| usage(key, "\u{1}").split('\u{1}').next().unwrap_or_default().trim_end().to_string();
+    // Scheme finish is used only by a scheme: just the schemes line, never "Rooms: —".
+    harness.get_by_label_contains("Scheme finish").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "Test scheme"));
+    let labels: Vec<String> =
+        harness.query_all_by_role(Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
+    let rooms_prefix = prefix("fm-delete-in-use-rooms");
+    assert!(labels.iter().all(|l| !l.starts_with(&rooms_prefix)), "{labels:?}");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-cancel-delete")).click();
+    harness.run();
+    // Both finish is used by a room and a scheme: both lines, each with its own label.
+    harness.get_by_label_contains("Both finish").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    assert!(usage_has(&harness, "fm-delete-in-use-rooms", &format!("{number} — {name}")));
+    assert!(usage_has(&harness, "fm-delete-in-use-schemes", "Second scheme"));
+}
+
+#[test]
+fn the_finish_manager_replacement_refreshes_the_scheme_editor() {
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let a = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({ "name": "Old floor", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let b = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({ "name": "New floor", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    run(&mut state, "finish_scheme_create", serde_json::json!({ "name": "Test scheme", "surfaces": {"floor": a}}));
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_label_contains("Old floor").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("action-delete")).click();
+    harness.run();
+    let combo = harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(t!("fm-select-replacement").as_str()))
+        .expect("replacement combo");
+    combo.click();
+    harness.run();
+    harness.get_by_label("New floor").click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-replace-delete")).click();
+    harness.run();
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    harness.get_by_label("Test scheme").click();
+    harness.run();
+    let combos: Vec<String> =
+        harness.query_all_by_role(Role::ComboBox).filter_map(|n| n.value().map(|v| v.to_string())).collect();
+    assert!(combos.iter().any(|v| v == "New floor"), "scheme combos: {combos:?}");
+    let scheme =
+        harness.state().project().finish_schemes.values().find(|s| s.name == "Test scheme").expect("test scheme");
+    assert_eq!(scheme.surfaces[&cc_core::finish::SurfaceKind::floor()].0, b);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+}
+
+#[test]
+fn the_finish_manager_edits_an_in_use_finish_without_changing_its_surface() {
+    use cc_core::ElementKind;
+    use cc_core::finish::SurfaceKind;
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let tile = run(
+        &mut state,
+        "finish_create",
+        serde_json::json!({ "name": "Old name", "description": "Old description", "surface": "floor", "unit": "square_metre"}),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let room = state.project().elements.values().find(|e| matches!(e.kind, ElementKind::Room(_))).unwrap().id;
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [room.0], "surface": "floor", "finish": tile}));
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let desc = harness
+        .query_all_by_role(Role::MultilineTextInput)
+        .find(|n| n.value().as_deref() == Some("Old description"))
+        .expect("description field");
+    desc.focus();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.query_all_by_role(Role::MultilineTextInput).find(|n| n.is_focused()).unwrap().type_text("New description");
+    harness.run();
+    // Clicking another field commits the description; the surface stays floor.
+    let name = harness
+        .query_all_by_role(Role::TextInput)
+        .find(|n| n.value().as_deref() == Some("Old name"))
+        .expect("name field");
+    name.click();
+    harness.run();
+    let got = harness.state().project().finish_by_id(cc_core::FinishId(tile)).unwrap().clone();
+    assert_eq!(got.description, "New description");
+    assert_eq!(got.surface, SurfaceKind::floor());
+    harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+    harness.run();
+    assert!(harness.state().dialogs.finishes.is_none());
+    assert_eq!(harness.state().project().finish_by_id(cc_core::FinishId(tile)).unwrap().description, "New description");
+}
+
+#[test]
+fn the_finish_manager_names_new_and_duplicated_items_uniquely() {
+    let mut state = sample_state();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+    harness.run();
+    let mut names: Vec<String> = harness.state().project().finish_types.values().map(|f| f.name.clone()).collect();
+    names.sort();
+    assert_eq!(names, vec![t!("finish-new-name"), format!("{} 2", t!("finish-new-name"))]);
+    harness.get_by_role_and_label(Role::Button, &t!("fm-duplicate")).click();
+    harness.run();
+    let mut names: Vec<String> = harness.state().project().finish_types.values().map(|f| f.name.clone()).collect();
+    names.sort();
+    assert_eq!(names.len(), 3);
+    assert!(names.contains(&format!("{} 2 2", t!("finish-new-name"))), "{names:?}");
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    for expected in [t!("finish-scheme-new-name"), format!("{} 2", t!("finish-scheme-new-name"))] {
+        harness.get_by_role_and_label(Role::Button, &t!("fm-new")).click();
+        harness.run();
+        let combo = harness
+            .query_all_by_role(Role::ComboBox)
+            .find(|n| n.value().as_deref() == Some(t!("fm-not-set").as_str()))
+            .expect("surface finish combo");
+        combo.click();
+        harness.run();
+        harness.get_by_label(&t!("finish-new-name")).click();
+        harness.run();
+        assert!(harness.state().project().finish_schemes.values().any(|s| s.name == expected), "{expected}");
+    }
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+}
+
+#[test]
+fn the_finish_manager_follows_the_project_unit_for_base_finishes() {
+    let mut state = sample_state();
+    state.session.execute("units_set", serde_json::json!({"preset": "imperial"})).unwrap();
+    state
+        .session
+        .execute("finish_create", serde_json::json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"}))
+        .unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    assert!(
+        harness.query_all_by_role(Role::ComboBox).any(|n| n.value().as_deref() == Some("ft²")),
+        "area finishes show the project's area unit"
+    );
+    let floor = t!("fm-surface-floor");
+    harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(floor.as_str()))
+        .expect("surface combo")
+        .click();
+    harness.run();
+    harness.get_by_label(&t!("fm-surface-base")).click();
+    harness.run();
+    let finish = harness.state().project().finish_types.values().next().unwrap().clone();
+    assert_eq!(finish.surface, cc_core::finish::SurfaceKind::base());
+    assert_eq!(finish.unit, cc_core::finish::FinishUnit::Metre, "base switches to length");
+    assert!(
+        harness.query_all_by_role(Role::ComboBox).any(|n| n.value().as_deref() == Some("ft")),
+        "base finishes show the project's length unit"
+    );
+    let base = t!("fm-surface-base");
+    harness
+        .query_all_by_role(Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(base.as_str()))
+        .expect("surface combo")
+        .click();
+    harness.run();
+    harness.get_by_label(&t!("fm-surface-floor")).click();
+    harness.run();
+    let finish = harness.state().project().finish_types.values().next().unwrap().clone();
+    assert_eq!(finish.unit, cc_core::finish::FinishUnit::SquareMetre, "area switches back to area");
+    assert!(harness.query_all_by_role(Role::ComboBox).any(|n| n.value().as_deref() == Some("ft²")));
+}
+
+/// Dragging a number of a finish (an attribute, a layer's thickness) is one
+/// undo step, and the next drag is another.
+#[test]
+fn the_finish_manager_drags_are_one_undo_step() {
+    let mut state = sample_state();
+    let finish = serde_json::json!({
+        "name": "Tile", "surface": "floor", "unit": "square_metre",
+        "attributes": [{"name": "Slip", "value": {"type": "number", "value": 10.0, "unit": ""}}],
+        "build_up": {"layers": [{"name": "Screed", "role": "screed", "thickness": 0.05}]},
+    });
+    state.session.execute("finish_create", finish).unwrap();
+    crate::finish_manager::open(&mut state);
+    // Tall enough to show the attribute and the layer without scrolling.
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    let read = |h: &Harness<'static, AppState>| {
+        let f = h.state().project().finish_types.values().next().unwrap();
+        let cc_core::finish::FinishValue::Number { value, .. } = f.attributes[0].value else { panic!("a number") };
+        (value, f.build_up.as_ref().unwrap().layers[0].thickness.unwrap())
+    };
+    let drag = |h: &mut Harness<'static, AppState>, nth: usize| {
+        let field = h.query_all_by_role(Role::SpinButton).nth(nth).expect("a number field");
+        field.scroll_to_me();
+        h.run();
+        let at = h.query_all_by_role(Role::SpinButton).nth(nth).expect("a number field").rect().center();
+        h.hover_at(at);
+        h.run();
+        h.drag_at(at);
+        h.run();
+        for step in 1..=5 {
+            h.hover_at(at + egui::vec2(8.0 * step as f32, 0.0));
+            h.run();
+        }
+        h.drop_at(at + egui::vec2(40.0, 0.0));
+        h.run();
+    };
+    let depth = harness.state().session.doc.undo_depth();
+    let before = read(&harness);
+    drag(&mut harness, 0);
+    let first = read(&harness);
+    assert!(first.0 > before.0, "the attribute was dragged: {first:?}");
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1, "one step for the drag");
+    drag(&mut harness, 0);
+    assert!(read(&harness).0 > first.0);
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 2, "another drag is another step");
+    drag(&mut harness, 1);
+    assert!(read(&harness).1 > before.1, "the layer was dragged");
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 3);
+    harness.get_by_role_and_label(Role::Button, &t!("action-cancel")).click();
+    harness.run();
+    assert_eq!(read(&harness), before, "Cancel undoes the drags");
+}
+
+/// The only finish of a scheme can be changed but not cleared, since the
+/// engine takes no scheme without one; with two, either can be cleared.
+#[test]
+fn the_finish_manager_keeps_the_last_finish_of_a_scheme() {
+    let mut state = sample_state();
+    let mut create = |name: &str, surface: &str| {
+        let args = serde_json::json!({"name": name, "surface": surface, "unit": "square_metre"});
+        state.session.execute("finish_create", args).unwrap()["id"].as_u64().unwrap()
+    };
+    let (tile, paint) = (create("Tile", "floor"), create("Paint", "wall"));
+    let scheme = serde_json::json!({"name": "Wet", "surfaces": {"floor": tile, "wall": paint}});
+    state.session.execute("finish_scheme_create", scheme).unwrap();
+    crate::finish_manager::open(&mut state);
+    let mut harness = finish_manager_harness(state);
+    harness.run();
+    harness.get_by_label(&t!("fm-page-schemes")).click();
+    harness.run();
+    let open_combo = |h: &mut Harness<'static, AppState>, value: &str| {
+        let combo = h.query_all_by_role(Role::ComboBox).find(|n| n.value().as_deref() == Some(value));
+        combo.expect("surface combo").click();
+        h.run();
+    };
+    let unset = |h: &Harness<'static, AppState>| h.query_all_by_role_and_label(Role::Button, &t!("fm-not-set")).count();
+    let surfaces =
+        |h: &Harness<'static, AppState>| h.state().project().finish_schemes.values().next().unwrap().surfaces.len();
+    open_combo(&mut harness, "Paint");
+    assert_eq!(unset(&harness), 1, "one of two can be cleared");
+    harness.get_by_role_and_label(Role::Button, &t!("fm-not-set")).click();
+    harness.run();
+    assert_eq!(surfaces(&harness), 1);
+    open_combo(&mut harness, "Tile");
+    assert_eq!(unset(&harness), 0, "the last one cannot");
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    if harness.state().dialogs.finishes.is_some() {
+        harness.get_by_role_and_label(Role::Button, &t!("action-ok")).click();
+        harness.run();
+    }
+    assert!(harness.state().dialogs.finishes.is_none(), "OK closes the dialog");
 }
 
 /// *Trench* and *Supports* work on the selected pipes, and the panel and

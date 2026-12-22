@@ -1758,7 +1758,7 @@ mod tests {
         let _ = r.repair(&p.finish_types, &p.finish_schemes);
         assert!(r.scheme.is_none());
         scheme.surfaces.clear();
-        assert!(scheme.validate(&p).is_err());
+        assert!(scheme.validate(&p).is_err(), "a scheme needs at least one surface");
     }
 
     #[test]

@@ -1160,3 +1160,35 @@ fn finish_index_treats_non_finite_quantities_as_unmeasured() {
     assert!(paint["total"].is_null(), "{paint}");
     assert_eq!(paint["unmeasured"], 1, "{paint}");
 }
+
+#[test]
+fn a_scheme_needs_a_surface() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let err = fails(&mut s, "finish_scheme_create", json!({ "name": "Empty", "surfaces": {}}));
+    assert!(err.message.contains("invalid_scheme"), "{}", err.message);
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({ "name": "Standard", "surfaces": {"floor": tile}})));
+    let err = fails(&mut s, "finish_scheme_set", json!({"scheme": scheme, "surfaces": {}}));
+    assert!(err.message.contains("invalid_scheme"), "{}", err.message);
+    let listed = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(listed["schemes"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["schemes"][0]["surfaces"]["floor"]["name"], "Tile");
+}
+
+#[test]
+fn finish_replacement_updates_schemes_and_following_rooms() {
+    let mut s = Session::default();
+    let tile = id(&run(&mut s, "finish_create", json!({ "name": "Tile", "surface": "floor", "unit": "square_metre"})));
+    let vinyl =
+        id(&run(&mut s, "finish_create", json!({ "name": "Vinyl", "surface": "floor", "unit": "square_metre"})));
+    let scheme = id(&run(&mut s, "finish_scheme_create", json!({ "name": "Standard", "surfaces": {"floor": tile}})));
+    let r = add_room(&mut s, "Living");
+    run(&mut s, "room_finish_set", json!({"rooms": [r], "scheme": scheme}));
+    let replaced = run(&mut s, "finish_delete", json!({"finish": tile, "replace_with": vinyl}));
+    assert_eq!(replaced["replaced_with"], vinyl);
+    let list = run(&mut s, "finish_scheme_list", json!({}));
+    assert_eq!(list["schemes"][0]["surfaces"]["floor"]["id"], vinyl);
+    let get = run(&mut s, "element_get", json!({"id": r}));
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"], vinyl);
+    assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["source"], "scheme");
+}

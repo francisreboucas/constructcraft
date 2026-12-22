@@ -71,6 +71,8 @@ pub enum Icon {
     FillPatterns,
     Profiles,
     PipeCatalog,
+    Finishes,
+    FinishScheme,
     Trench,
     PipeSupports,
     MacroRecord,
@@ -259,7 +261,7 @@ pub enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    pub const ALL: [Icon; 239] = [
+    pub const ALL: [Icon; 241] = [
         Icon::New,
         Icon::Open,
         Icon::Save,
@@ -315,6 +317,8 @@ impl Icon {
         Icon::FillPatterns,
         Icon::Profiles,
         Icon::PipeCatalog,
+        Icon::Finishes,
+        Icon::FinishScheme,
         Icon::Trench,
         Icon::PipeSupports,
         Icon::MacroRecord,
@@ -559,6 +563,8 @@ impl Icon {
             Icon::FillPatterns => include_str!("../../../assets/icons/ui/fill-patterns.svg"),
             Icon::Profiles => include_str!("../../../assets/icons/ui/profiles.svg"),
             Icon::PipeCatalog => include_str!("../../../assets/icons/ui/pipe_catalog.svg"),
+            Icon::Finishes => include_str!("../../../assets/icons/ui/finishes.svg"),
+            Icon::FinishScheme => include_str!("../../../assets/icons/ui/finish-scheme.svg"),
             Icon::Trench => include_str!("../../../assets/icons/ui/trench.svg"),
             Icon::PipeSupports => include_str!("../../../assets/icons/ui/pipe_supports.svg"),
             Icon::MacroRecord => include_str!("../../../assets/icons/ui/macro-record.svg"),
@@ -1021,6 +1027,20 @@ mod tests {
                 p.a() > 128 && (x == 0 || y == 0 || x == 19 || y == 19)
             });
             assert_eq!(edge.count(), 0, "{icon:?} touches the border");
+        }
+    }
+
+    /// Every built-in icon draws white ink, so its layer takes the theme's
+    /// ink tone instead of an SVG color such as `currentColor` (black).
+    #[test]
+    fn every_icon_draws_white_ink() {
+        for icon in Icon::ALL {
+            let source = icon.source();
+            assert!(!source.contains("currentColor"), "{icon:?} uses currentColor");
+            let image = rasterize(icon, Layer::Ink, 20).unwrap_or_else(|| panic!("{icon:?} does not rasterize"));
+            for p in image.pixels.iter().filter(|p| p.a() > 0) {
+                assert_eq!((p.r(), p.g(), p.b()), (p.a(), p.a(), p.a()), "{icon:?} ink is not white");
+            }
         }
     }
 
