@@ -664,6 +664,10 @@ pub struct HostOpening {
     /// symbol (a door's swing, a window's sash lines).
     #[serde(default, skip_serializing_if = "is_false")]
     pub own_symbol: bool,
+    /// With `own_symbol`: plans also draw the arc each leaf of the
+    /// `door_operation` (or panel of a window's `operation`) swings.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub own_swing: bool,
     /// How a window's panels open (doors ignore it): the plan symbol and
     /// the IFC panel properties.
     #[serde(default, skip_serializing_if = "WindowOperation::is_fixed")]

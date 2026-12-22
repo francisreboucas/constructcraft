@@ -392,6 +392,10 @@ pub struct Viewport {
     /// drawing's half width, at most 60).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_line: Option<f64>,
+    /// Draw the title (name, scale and line) on the sheet; a schedule has
+    /// none, its title is in its first row.
+    #[serde(default = "shown", skip_serializing_if = "is_shown")]
+    pub show_title: bool,
     /// Draw the view's crop boundary on this sheet (and its prints and
     /// exports); by default it is left off, whatever the view shows on screen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -410,6 +414,14 @@ fn is_zero(v: &DVec2) -> bool {
     *v == DVec2::ZERO
 }
 
+fn shown() -> bool {
+    true
+}
+
+fn is_shown(v: &bool) -> bool {
+    *v
+}
+
 /// Lowest and highest column of a schedule split on a sheet, paper millimeters.
 pub const MIN_SPLIT_HEIGHT: f64 = 10.0;
 pub const MAX_SPLIT_HEIGHT: f64 = 5000.0;
@@ -424,6 +436,7 @@ impl Viewport {
             center,
             title_offset: DVec2::ZERO,
             title_line: None,
+            show_title: true,
             show_crop: false,
             max_height: None,
             columns: None,
@@ -502,14 +515,20 @@ pub enum ViewKind {
         #[serde(default, skip_serializing_if = "Underlay::is_empty")]
         underlay: Underlay,
         /// View depth: how far below the level, in meters, the plan sees
-        /// what lies under its floor (buried pipes and the like), drawn
-        /// dashed as seen beyond. `None`: only what reaches the level.
+        /// what lies under its floor: a services plan its buried pipes and
+        /// the like, dashed as seen beyond; another plan what no floor or
+        /// other element above hides. `None`: only what reaches the level.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         view_depth: Option<f64>,
         /// An area plan: the areas and area boundary lines of this scheme
         /// over the plan, the areas filled in color (see [`crate::area`]).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         area_scheme: Option<crate::AreaSchemeId>,
+        /// A roof plan: the whole model seen from above instead of a cut
+        /// through it, what stands higher hiding what is under it. It sees
+        /// down to `view_depth` below its level, or to the ground.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        roof: bool,
     },
     CeilingPlan {
         level: LevelId,
@@ -1057,7 +1076,13 @@ impl ViewKind {
             underlay: Underlay::default(),
             view_depth: None,
             area_scheme: None,
+            roof: false,
         }
+    }
+
+    /// Whether the view is a roof plan (see [`ViewKind::FloorPlan`]).
+    pub fn is_roof_plan(&self) -> bool {
+        matches!(self, ViewKind::FloorPlan { roof: true, .. })
     }
 
     /// The area scheme of an area plan (see [`ViewKind::FloorPlan`]).

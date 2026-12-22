@@ -2509,6 +2509,29 @@ fn doors_and_windows_are_components() {
         })
         .count();
     assert!(lines > 8, "the leaves' outlines and the swing symbol (the tag draws annotation lines): {lines}");
+    // With `own_swing` the arcs of its operation too, a leaf's width from each jamb (issue #755).
+    let arcs = |s: &mut Session| -> Vec<glam::DVec2> {
+        let drawing = s.drawing(plan).unwrap();
+        let ends = drawing.prims.iter().filter_map(|p| match p {
+            cc_views::Prim::Line { a, b, element: Some(e), style: cc_views::LineStyle::Thin, .. }
+                if e.0 == id(&door) =>
+            {
+                Some([*a, *b])
+            }
+            _ => None,
+        });
+        ends.flatten().collect()
+    };
+    assert!(arcs(&mut s).is_empty(), "no arc of its own accord");
+    let mut swinging = def.clone();
+    swinging["opening"]["own_swing"] = json!(true);
+    swinging["opening"]["door_operation"] = json!("DoubleDoor");
+    run(&mut s, "type_set", json!({"type": id(&double), "params": {"def": swinging}}));
+    let arc = arcs(&mut s);
+    let jambs = [2.2, 3.8].map(|x| glam::DVec2::new(x, -thickness / 2.0));
+    assert!(arc.len() > 20 && arc.iter().all(|p| jambs.iter().any(|j| (p.distance(*j) - 0.8).abs() < 1e-6)), "{arc:?}");
+    run(&mut s, "undo", json!({}));
+
     // The swing is a plan symbol only: three solids (two leaves and the head).
     assert_eq!(s.geometry().solids_of(cc_core::ElementId(id(&door))).count(), 3);
 
