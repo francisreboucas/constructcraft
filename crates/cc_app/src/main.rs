@@ -125,6 +125,7 @@ mod thumbnails;
 mod title_bar;
 mod title_block_env;
 mod tools;
+mod trench_ui;
 mod truss_ui;
 mod type_dialog;
 #[cfg(test)]

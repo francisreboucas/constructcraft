@@ -108,6 +108,8 @@ pub enum ElementKind {
     Topography(crate::topography::Topography),
     /// A building pad graded into its terrain.
     Pad(crate::pad::Pad),
+    /// A trench dug for buried pipes, or along a path (see [`crate::trench`]).
+    Trench(crate::trench::Trench),
     /// A 2D line, arc, circle or ellipse drawn in one view.
     DetailLine(crate::detail::DetailLine),
     /// A 2D area of one view filled as its type says.
@@ -171,6 +173,7 @@ impl Element {
             ElementKind::Connection(_) => Category::Connection,
             ElementKind::Topography(_) => Category::Topography,
             ElementKind::Pad(_) => Category::Pad,
+            ElementKind::Trench(_) => Category::Trench,
             ElementKind::DetailLine(_) => Category::DetailLine,
             ElementKind::FilledRegion(_) => Category::FilledRegion,
             ElementKind::MaskingRegion(_) => Category::MaskingRegion,
@@ -462,6 +465,8 @@ impl Element {
                 t.points.iter_mut().for_each(|p| *p += delta.extend(0.0));
             }
             ElementKind::Pad(p) => p.outline.iter_mut().for_each(|q| *q += delta),
+            // One with pipes follows them.
+            ElementKind::Trench(t) => t.path.iter_mut().for_each(|q| *q += delta),
             ElementKind::Component(c) => c.position += delta,
             ElementKind::Pipe(s) | ElementKind::Conduit(s) | ElementKind::CableTray(s) => {
                 s.start += delta;

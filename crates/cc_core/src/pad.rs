@@ -92,7 +92,8 @@ impl Project {
     }
 
     /// Pads whose level differs from their terrain's and valves whose level
-    /// differs from their pipe's, with the level they take.
+    /// differs from their pipe's (trenches: their first pipe's), with the
+    /// level they take.
     pub(crate) fn pad_levels(&self) -> Vec<(ElementId, crate::LevelId)> {
         self.elements
             .values()
@@ -101,6 +102,7 @@ impl Project {
                     ElementKind::Pad(p) => p.host,
                     ElementKind::Valve(v) => v.host,
                     ElementKind::Connection(c) => c.member,
+                    ElementKind::Trench(t) => *t.pipes.first()?,
                     _ => return None,
                 };
                 let host = self.element(host)?;

@@ -53,6 +53,7 @@ pub mod stair;
 pub mod strip;
 mod strip_rebar;
 pub mod topography;
+pub mod trench;
 mod wall;
 #[cfg(test)]
 mod wall_layers_tests;

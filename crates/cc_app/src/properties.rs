@@ -616,6 +616,7 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
         ElementKind::Mass(m) => mass_props(ui, state, &el, m),
         ElementKind::Topography(t) => topography_props(ui, state, &el, t),
         ElementKind::Pad(p) => pad_props(ui, state, &el, p),
+        ElementKind::Trench(t) => crate::trench_ui::props(ui, state, &el, t),
         ElementKind::Pile(p) => pile_props(ui, state, &el, p),
         ElementKind::Component(c) => component_props(ui, state, &el, c),
         ElementKind::Wall(w) => {
@@ -1909,6 +1910,7 @@ fn component_services(ui: &mut Ui, state: &mut AppState, el: &Element, c: &cc_co
     let class = match mep {
         cc_core::MepData::Device { device, .. } => device.class(),
         cc_core::MepData::Fixture { .. } => SystemClass::Plumbing,
+        cc_core::MepData::PipeSupport => return,
     };
     section(ui, "mep-system", t!("section-mep"), |ui| {
         let mut system = c.system;
@@ -1944,6 +1946,7 @@ fn component_services(ui: &mut Ui, state: &mut AppState, el: &Element, c: &cc_co
                 readonly_row(ui, &t!("col-drain-units"), format::number(drain_units, 1));
                 readonly_row(ui, &t!("prop-supply-weight"), format::number(supply_weight, 2));
             }
+            cc_core::MepData::PipeSupport => {}
         }
     });
 }

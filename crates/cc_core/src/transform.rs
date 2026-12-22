@@ -257,6 +257,8 @@ impl Element {
             // Placed by its wall.
             ElementKind::WallFraming(_) => {}
             ElementKind::Pad(pad) => pad.outline.iter_mut().for_each(p),
+            // One with pipes follows them.
+            ElementKind::Trench(trench) => trench.path.iter_mut().for_each(p),
             ElementKind::Topography(topo) => {
                 topo.boundary.iter_mut().for_each(p);
                 for q in &mut topo.points {
@@ -511,6 +513,17 @@ impl crate::Project {
                 .filter(|e| matches!(&e.kind, ElementKind::Valve(v) if set.contains(&v.host)))
                 .cloned(),
         );
+        // Copied pipes take along the trenches that hold no others.
+        out.extend(
+            self.elements
+                .values()
+                .filter(|e| !set.contains(&e.id))
+                .filter(|e| {
+                    matches!(&e.kind, ElementKind::Trench(t)
+                        if !t.pipes.is_empty() && t.pipes.iter().all(|p| set.contains(p)))
+                })
+                .cloned(),
+        );
         // A copied pile cap takes its piles along.
         out.extend(
             self.elements
@@ -590,6 +603,8 @@ impl crate::Project {
                 .find(|t| t.id == v.host)
                 .or_else(|| self.element(v.host))
                 .is_some_and(|t| matches!(t.kind, ElementKind::Pipe(_))),
+            // Only with a pipe of its own: the pipes it came from are in a trench already.
+            ElementKind::Trench(t) => t.pipes.is_empty() || set.iter().any(|x| t.pipes.contains(&x.id)),
             // Only with its wall: the wall it came from has a framing already.
             ElementKind::WallFraming(f) => set.iter().any(|w| w.id == f.wall && w.as_wall().is_some()),
             _ => true,
@@ -712,6 +727,18 @@ impl crate::EditCtx<'_> {
                     c.host = host;
                 }
             }
+            // Copied trenches hold the copies of their pipes (one whose pipes
+            // were not accepted has none, and goes).
+            for id in &created[first..] {
+                let Some(ElementKind::Trench(t)) = self.element_mut(*id).map(|e| &mut e.kind) else { continue };
+                if !t.pipes.is_empty() {
+                    t.pipes = t.pipes.iter().filter_map(|p| remap.get(p).copied()).collect();
+                    if t.pipes.is_empty() {
+                        self.remove_element(*id);
+                    }
+                }
+            }
+            created.retain(|id| self.project().element(*id).is_some());
             // Copied framings frame the copies of their walls.
             for id in &created[first..] {
                 let Some(ElementKind::WallFraming(f)) = self.element_mut(*id).map(|e| &mut e.kind) else { continue };

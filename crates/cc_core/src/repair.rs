@@ -118,6 +118,7 @@ fn element_is_valid(e: &Element) -> bool {
         ElementKind::Connection(_) => true,
         ElementKind::Topography(t) => t.is_valid(),
         ElementKind::Pad(p) => p.is_valid(),
+        ElementKind::Trench(t) => t.is_valid(),
     }
 }
 
@@ -307,6 +308,7 @@ impl Project {
                     }
                 }
                 TypeData::Valve { .. } => {}
+                TypeData::Trench(spec) => repairs += spec.repair(),
                 TypeData::LightningConductor { diameter, .. } => {
                     use crate::lightning::{MAX_CONDUCTOR_DIAMETER, MIN_CONDUCTOR_DIAMETER};
                     repairs += usize::from(fix_positive(diameter, 0.008));
@@ -403,7 +405,7 @@ impl Project {
                                 repairs += 1;
                             }
                         }
-                        None => {}
+                        Some(crate::MepData::PipeSupport) | None => {}
                     }
                 }
             }
@@ -489,6 +491,9 @@ impl Project {
             }
         }
 
+        // Trenches: only pipes (one left without any goes below, as invalid).
+        repairs += self.repair_trenches();
+
         // Elements: repeat until stable, since removing a wall orphans what it hosts.
         loop {
             let invalid: Vec<_> = self
@@ -564,6 +569,7 @@ impl Project {
             for id in invalid {
                 self.elements.remove(&id);
             }
+            repairs += self.repair_trenches();
         }
         // One framing per wall.
         repairs += self.repair_wall_framings();
@@ -693,20 +699,26 @@ impl Project {
                 repairs += 1;
             }
         }
-        // Components hold on to walls and ceilings that exist.
-        let faces: std::collections::BTreeMap<crate::ElementId, bool> = self
+        // Components hold on to walls, ceilings and pipes that exist.
+        let faces: std::collections::BTreeMap<crate::ElementId, u8> = self
             .elements
             .values()
             .filter_map(|e| match &e.kind {
-                ElementKind::Wall(_) => Some((e.id, true)),
-                ElementKind::Ceiling(_) => Some((e.id, false)),
+                ElementKind::Wall(_) => Some((e.id, 0)),
+                ElementKind::Ceiling(_) => Some((e.id, 1)),
+                ElementKind::Pipe(_) => Some((e.id, 2)),
                 _ => None,
             })
             .collect();
+        let face = |h: &crate::ComponentHost| match h {
+            crate::ComponentHost::Wall { .. } => 0,
+            crate::ComponentHost::Ceiling { .. } => 1,
+            crate::ComponentHost::Pipe { .. } => 2,
+        };
         for e in self.elements.values_mut() {
             if let ElementKind::Component(c) = &mut e.kind
                 && let Some(h) = c.host
-                && (!h.is_finite() || faces.get(&h.element()) != Some(&matches!(h, crate::ComponentHost::Wall { .. })))
+                && (!h.is_finite() || faces.get(&h.element()) != Some(&face(&h)))
             {
                 c.host = None;
                 repairs += 1;
