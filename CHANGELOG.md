@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The menu of the **project browser's header** opens *Browser Organization* (#759), so a scheme that leaves the tree without groups can be changed from there.
+- *Browser Organization* moved from the menu of a group in the project browser to the menu of the **project browser's header** (#759), so a scheme that leaves the tree without groups can be changed from there.
 - The properties of a plan show its **discipline** (#758): architecture, structure or the building service it is a plan of.
 - Plans, elevations and sections draw the **surface patterns** of materials (tile joints on a floor or a wall, by type or painted) in the *Hidden line*, *Shaded* and *Consistent colors* styles too, hidden by what stands in front of them (#757). They were drawn in *Textures* only, as 3D views still do.
 - **Ceiling plans** draw the columns their cut plane goes through, in section as floor plans do (#753).
