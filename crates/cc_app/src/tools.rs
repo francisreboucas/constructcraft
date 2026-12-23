@@ -882,7 +882,7 @@ pub fn chain_back(state: &mut AppState) -> bool {
     if let Some(step) = state.interaction.chain.last().copied() {
         if state.session.doc.revision() == step.revision {
             for _ in 0..step.steps {
-                crate::actions::run_command(state, cc_engine::commands::project::Undo {});
+                crate::actions::run_command(state, cc_engine::commands::project::Undo::default());
             }
             state.interaction.chain.pop();
             state.interaction.chain_redo.push(step);

@@ -22,7 +22,7 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 - **Phases**: [`phases_list`](#phases_list), [`phase_create`](#phase_create), [`phase_set`](#phase_set), [`phase_delete`](#phase_delete), [`elements_phase_set`](#elements_phase_set), [`elements_demolish`](#elements_demolish), [`phase_creation_set`](#phase_creation_set), [`phase_filters_list`](#phase_filters_list), [`phase_filter_create`](#phase_filter_create), [`phase_filter_set`](#phase_filter_set), [`phase_filter_delete`](#phase_filter_delete), [`phase_graphics_get`](#phase_graphics_get), [`phase_graphics_set`](#phase_graphics_set)
 - **Design options**: [`options_list`](#options_list), [`option_set_create`](#option_set_create), [`option_set_rename`](#option_set_rename), [`option_set_delete`](#option_set_delete), [`option_create`](#option_create), [`option_set`](#option_set), [`option_delete`](#option_delete), [`option_accept_primary`](#option_accept_primary), [`elements_option_set`](#elements_option_set), [`view_options_set`](#view_options_set), [`option_active_set`](#option_active_set)
 - **Visual programming**: [`graph_run`](#graph_run), [`graph_check`](#graph_check), [`graph_nodes`](#graph_nodes), [`graph_elements`](#graph_elements), [`graph_release`](#graph_release)
-- **Macros**: [`macro_check`](#macro_check), [`macro_format`](#macro_format)
+- **Macros**: [`macro_run`](#macro_run), [`macro_check`](#macro_check), [`macro_format`](#macro_format)
 - **Plugin data**: [`plugin_data_get`](#plugin_data_get), [`plugin_data_set`](#plugin_data_set), [`plugin_data_list`](#plugin_data_list)
 
 ## Project and files
@@ -121,7 +121,9 @@ No parameters.
 
 *edit* — Undo the last edit.
 
-No parameters.
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `step` | integer | optional | Undo only if the last edit is this one: the `undo_step` a `macro_run` returned. Refused when something else changed the model since, so an agent never undoes the work of the user or of another agent. |
 
 ### `redo`
 
@@ -5329,6 +5331,17 @@ No parameters.
 | `elements` | [id, …] | optional | Ids of the elements to release (default: all of the graph's). |
 
 ## Macros
+
+### `macro_run`
+
+*edit* — Run a macro whole: all its steps, with nothing else in between, as one undo step. If a step fails, everything the earlier ones did is taken back and the error tells which step it was. Steps are queries and edits; commands that work with files or replace the project, `undo`, `redo`, `language_set` and `macro_run` itself are refused before anything runs, since they cannot be taken back. A step uses what an earlier one made with `{"$step": n}` (its `id`; `"path": "/created/0"` for another value of its result). Returns the number of `steps`, their `results` in order, and `undo_step`, which `undo` takes as `step` to undo this run and nothing else (null when nothing changed).
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `name` | string | optional | Name of the undo step ("Run macro" by default). |
+| `path` | string | optional | Path of a macro file, instead of `text`. |
+| `text` | string | optional | The macro itself: one `{"command": ..., "args": {...}}` object per line (`//` lines are comments), or a JSON array of them. |
+| `wait` | number | optional | Over MCP, when the project is open in the app and the app is busy (a dialog is open, a long task runs): how many seconds the macro waits in line, the oldest first, before it is refused. 30 by default, at most 600, 0 to be refused at once. Keep it below the time your client waits for a tool. Nothing waits elsewhere. |
 
 ### `macro_check`
 

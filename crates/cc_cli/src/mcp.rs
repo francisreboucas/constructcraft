@@ -24,7 +24,10 @@ what view is active and what the user has selected); otherwise one project is op
 project_new, project_open or ifc_import; save with project_save. Lengths are meters, angles degrees, \
 points [x, y]. Levels, types, views and materials accept an id or a name; elements take ids (see \
 elements_list). element_get/type_get/view_get show the params that element_set/type_set/view_set change. \
-Every edit is one undo step (undo, redo).";
+Every edit is one undo step (undo, redo). \
+Send edits that belong together as one macro_run: nothing runs between its steps, they are one undo step, a failure \
+takes them all back, and it waits in line while the app is busy. The user and other agents may edit the same \
+project: undo a macro_run with undo and its undo_step, which is refused if something else changed since.";
 
 /// The tool that tells about the app (not an engine command).
 const CONTEXT_TOOL: &str = "app_context";

@@ -167,7 +167,6 @@ fn nodes(
                 } else if row.clicked() {
                     open = !open;
                 }
-                row.context_menu(|ui| organization_button(ui, state));
                 if !searching {
                     ui.data_mut(|d| d.insert_persisted(id, open));
                 }

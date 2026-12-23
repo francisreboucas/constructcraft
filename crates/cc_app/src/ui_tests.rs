@@ -7161,6 +7161,24 @@ fn the_browser_header_opens_its_organization() {
     assert!(harness.state().dialogs.browser_org.is_some());
 }
 
+/// Browser Organization is in the menu of the browser's header alone, not
+/// in one of the groups of the tree (issue #759).
+#[test]
+fn a_browser_group_does_not_offer_the_organization() {
+    let mut harness = themed_harness(sample_state(), egui::vec2(1200.0, 800.0), egui::Theme::Light, |ui, state| {
+        crate::side_panels::show(ui, state);
+    });
+    harness.run();
+    let entry = format!("{}…", t!("action-browser-organization"));
+    let group = format!("{}  ", crate::i18n::tr(cc_core::ViewCategory::FloorPlan.key()));
+    harness.get_by_label(&group).click_secondary();
+    harness.run();
+    assert!(harness.query_by_label(&entry).is_none());
+    harness.get_by_label(&crate::side_panels::Pane::Browser.title()).click_secondary();
+    harness.run();
+    assert!(harness.query_by_label(&entry).is_some());
+}
+
 /// The properties of a plan tell its discipline (issue #758).
 #[test]
 fn a_plan_tells_its_discipline() {

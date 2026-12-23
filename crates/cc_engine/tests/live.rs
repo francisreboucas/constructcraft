@@ -105,3 +105,35 @@ fn replacing_the_document_is_counted() {
     session.execute("project_new", json!({})).unwrap();
     assert_eq!(session.replacements(), before + 1);
 }
+
+#[test]
+fn a_request_whose_client_goes_is_abandoned() {
+    let dir = folder("abandoned");
+    let server = Server::start(&dir, Arc::new(|| {})).unwrap();
+    let next = |server: &Server| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        loop {
+            if let Some(request) = server.try_recv() {
+                return request;
+            }
+            assert!(std::time::Instant::now() < deadline, "no request came");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let found = Discovery::read(&dir).unwrap();
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", found.port)).unwrap();
+    let message = json!({"id": 1, "token": found.token, "method": "execute"});
+    std::io::Write::write_all(&mut stream, format!("{message}\n").as_bytes()).unwrap();
+    let request = next(&server);
+    // Past a few checks of the connection it is still wanted.
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    assert!(!request.is_abandoned());
+    drop(stream);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !request.is_abandoned() {
+        assert!(std::time::Instant::now() < deadline, "the closed connection was not noticed");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    drop(server);
+    let _ = std::fs::remove_dir_all(&dir);
+}

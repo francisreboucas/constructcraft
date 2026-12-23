@@ -16,7 +16,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -26,6 +26,8 @@ pub const FILE_NAME: &str = "live.json";
 pub const MAX_LINE: usize = 64 * 1024 * 1024;
 /// How long a client waits for the app to answer one request.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// How often the server looks whether a client waiting for an answer is gone.
+const CLOSED_CHECK: Duration = Duration::from_millis(250);
 /// How long a client tries to reach the port the discovery file names.
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 
@@ -106,10 +108,17 @@ fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
 pub struct Request {
     pub method: String,
     pub params: Value,
+    abandoned: Arc<AtomicBool>,
     reply: Sender<Result<Value, EngineError>>,
 }
 
 impl Request {
+    /// Whether the client closed the connection while it waited: nobody
+    /// reads the answer, so a request not started yet should not run.
+    pub fn is_abandoned(&self) -> bool {
+        self.abandoned.load(Ordering::SeqCst)
+    }
+
     pub fn answer(self, result: Result<Value, EngineError>) {
         // The client may have gone; nothing to do then.
         let _ = self.reply.send(result);
@@ -253,13 +262,28 @@ fn serve(stream: TcpStream, shared: &Shared) {
         let method = message.get("method").and_then(Value::as_str).unwrap_or_default().to_string();
         let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
         let (reply, answer) = channel();
+        let abandoned = Arc::new(AtomicBool::new(false));
         let sent = match shared.tx.lock() {
-            Ok(tx) => tx.send(Request { method, params, reply }).is_ok(),
+            Ok(tx) => tx.send(Request { method, params, abandoned: abandoned.clone(), reply }).is_ok(),
             Err(_) => false,
         };
         (shared.waker)();
         let result = if sent {
-            answer.recv().unwrap_or_else(|_| Err(EngineError::new(ErrorCode::Internal, "the app did not answer")))
+            loop {
+                match answer.recv_timeout(CLOSED_CHECK) {
+                    Ok(result) => break result,
+                    Err(RecvTimeoutError::Disconnected) => {
+                        break Err(EngineError::new(ErrorCode::Internal, "the app did not answer"));
+                    }
+                    Err(RecvTimeoutError::Timeout) => {
+                        if is_closed(reader.get_ref()) {
+                            abandoned.store(true, Ordering::SeqCst);
+                            (shared.waker)();
+                            return;
+                        }
+                    }
+                }
+            }
         } else {
             Err(EngineError::new(ErrorCode::Internal, "the app is closing"))
         };
@@ -271,6 +295,19 @@ fn serve(stream: TcpStream, shared: &Shared) {
             return;
         }
     }
+}
+
+/// Whether the other end closed the connection, without reading from it.
+fn is_closed(stream: &TcpStream) -> bool {
+    if stream.set_nonblocking(true).is_err() {
+        return true;
+    }
+    let closed = match stream.peek(&mut [0]) {
+        Ok(read) => read == 0,
+        Err(e) => !matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted),
+    };
+    // Left non-blocking, the connection could not be served any more.
+    stream.set_nonblocking(false).is_err() || closed
 }
 
 fn failure(id: Value, code: ErrorCode, message: &str) -> Value {
