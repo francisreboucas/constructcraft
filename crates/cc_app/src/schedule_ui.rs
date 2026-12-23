@@ -1,8 +1,8 @@
 //! Schedule (table) view, its definition dialog (fields, filter, sorting and
 //! grouping, formatting, appearance) and CSV export.
 
-use crate::actions;
 use crate::dialog::{Dialog, session};
+use crate::finish_picker::{SurfacePicker, surface_picker};
 use crate::i18n::tr;
 use crate::state::AppState;
 use crate::t;
@@ -10,10 +10,9 @@ use crate::theme::{self, PALETTE};
 use cc_core::finish::SurfaceKind;
 use cc_core::graphics::FilterOp;
 use cc_core::{
-    Category, ColumnAlign, ColumnFormat, ElementId, ElementKind, ScheduleDef, ScheduleField, ScheduleFilter, SortLevel,
-    ViewId, ViewKind,
+    Category, ColumnAlign, ColumnFormat, ElementId, ScheduleDef, ScheduleField, ScheduleFilter, SortLevel, ViewId,
+    ViewKind,
 };
-use cc_engine::commands::finishes as finish_cmd;
 use cc_views::Cell;
 use egui::{Context, RichText, Ui};
 use std::collections::BTreeSet;
@@ -124,8 +123,17 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
         let widths = column_widths(ui, state.session.doc.revision(), view_id, &table);
         let headers = table.header_texts(&|key| tr(key));
         let row_height = ui.spacing().interact_size.y.max(ui.text_style_height(&egui::TextStyle::Body));
+        // The note under the table keeps its place: the rows take the height left over it.
+        let note = table.note.as_ref().map(|note| {
+            let comma = crate::i18n::language().decimal_comma();
+            let text = crate::i18n::table_note_text(note, &state.project().units, comma);
+            let font = egui::TextStyle::Small.resolve(ui.style());
+            ui.painter().layout(text, font, PALETTE.text_muted, ui.available_width())
+        });
+        let note_height = note.as_ref().map_or(0.0, |n| n.size().y + ui.spacing().item_spacing.y);
+        let height = (ui.available_height() - note_height).max(0.0);
         // The header stays on top; only the rows in sight are laid out, so long schedules stay cheap.
-        egui::ScrollArea::horizontal().auto_shrink([false, false]).show(ui, |ui| {
+        egui::ScrollArea::horizontal().max_height(height).auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = egui::vec2(COLUMN_GAP, ROW_GAP);
             row_cells(ui, &widths, row_height, None, |ui, i| {
                 let h = headers.get(i).cloned().unwrap_or_default();
@@ -170,8 +178,9 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
                         if editable
                             && let Some(field) = table.fields.get(i).copied()
                             && let Some(surface) = finish_field_surface(field)
-                            && finish_cell(ui, state, view_id, row.element, surface, field, &text, selected)
                         {
+                            let id = egui::Id::new(("schedule-finish", view_id.0, row.element.0, i));
+                            clicked |= finish_cell(ui, state, id, row.element, field, &surface, selected);
                             return;
                         }
                         let text = if text.is_empty() && i == 0 { "—".to_string() } else { text };
@@ -183,13 +192,8 @@ pub fn show(ui: &mut Ui, state: &mut AppState, view_id: ViewId) {
                 }
             });
         });
-        if let Some(note) = &table.note {
-            let text =
-                crate::i18n::table_note_text(note, &state.project().units, crate::i18n::language().decimal_comma());
-            if !text.trim().is_empty() {
-                ui.add_space(6.0);
-                ui.label(RichText::new(text).size(11.5).color(PALETTE.text_muted));
-            }
+        if let Some(note) = note {
+            ui.label(note);
         }
     });
 }
@@ -205,93 +209,25 @@ fn finish_field_surface(field: ScheduleField) -> Option<SurfaceKind> {
     }
 }
 
-/// A room schedule's finish name cell: the searchable picker filtered to
-/// `surface`. Picking a finish runs `room_finish_set` (an override under a
-/// scheme); clearing runs `room_finish_clear`. Returns false when the row is
-/// not a room, so the caller draws the plain cell.
-#[allow(clippy::too_many_arguments)]
+/// A room schedule's finish name cell: the picker of `surface`, looking like the
+/// other cells. Returns whether it was clicked.
 fn finish_cell(
     ui: &mut Ui,
     state: &mut AppState,
-    view_id: ViewId,
-    room_id: ElementId,
-    surface: SurfaceKind,
+    id: egui::Id,
+    room: ElementId,
     field: ScheduleField,
-    text: &str,
+    surface: &SurfaceKind,
     selected: bool,
 ) -> bool {
-    let (shown, options, clear, current, has_direct, hover) = {
-        let p = state.project();
-        let Some(ElementKind::Room(room)) = p.element(room_id).map(|e| &e.kind) else {
-            return false;
-        };
-        let resolved = room.finishes.resolved(p, &surface);
-        let def = resolved.and_then(|(id, _)| p.finish_by_id(id));
-        let shown = match def {
-            Some(_) if text.is_empty() => "—".to_string(),
-            Some(_) => text.to_string(),
-            None => t!("fm-not-set"),
-        };
-        let hover = def.map(|d| d.description.clone()).unwrap_or_default();
-        let has_direct = room.finishes.surfaces.contains_key(&surface);
-        let clear = has_direct.then(|| {
-            let label = if room.finishes.scheme.is_some() { t!("fm-palette-use-scheme") } else { t!("fm-not-set") };
-            (label, false)
-        });
-        let options = crate::finish_picker::finish_options(p, &surface);
-        let current = resolved.map(|(id, _)| id);
-        (shown, options, clear, current, has_direct, hover)
-    };
-    let combo_id = egui::Id::new(("schedule-finish-combo", view_id.0, room_id.0, surface.as_str(), field));
-    let search_id = egui::Id::new(("schedule-finish-search", view_id.0, room_id.0, surface.as_str(), field));
-    let clear_ref = clear.as_ref().map(|(label, selected)| (label.as_str(), *selected));
+    let visuals = ui.visuals_mut();
+    let fill = if selected { visuals.selection.bg_fill } else { egui::Color32::TRANSPARENT };
+    visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
+    visuals.widgets.inactive.weak_bg_fill = fill;
+    visuals.widgets.inactive.fg_stroke.color = PALETTE.text;
     let label = crate::properties::field_label(field);
-    let outcome = ui
-        .scope(|ui| {
-            crate::finish_picker::flat_cell(ui, selected);
-            ui.spacing_mut().button_padding = egui::vec2(4.0, 1.0);
-            crate::finish_picker::picker(
-                ui,
-                combo_id,
-                search_id,
-                &label,
-                &shown,
-                clear_ref,
-                &options,
-                current,
-                &hover,
-                "fm-palette-no-finishes",
-            )
-        })
-        .inner;
-    if outcome.clicked || outcome.choice.is_some() {
-        state.selection = BTreeSet::from([room_id]);
-    }
-    let Some(choice) = outcome.choice else { return true };
-    match choice {
-        Some(id) => {
-            if current != Some(id) {
-                actions::run_command(
-                    state,
-                    finish_cmd::RoomFinishSet {
-                        rooms: vec![room_id.0],
-                        surface: Some(surface.as_str().to_string()),
-                        finish: Some(id.0),
-                        scheme: None,
-                    },
-                );
-            }
-        }
-        None => {
-            if has_direct {
-                actions::run_command(
-                    state,
-                    finish_cmd::RoomFinishClear { rooms: vec![room_id.0], surface: Some(surface.as_str().to_string()) },
-                );
-            }
-        }
-    }
-    true
+    // The table is a document: an override shows in the tooltip, not in the cell.
+    surface_picker(ui, state, &[room.0], surface, SurfacePicker { id, label: &label, mark: false })
 }
 
 /// Space between columns and between rows of the table.
@@ -319,11 +255,16 @@ fn column_widths(ui: &Ui, revision: u64, view: ViewId, table: &cc_views::Table) 
     let measure = |text: String, font: &egui::FontId| painter.layout_no_wrap(text, font.clone(), PALETTE.text).size().x;
     // A selectable label pads its text on both sides.
     let pad = 2.0 * ui.spacing().button_padding.x;
+    let not_set = measure(t!("fm-not-set"), &body_font);
     let mut widths: Vec<f32> =
         table.header_texts(&|key| tr(key)).into_iter().map(|h| measure(h, &bold_font).max(MIN_COLUMN)).collect();
     for row in &table.rows {
         for (i, cell) in row.cells.iter().enumerate() {
-            let w = measure(cell_text(cell), &body_font) + pad;
+            let mut w = measure(cell_text(cell), &body_font) + pad;
+            // A finish cell is a picker: its arrow, and what it shows with no finish.
+            if table.fields.get(i).copied().and_then(finish_field_surface).is_some() {
+                w = w.max(not_set + pad) + ui.spacing().icon_width + ui.spacing().icon_spacing;
+            }
             if let Some(slot) = widths.get_mut(i) {
                 *slot = slot.max(w);
             } else {

@@ -844,6 +844,36 @@ impl Session {
         }
     }
 
+    /// Run `f`, the commands of one job, as one undo step named `name`: all
+    /// of it or nothing. When it fails, what it changed is taken back and
+    /// cannot be redone, with the settings that edit commands change outside
+    /// the undo history (the active design option, the phase new elements go
+    /// into, the elements hidden for a while).
+    pub(crate) fn whole<R>(&mut self, name: &str, f: impl FnOnce(&mut Session) -> Result<R>) -> Result<R> {
+        let (depth, revision) = (self.doc.undo_depth(), self.doc.revision());
+        let (option, phase) = (self.doc.project.active_option, self.doc.creation_phase);
+        let temporary = self.temporary.clone();
+        self.doc.break_merge();
+        let result = f(self);
+        if result.is_ok() {
+            self.doc.squash_since(depth, name);
+        } else {
+            self.doc.discard_since(depth);
+            // A command that failed half-way undid its own edits, which left
+            // them to redo on a model without what `f` did before them.
+            if self.doc.revision() != revision {
+                self.doc.clear_redo();
+            }
+            self.doc.set_active_option(option);
+            self.doc.creation_phase = phase;
+            if self.temporary != temporary {
+                self.temporary = temporary;
+                self.temporary_revision += 1;
+            }
+        }
+        result
+    }
+
     /// Record a command that succeeded; `first_id` is the id counter before
     /// it ran.
     fn record(&mut self, name: &str, args: Value, result: &Value, first_id: u64, merge_key: Option<u64>, depth: usize) {
@@ -1245,7 +1275,7 @@ impl Session {
     /// squashed into one undo step (undone when it failed), a command that
     /// succeeded is recorded in the macro being recorded, and a top-level
     /// one fires its events.
-    fn finish(&mut self, begun: Begun, result: Result<Value>) -> Result<Value> {
+    fn finish(&mut self, begun: Begun, mut result: Result<Value>) -> Result<Value> {
         let Begun { name, top, journal, depth, history, merge_key, recorded_args, first_id } = begun;
         if crate::extension::is_extension_name(&name) {
             match &result {
@@ -1268,6 +1298,14 @@ impl Session {
             let changes = if journal { self.doc.take_journal() } else { None };
             if result.is_ok() {
                 self.fire_after(&name, changes, history);
+            }
+            // Read now: what event handlers stored joined the step, which
+            // gave it a new identity.
+            if name == <crate::commands::macros::MacroRun as crate::Command>::NAME
+                && let Ok(Value::Object(out)) = &mut result
+            {
+                let step = self.doc.undo_top_id().filter(|_| self.doc.undo_depth() > depth);
+                out.insert("undo_step".into(), serde_json::json!(step));
             }
         }
         result

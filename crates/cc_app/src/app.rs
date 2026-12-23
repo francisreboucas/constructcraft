@@ -535,7 +535,7 @@ impl ConstructApp {
         self.state.updates.poll();
         crate::jobs::poll(&mut self.state);
         self.live.follow(&ctx, self.state.prefs.live_link);
-        self.live.poll(&mut self.state);
+        self.live.poll(&ctx, &mut self.state);
         self.state.follow_selection();
         self.state.hint.begin_frame();
         if !self.state.textures_to_free.is_empty()
