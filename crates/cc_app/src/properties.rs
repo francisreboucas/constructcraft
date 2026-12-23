@@ -408,6 +408,9 @@ fn multi_edit(ui: &mut Ui, state: &mut AppState, category: Category) {
         });
     }
     multi_identity(ui, state, ids, elements, category);
+    if category == Category::Room {
+        crate::finish_palette::show(ui, state, ids);
+    }
 }
 
 /// Rows of the shared parameters in `fields`, each changed on every element.
@@ -2615,6 +2618,7 @@ fn room_props(ui: &mut Ui, state: &mut AppState, el: &Element, r: &cc_core::Room
         }
         None => readonly_row(ui, &field_label(cc_core::ScheduleField::Area), t!("room-not-enclosed")),
     });
+    crate::finish_palette::show(ui, state, &[id]);
 }
 
 /// The bar count or the stirrup spacing of a reinforcement set, editable.
