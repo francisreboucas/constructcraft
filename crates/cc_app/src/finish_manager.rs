@@ -386,7 +386,7 @@ fn commit_draft(state: &mut AppState, d: &mut FinishManagerDialog, page: Page) -
     }
 }
 
-fn surface_label(surface: &SurfaceKind) -> String {
+pub(crate) fn surface_label(surface: &SurfaceKind) -> String {
     match surface.as_str() {
         SurfaceKind::FLOOR => tr("fm-surface-floor"),
         SurfaceKind::WALL => tr("fm-surface-wall"),

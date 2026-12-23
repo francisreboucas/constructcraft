@@ -5151,3 +5151,5 @@ fm-palette-use-scheme = Use scheme
 fm-palette-no-finishes = No finishes for this surface
 fm-palette-no-schemes = No schemes yet
 fm-palette-no-match = No matches
+fm-palette-override = { $name } (override)
+fm-palette-clear-overrides = Clear overrides

@@ -12621,6 +12621,8 @@ fn the_room_palette_assigns_schemes_and_surfaces() {
     let f = finishes(&harness);
     assert_eq!(f.scheme, Some(cc_core::FinishSchemeId(scheme)));
     assert_eq!(f.surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(vinyl)));
+    let marked = t!("fm-palette-override", "name" => "Vinyl");
+    assert_eq!(value(&harness, &t!("fm-surface-floor")), Some(marked), "an override is marked");
     harness.get_by_role_and_label(Role::ComboBox, &t!("fm-surface-floor")).click();
     harness.run();
     harness.get_by_label(&t!("fm-palette-use-scheme")).click();
@@ -12703,15 +12705,25 @@ fn the_room_palette_edits_several_rooms_in_one_step() {
         b.finishes.resolved(harness.state().project(), &SurfaceKind::floor()),
         Some((cc_core::FinishId(wood), FinishSource::Assigned))
     );
-    // Choosing a scheme for both clears the override and applies it to r2 as well.
-    harness.get_by_role_and_label(Role::ComboBox, &t!("fm-scheme")).click();
-    harness.run();
-    harness.get_by_label("Sample scheme").click();
-    harness.run();
+    // Choosing a scheme for both applies it to r2; r1, which already follows it, keeps its override.
+    let pick = |h: &mut Harness<'static, AppState>, entry: &str| {
+        h.get_by_role_and_label(Role::ComboBox, &t!("fm-scheme")).click();
+        h.run();
+        h.get_by_label(entry).click();
+        h.run();
+    };
+    pick(&mut harness, "Sample scheme");
     let (a, b) = (room(&harness, r1), room(&harness, r2));
     assert_eq!(a.finishes.scheme, Some(cc_core::FinishSchemeId(scheme)));
     assert_eq!(b.finishes.scheme, Some(cc_core::FinishSchemeId(scheme)));
-    assert!(a.finishes.surfaces.is_empty() && b.finishes.surfaces.is_empty());
+    assert_eq!(a.finishes.surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(wood)));
+    assert!(b.finishes.surfaces.is_empty());
+    assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some(t!("props-varies").as_str()));
+    // Clearing the overrides is an entry of its own, one undo step for both rooms.
+    let depth = harness.state().session.doc.undo_depth();
+    pick(&mut harness, &t!("fm-palette-clear-overrides"));
+    assert_eq!(harness.state().session.doc.undo_depth(), depth + 1);
+    assert!(room(&harness, r1).finishes.surfaces.is_empty() && room(&harness, r2).finishes.surfaces.is_empty());
     assert_eq!(value(&harness, &t!("fm-surface-floor")).as_deref(), Some("Tile"));
 }
 
@@ -12777,4 +12789,98 @@ fn the_room_palette_picker_shows_matches_after_a_search_shrinks_again() {
         _ => panic!("room"),
     };
     assert_eq!(finishes.surfaces.get(&SurfaceKind::floor()), Some(&cc_core::FinishId(oak)));
+}
+
+/// Picking the value a room already has in the Scheme row changes nothing:
+/// neither the finishes of a room with no scheme nor the overrides of one.
+#[test]
+fn the_room_palette_keeps_finishes_when_the_current_scheme_is_picked_again() {
+    let mut state = sample_state();
+    let run = |s: &mut AppState, name: &str, args: serde_json::Value| {
+        s.session.execute(name, args).unwrap_or_else(|e| panic!("{name}: {e}"))
+    };
+    let mut finish = |name: &str| {
+        let args = serde_json::json!({ "name": name, "surface": "floor", "unit": "square_metre"});
+        run(&mut state, "finish_create", args)["id"].as_u64().unwrap()
+    };
+    let (tile, wood) = (finish("Tile"), finish("Wood"));
+    let args = serde_json::json!({ "name": "Sample scheme", "surfaces": {"floor": tile}});
+    let scheme = run(&mut state, "finish_scheme_create", args)["id"].as_u64().unwrap();
+    let rooms = room_ids(&state);
+    let (r1, r2) = (rooms[0], rooms[1]);
+    run(&mut state, "room_finish_clear", serde_json::json!({"rooms": [r1.0, r2.0]}));
+    run(&mut state, "room_finish_set", serde_json::json!({"rooms": [r1.0], "surface": "floor", "finish": wood}));
+    state.selection = [r1].into_iter().collect();
+    let mut harness = room_palette_harness(state);
+    harness.run();
+    let finishes = |h: &Harness<'static, AppState>, id| match &h.state().project().element(id).unwrap().kind {
+        cc_core::ElementKind::Room(r) => r.finishes.clone(),
+        _ => panic!("room"),
+    };
+    // The entry of an open picker: the closed boxes may show the same text.
+    let pick = |h: &mut Harness<'static, AppState>, entry: &str| {
+        h.get_by_role_and_label(Role::ComboBox, &t!("fm-scheme")).click();
+        h.run();
+        h.get_by_role_and_label(Role::Button, entry).click();
+        h.run();
+    };
+    let unchanged = |h: &mut Harness<'static, AppState>, entry: &str| {
+        let (before, depth) = (finishes(h, r1), h.state().session.doc.undo_depth());
+        assert!(!before.surfaces.is_empty());
+        pick(h, entry);
+        assert_eq!(finishes(h, r1), before, "{entry}");
+        assert_eq!(h.state().session.doc.undo_depth(), depth, "{entry}");
+    };
+    unchanged(&mut harness, &t!("fm-not-set"));
+
+    let set = |h: &mut Harness<'static, AppState>, args: serde_json::Value| {
+        h.state_mut().session.execute("room_finish_set", args).unwrap();
+        h.run();
+    };
+    set(&mut harness, serde_json::json!({"rooms": [r1.0], "scheme": scheme}));
+    set(&mut harness, serde_json::json!({"rooms": [r1.0], "surface": "floor", "finish": wood}));
+    unchanged(&mut harness, "Sample scheme");
+
+    // With another room of no scheme, "Not set" clears the first and leaves the finishes of the other.
+    set(&mut harness, serde_json::json!({"rooms": [r2.0], "surface": "floor", "finish": wood}));
+    let other = finishes(&harness, r2);
+    harness.state_mut().selection = [r1, r2].into_iter().collect();
+    harness.run();
+    pick(&mut harness, &t!("fm-not-set"));
+    assert!(finishes(&harness, r1).is_empty());
+    assert_eq!(finishes(&harness, r2), other);
+}
+
+#[test]
+fn the_room_palette_picker_opens_unfiltered_after_escape() {
+    let mut state = sample_state();
+    for name in ["Tile", "Wood"] {
+        let args = serde_json::json!({ "name": name, "surface": "floor", "unit": "square_metre"});
+        state.session.execute("finish_create", args).unwrap();
+    }
+    let room = room_ids(&state)[0];
+    state.session.execute("room_finish_clear", serde_json::json!({"rooms": [room.0]})).unwrap();
+    state.selection = [room].into_iter().collect();
+    let mut harness = room_palette_harness(state);
+    harness.run();
+    let floor = t!("fm-surface-floor");
+    harness.get_by_role_and_label(Role::ComboBox, &floor).click();
+    harness.run();
+    let hint = t!("fm-search");
+    harness
+        .query_all_by_role(Role::TextInput)
+        .find(|n| n.accesskit_node().placeholder() == Some(hint.as_str()))
+        .expect("picker search")
+        .click();
+    harness.run();
+    harness.query_all_by_role(Role::TextInput).find(|n| n.is_focused()).unwrap().type_text("wood");
+    harness.run();
+    assert!(harness.query_by_label("Tile").is_none(), "filtered out");
+    assert!(harness.query_by_label("Wood").is_some());
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label("Wood").is_none(), "closed");
+    harness.get_by_role_and_label(Role::ComboBox, &floor).click();
+    harness.run();
+    assert!(harness.query_by_label("Tile").is_some(), "every finish shows again");
 }

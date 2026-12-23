@@ -5151,3 +5151,5 @@ fm-palette-use-scheme = Usar esquema
 fm-palette-no-finishes = Nenhum acabamento para esta superfície
 fm-palette-no-schemes = Nenhum esquema ainda
 fm-palette-no-match = Nenhum resultado
+fm-palette-override = { $name } (sobreposto)
+fm-palette-clear-overrides = Limpar sobreposições
