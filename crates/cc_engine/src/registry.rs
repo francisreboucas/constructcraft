@@ -692,6 +692,7 @@ registry![
         graph::GraphRelease,
     ],
     "Macros" => [
+        macros::MacroRun,
         macros::MacroCheck,
         macros::MacroFormat,
     ],

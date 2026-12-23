@@ -225,15 +225,29 @@ impl Command for ProjectInfoSet {
 }
 
 /// Undo the last edit.
-#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
-pub struct Undo {}
+pub struct Undo {
+    /// Undo only if the last edit is this one: the `undo_step` a `macro_run`
+    /// returned. Refused when something else changed the model since, so an
+    /// agent never undoes the work of the user or of another agent.
+    #[serde(default)]
+    pub step: Option<u64>,
+}
 
 impl Command for Undo {
     const NAME: &'static str = "undo";
     const KIND: CommandKind = CommandKind::Edit;
     fn run(self, s: &mut Session) -> Result<Value> {
         let name = s.doc.undo_name().map(str::to_string);
+        if let Some(step) = self.step
+            && s.doc.undo_top_id() != Some(step)
+        {
+            return Err(EngineError::rejected(match name {
+                Some(last) => format!("nothing was undone: step {step} is not the last edit any more ({last} is)"),
+                None => format!("nothing was undone: step {step} is not in the undo history"),
+            }));
+        }
         if !s.doc.undo() {
             return Err(EngineError::rejected("nothing to undo"));
         }
