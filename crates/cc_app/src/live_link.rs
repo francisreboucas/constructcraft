@@ -6,19 +6,33 @@
 //!
 //! Edits wait for a quiet moment: they are refused, with the reason, while a
 //! dialog whose Cancel undoes its edits is open, a component is being edited,
-//! a macro is being recorded or a long task runs. Commands that replace the
+//! a macro is being recorded or a long task runs. A `macro_run` (a whole job)
+//! waits in line instead, the oldest first, for as long as its `wait` says,
+//! and is dropped if its client goes or another project is opened meanwhile
+//! ([`Queue`]). Commands that replace the
 //! project (new, open, import) are refused while it has unsaved changes.
 
 use crate::state::AppState;
 use crate::t;
-use cc_engine::live::{Server, Waker};
+use cc_engine::live::{Request, Server, Waker};
 use cc_engine::{CommandKind, EngineError, ErrorCode};
 use serde_json::{Value, json};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 /// Requests answered in one frame at most (the rest wait for the next).
 const PER_FRAME: usize = 64;
 /// Elements of the selection listed by [`context`] at most.
 const MAX_SELECTION: usize = 500;
+/// The command that waits in line while the app is busy.
+const JOB: &str = "macro_run";
+/// How long a job waits when it does not say, and at most, in seconds.
+const WAIT: f64 = 30.0;
+const MAX_WAIT: f64 = 600.0;
+/// Jobs waiting at most; more are refused as other edits are.
+const MAX_WAITING: usize = 256;
+/// How often the line is looked at while nothing else draws a frame.
+const RECHECK: Duration = Duration::from_millis(250);
 /// The commands that replace the open project.
 const REPLACING: [&str; 4] = ["project_new", "project_open", "ifc_import", "rvt_import"];
 
@@ -28,6 +42,77 @@ pub struct Link {
     server: Option<Server>,
     /// Starting failed (no data folder, no port): not retried every frame.
     failed: bool,
+    queue: Queue,
+}
+
+/// A job waiting for the app to be free.
+struct Waiting {
+    request: Request,
+    since: Instant,
+    wait: Duration,
+    /// The document it was sent to ([`AppState::generation`]).
+    generation: u64,
+}
+
+/// The jobs waiting for the app to be free, the oldest first.
+#[derive(Default)]
+struct Queue(VecDeque<Waiting>);
+
+impl Queue {
+    /// Answer `request`, or put it in line when it is a job and the app is busy.
+    fn take(&mut self, state: &mut AppState, request: Request, now: Instant) {
+        let wait = if busy(state).is_some() { job_wait(&request) } else { None };
+        match wait {
+            Some(wait) if self.0.len() < MAX_WAITING => {
+                self.0.push_back(Waiting { request, since: now, wait, generation: state.generation });
+            }
+            _ => {
+                let answer = answer(state, &request.method, request.params.clone());
+                request.answer(answer);
+            }
+        }
+    }
+
+    /// Drop the jobs that can no longer run and, while the app is free, run
+    /// the others in order (at most [`PER_FRAME`]).
+    fn advance(&mut self, state: &mut AppState, now: Instant) {
+        for waiting in std::mem::take(&mut self.0) {
+            if waiting.request.is_abandoned() {
+                continue;
+            }
+            let refused = if waiting.generation != state.generation {
+                Some("another project was opened in ConstructCraft while it waited in line.".to_string())
+            } else {
+                busy(state).filter(|_| now.saturating_duration_since(waiting.since) >= waiting.wait).map(|why| {
+                    format!("it waited {} s in line and the app is still busy: {why}", waiting.wait.as_secs())
+                })
+            };
+            match refused {
+                Some(why) => waiting
+                    .request
+                    .answer(Err(EngineError::new(ErrorCode::Rejected, format!("{JOB} was not run: {why}")))),
+                None => self.0.push_back(waiting),
+            }
+        }
+        for _ in 0..PER_FRAME {
+            // A job may make the app busy, or open another project.
+            if busy(state).is_some() || self.0.front().is_none_or(|w| w.generation != state.generation) {
+                break;
+            }
+            let Some(waiting) = self.0.pop_front() else { break };
+            let answer = answer(state, &waiting.request.method, waiting.request.params.clone());
+            waiting.request.answer(answer);
+        }
+    }
+}
+
+/// How long `request` may wait in line; `None` when it does not wait.
+fn job_wait(request: &Request) -> Option<Duration> {
+    if request.method != "execute" || request.params.get("name").and_then(Value::as_str) != Some(JOB) {
+        return None;
+    }
+    let seconds = request.params.pointer("/args/wait").and_then(Value::as_f64).unwrap_or(WAIT);
+    (seconds > 0.0).then(|| Duration::from_secs_f64(seconds.min(MAX_WAIT)))
 }
 
 impl Link {
@@ -35,6 +120,8 @@ impl Link {
     pub fn follow(&mut self, ctx: &egui::Context, on: bool) {
         if !on {
             self.server = None;
+            // Dropped unanswered: their clients get an error.
+            self.queue = Queue::default();
             self.failed = false;
             return;
         }
@@ -58,15 +145,20 @@ impl Link {
 
     /// Answer the requests waiting; the number of agents connected goes to
     /// `state.live_clients` for the status bar.
-    pub fn poll(&mut self, state: &mut AppState) {
+    pub fn poll(&mut self, ctx: &egui::Context, state: &mut AppState) {
         let Some(server) = &self.server else {
             state.live_clients = 0;
             return;
         };
+        // Jobs waiting go before what arrives now.
+        let now = Instant::now();
+        self.queue.advance(state, now);
         for _ in 0..PER_FRAME {
             let Some(request) = server.try_recv() else { break };
-            let answer = answer(state, &request.method, request.params.clone());
-            request.answer(answer);
+            self.queue.take(state, request, now);
+        }
+        if !self.queue.0.is_empty() {
+            ctx.request_repaint_after(RECHECK);
         }
         state.live_clients = server.clients();
     }
@@ -269,5 +361,82 @@ mod tests {
         assert!(run(&mut state, "elements_list", json!({})).is_ok());
         run(&mut state, "project_new", json!({})).unwrap();
         assert!(state.project_open && !state.show_home);
+    }
+
+    type Reply = std::thread::JoinHandle<Result<Value, Value>>;
+
+    /// A link listening in a folder of its own.
+    fn link(name: &str) -> (Link, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("cc_app_live_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let server = Server::start(&dir, std::sync::Arc::new(|| {})).unwrap();
+        (Link { server: Some(server), ..Link::default() }, dir)
+    }
+
+    /// An agent of its own sends a macro making one wall `length` long.
+    fn send(dir: &std::path::Path, length: u32, wait: f64) -> Reply {
+        let dir = dir.to_path_buf();
+        std::thread::spawn(move || {
+            let mut client = cc_engine::live::Client::connect(&dir).expect("the app listens");
+            let text = json!({"command": "wall_create", "args": {"start": [0, 0], "end": [length, 0]}}).to_string();
+            let args = json!({ "text": text, "wait": wait, "name": format!("job {length}") });
+            client.call("execute", json!({ "name": "macro_run", "args": args })).unwrap()
+        })
+    }
+
+    /// Frames of the app until `done`.
+    fn frames(link: &mut Link, state: &mut AppState, done: impl Fn(&Link) -> bool) {
+        let ctx = egui::Context::default();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !done(link) {
+            assert!(Instant::now() < deadline, "the app never got there");
+            link.poll(&ctx, state);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn macros_wait_in_line_while_the_app_is_busy() {
+        let (mut link, dir) = link("line");
+        let mut state = state();
+        crate::dialog::session::begin(&mut state);
+        let first = send(&dir, 3, 60.0);
+        frames(&mut link, &mut state, |l| l.queue.0.len() == 1);
+        let second = send(&dir, 5, 60.0);
+        frames(&mut link, &mut state, |l| l.queue.0.len() == 2);
+        assert!(state.project().elements.is_empty(), "nothing runs under the dialog");
+        // One that does not wait is refused at once.
+        let hasty = send(&dir, 7, 0.0);
+        frames(&mut link, &mut state, |_| hasty.is_finished());
+        assert!(hasty.join().unwrap().unwrap_err()["message"].as_str().unwrap().contains("dialog"));
+
+        crate::dialog::session::commit(&mut state);
+        frames(&mut link, &mut state, |_| first.is_finished() && second.is_finished());
+        assert!(first.join().unwrap().is_ok() && second.join().unwrap().is_ok());
+        assert_eq!(state.session.doc.undo_depth(), 2);
+        assert_eq!(state.session.doc.undo_name(), Some("job 5"), "the oldest ran first");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_macro_waits_no_longer_than_it_says_nor_for_another_project() {
+        let (mut link, dir) = link("limits");
+        let mut state = state();
+        crate::dialog::session::begin(&mut state);
+        let late = send(&dir, 3, 0.2);
+        frames(&mut link, &mut state, |_| late.is_finished());
+        let refused = late.join().unwrap().unwrap_err();
+        assert_eq!(refused["code"], "rejected");
+        assert!(refused["message"].as_str().unwrap().contains("still busy"), "{refused}");
+
+        let moved = send(&dir, 3, 60.0);
+        frames(&mut link, &mut state, |l| l.queue.0.len() == 1);
+        state.close_document(Document::new(cc_engine::new_project()));
+        state.project_open = true;
+        frames(&mut link, &mut state, |_| moved.is_finished());
+        let refused = moved.join().unwrap().unwrap_err();
+        assert!(refused["message"].as_str().unwrap().contains("another project"), "{refused}");
+        assert!(state.project().elements.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

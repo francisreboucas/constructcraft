@@ -1715,6 +1715,11 @@ impl Document {
         }
     }
 
+    /// Forget what could be redone.
+    pub fn clear_redo(&mut self) {
+        self.redo.clear();
+    }
+
     /// Apply a change that is saved but not undoable, and that no derived
     /// geometry depends on (a 3D view's camera). The revision stays, so caches
     /// keyed on it stay valid: callers drop what does depend on the change

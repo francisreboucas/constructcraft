@@ -2489,7 +2489,7 @@ pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand) {
                 // While a chain is drawn, undo steps it back and the tool goes on;
                 // another tool halfway through a pick undoes nothing.
                 if !crate::tools::chain_back(state) && state.interaction.is_idle() {
-                    actions::run_command(state, cc_engine::commands::project::Undo {});
+                    actions::run_command(state, cc_engine::commands::project::Undo::default());
                 }
             }
         },
