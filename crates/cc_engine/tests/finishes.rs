@@ -1192,3 +1192,42 @@ fn finish_replacement_updates_schemes_and_following_rooms() {
     assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["finish"]["id"], vinyl);
     assert_eq!(get["derived"]["finishes"]["surfaces"]["floor"]["source"], "scheme");
 }
+
+#[test]
+fn room_finishing_schedule_template_lists_finish_fields() {
+    let mut s = Session::default();
+    let out = run(&mut s, "room_finishing_schedule_create", json!({}));
+    let view = id(&out);
+    let view = cc_core::ViewId(view);
+    let v = s.project().view(view).unwrap();
+    assert_eq!(v.name, cc_engine::i18n::tr("default-room-finishing-schedule-name"));
+    let cc_core::ViewKind::Schedule { category, def } = &v.kind else { panic!("a schedule") };
+    assert_eq!(*category, Category::Room);
+    assert_eq!(
+        def.fields,
+        vec![
+            cc_core::ScheduleField::Number,
+            cc_core::ScheduleField::Name,
+            cc_core::ScheduleField::Level,
+            cc_core::ScheduleField::FloorFinishName,
+            cc_core::ScheduleField::FloorFinishArea,
+            cc_core::ScheduleField::WallFinishName,
+            cc_core::ScheduleField::WallFinishArea,
+            cc_core::ScheduleField::CeilingFinishName,
+            cc_core::ScheduleField::CeilingFinishArea,
+            cc_core::ScheduleField::BaseFinishName,
+            cc_core::ScheduleField::BaseFinishLength,
+        ]
+    );
+    let get = run(&mut s, "schedule_get", json!({"view": view.0}));
+    assert_eq!(get["fields"][3], "FloorFinishName");
+    assert_eq!(get["fields"][10], "BaseFinishLength");
+    let named = run(&mut s, "room_finishing_schedule_create", json!({"name": "Finishes"}));
+    let Some(cc_core::ViewKind::Schedule { category, def }) =
+        s.project().view(cc_core::ViewId(id(&named))).map(|v| &v.kind)
+    else {
+        panic!("a schedule");
+    };
+    assert_eq!(*category, Category::Room);
+    assert_eq!(def.fields.len(), 11);
+}

@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = Схем пока нет
 fm-palette-no-match = Ничего не найдено
 fm-palette-override = { $name } (переопределено)
 fm-palette-clear-overrides = Сбросить переопределения
+default-room-finishing-schedule-name = Ведомость отделки помещений

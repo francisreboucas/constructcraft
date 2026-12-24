@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = Aucun schéma pour l’instant
 fm-palette-no-match = Aucun résultat
 fm-palette-override = { $name } (remplacé)
 fm-palette-clear-overrides = Effacer les remplacements
+default-room-finishing-schedule-name = Nomenclature des revêtements des pièces

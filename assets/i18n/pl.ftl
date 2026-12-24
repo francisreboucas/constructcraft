@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = Brak schematów
 fm-palette-no-match = Brak dopasowań
 fm-palette-override = { $name } (nadpisane)
 fm-palette-clear-overrides = Usuń nadpisania
+default-room-finishing-schedule-name = Zestawienie wykończeń pomieszczeń

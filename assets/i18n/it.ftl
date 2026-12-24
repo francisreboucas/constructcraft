@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = Ancora nessuno schema
 fm-palette-no-match = Nessun risultato
 fm-palette-override = { $name } (sostituito)
 fm-palette-clear-overrides = Rimuovi sostituzioni
+default-room-finishing-schedule-name = Abaco delle finiture dei locali

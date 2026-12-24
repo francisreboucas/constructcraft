@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = 尚无方案
 fm-palette-no-match = 没有匹配项
 fm-palette-override = { $name } (已替换)
 fm-palette-clear-overrides = 清除替换
+default-room-finishing-schedule-name = 房间饰面明细表

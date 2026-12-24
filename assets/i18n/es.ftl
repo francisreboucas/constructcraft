@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = Aún no hay esquemas
 fm-palette-no-match = Sin resultados
 fm-palette-override = { $name } (modificado)
 fm-palette-clear-overrides = Quitar modificaciones
+default-room-finishing-schedule-name = Tabla de acabados de recintos

@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = スキームはまだありません
 fm-palette-no-match = 一致するものがありません
 fm-palette-override = { $name } (上書き)
 fm-palette-clear-overrides = 上書きを解除
+default-room-finishing-schedule-name = 部屋の仕上げ集計表

@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = No schemes yet
 fm-palette-no-match = No matches
 fm-palette-override = { $name } (override)
 fm-palette-clear-overrides = Clear overrides
+default-room-finishing-schedule-name = Room Finishing Schedule

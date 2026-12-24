@@ -114,6 +114,37 @@ pub fn new_schedule(state: &mut AppState, category: Category) -> Option<ViewId> 
     new_view(state, "schedule", None, Some(category))
 }
 
+/// Create the ready-made Room Finishing Schedule and open it.
+pub fn new_room_finishing_schedule(state: &mut AppState) -> Option<ViewId> {
+    let command = cc_engine::commands::schedule::RoomFinishingScheduleCreate { name: None };
+    let id = run(state, command).as_ref().and_then(view_id)?;
+    state.open_view(id);
+    Some(id)
+}
+
+/// The menu that creates a schedule: one entry per schedulable category, then
+/// the ready-made Room Finishes schedule template. Used by the ribbon's
+/// Schedule button and the Schedules row's "+" in the project browser.
+/// Returns whether a schedule was created.
+pub fn schedule_menu(ui: &mut egui::Ui, state: &mut AppState) -> bool {
+    let mut category = None;
+    for c in Category::SCHEDULABLE {
+        if ui.button(t_category(c)).clicked() {
+            category = Some(c);
+        }
+    }
+    let mut created = false;
+    if ui.button(crate::t!("cmd-finishes")).clicked() {
+        new_room_finishing_schedule(state);
+        created = true;
+    }
+    if let Some(c) = category {
+        new_schedule(state, c);
+        created = true;
+    }
+    created
+}
+
 pub fn new_sheet(state: &mut AppState) -> Option<ViewId> {
     new_view(state, "sheet", None, None)
 }

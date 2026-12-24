@@ -5155,3 +5155,4 @@ fm-palette-no-schemes = ຍັງບໍ່ມີແຜນ
 fm-palette-no-match = ບໍ່ພົບຂໍ້ມູນທີ່ກົງກັນ
 fm-palette-override = { $name } (ປັບປ່ຽນສະເພາະ)
 fm-palette-clear-overrides = ລຶບການປັບປ່ຽນສະເພາະ
+default-room-finishing-schedule-name = ຕາຕະລາງລາຍການການຕົກແຕ່ງຫ້ອງ

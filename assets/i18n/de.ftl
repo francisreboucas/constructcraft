@@ -5153,3 +5153,4 @@ fm-palette-no-schemes = Noch keine Schemas
 fm-palette-no-match = Keine Treffer
 fm-palette-override = { $name } (überschrieben)
 fm-palette-clear-overrides = Überschreibungen entfernen
+default-room-finishing-schedule-name = Bauteilliste Raumoberflächen

@@ -65,6 +65,9 @@ pub struct Table {
     /// Height of every row with a sketch on paper, millimeters (none: each
     /// as its sketch needs, [`crate::bending::sketch_row_height`]).
     pub sketch_row: Option<f64>,
+    /// The field each shown column holds (aligned with `headers`; empty when
+    /// the table is not a field schedule, as a bending summary).
+    pub fields: Vec<cc_core::ScheduleField>,
 }
 
 impl Table {
@@ -1173,6 +1176,7 @@ pub fn schedule_where(
         align: shown.iter().map(|&i| formats.get(i).map(|f| f.align).unwrap_or_default()).collect(),
         appearance: def.appearance.clone(),
         sketch_row: None,
+        fields: shown.iter().filter_map(|&i| fields.get(i)).copied().collect(),
     }
 }
 
