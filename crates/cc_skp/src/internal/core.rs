@@ -127,48 +127,6 @@ impl<'a> Zip<'a> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn stat(name: &str, uncomp_size: u64) -> ZipFileStat {
-        ZipFileStat {
-            index: 0,
-            filename: name.as_bytes().to_vec(),
-            comp_size: uncomp_size / 10,
-            uncomp_size,
-            crc32: 0,
-            method: 8,
-            bit_flag: 0,
-            local_header_ofs: 0,
-            external_attr: 0,
-            is_directory: false,
-        }
-    }
-
-    #[test]
-    fn entries_are_capped_by_kind_and_in_all() {
-        let archive = u64::MAX;
-        // A model of 1.5 GiB and a texture of 512 MiB (ratio 10) are refused.
-        assert!(validate_entry_size(&stat("model.dat", 3 << 29), archive, 0).is_err());
-        assert!(validate_entry_size(&stat("materials/1/t.png", 512 << 20), archive, 0).is_err());
-        assert!(validate_entry_size(&stat("model.dat", 512 << 20), archive, 0).is_ok());
-        assert!(validate_entry_size(&stat("materials/1/t.png", 100 << 20), archive, 0).is_ok());
-        // Many textures within their own cap still meet the total.
-        let mut extracted = 0;
-        let mut refused = false;
-        for _ in 0..100 {
-            let s = stat("materials/1/t.png", 100 << 20);
-            if validate_entry_size(&s, archive, extracted).is_err() {
-                refused = true;
-                break;
-            }
-            extracted += s.uncomp_size;
-        }
-        assert!(refused && extracted <= MAX_TOTAL_EXTRACTED_BYTES);
-    }
-}
-
 fn zip_offset(d: &[u8]) -> Option<usize> {
     let mut i = 0;
     while i + 4 <= d.len() && i < 4096 {
@@ -729,4 +687,46 @@ fn full_parse_here(data: &[u8], o: &ParseOptions) -> Result<RawParsed, SkpParseE
     p.layer_hidden.entry("Layer0".into()).or_insert(false);
     emit_log(o, LogLevel::Information, &format!("Parse complete: {} defs", p.definitions.len()));
     Ok(p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stat(name: &str, uncomp_size: u64) -> ZipFileStat {
+        ZipFileStat {
+            index: 0,
+            filename: name.as_bytes().to_vec(),
+            comp_size: uncomp_size / 10,
+            uncomp_size,
+            crc32: 0,
+            method: 8,
+            bit_flag: 0,
+            local_header_ofs: 0,
+            external_attr: 0,
+            is_directory: false,
+        }
+    }
+
+    #[test]
+    fn entries_are_capped_by_kind_and_in_all() {
+        let archive = u64::MAX;
+        // A model of 1.5 GiB and a texture of 512 MiB (ratio 10) are refused.
+        assert!(validate_entry_size(&stat("model.dat", 3 << 29), archive, 0).is_err());
+        assert!(validate_entry_size(&stat("materials/1/t.png", 512 << 20), archive, 0).is_err());
+        assert!(validate_entry_size(&stat("model.dat", 512 << 20), archive, 0).is_ok());
+        assert!(validate_entry_size(&stat("materials/1/t.png", 100 << 20), archive, 0).is_ok());
+        // Many textures within their own cap still meet the total.
+        let mut extracted = 0;
+        let mut refused = false;
+        for _ in 0..100 {
+            let s = stat("materials/1/t.png", 100 << 20);
+            if validate_entry_size(&s, archive, extracted).is_err() {
+                refused = true;
+                break;
+            }
+            extracted += s.uncomp_size;
+        }
+        assert!(refused && extracted <= MAX_TOTAL_EXTRACTED_BYTES);
+    }
 }

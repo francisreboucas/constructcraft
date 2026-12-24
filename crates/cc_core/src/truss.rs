@@ -338,7 +338,7 @@ fn seat(outline: &SectionOutline, across: f64, from_above: bool) -> f64 {
         (0..n)
             .filter_map(|i| {
                 let (p, q) = (*outline.outer.get(i)?, *outline.outer.get((i + 1) % n)?);
-                ((p.x <= x) != (q.x <= x)).then(|| p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x))
+                ((p.x <= x) != (q.x <= x)).then_some(p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x))
             })
             .filter(|y| y.is_finite())
             .reduce(if from_above { f64::max } else { f64::min })

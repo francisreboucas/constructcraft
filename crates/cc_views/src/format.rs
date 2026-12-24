@@ -567,7 +567,7 @@ fn parse_mixed(text: &str) -> Option<f64> {
     let ratio = |s: &str| -> Option<f64> {
         let (n, d) = s.split_once('/')?;
         let (n, d) = (parse_number(n)?, parse_number(d)?);
-        (d != 0.0).then(|| n / d).filter(|v| v.is_finite())
+        (d != 0.0).then_some(n / d).filter(|v| v.is_finite())
     };
     match second {
         Some(frac) => Some(parse_number(first)? + ratio(frac)?),

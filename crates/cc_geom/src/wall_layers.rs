@@ -44,7 +44,7 @@ impl Lin {
     /// Where along the wall it meets `other`, if they are not parallel.
     fn meets(self, other: Lin) -> Option<f64> {
         let dk = self.k - other.k;
-        (dk.abs() > 1e-12).then(|| (other.z0 - self.z0) / dk).filter(|u| u.is_finite())
+        (dk.abs() > 1e-12).then_some((other.z0 - self.z0) / dk).filter(|u| u.is_finite())
     }
 }
 
@@ -133,7 +133,7 @@ fn area_and_centroid_x(poly: &[DVec2]) -> Option<(f64, f64)> {
         area += cross;
         moment += (a.x + b.x) * cross;
     }
-    (area.abs() > 1e-15).then(|| (area * 0.5, moment / (3.0 * area)))
+    (area.abs() > 1e-15).then_some((area * 0.5, moment / (3.0 * area)))
 }
 
 impl WallGeom {

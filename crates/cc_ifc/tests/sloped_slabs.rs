@@ -143,3 +143,64 @@ fn gently_sloping_roofs_are_sheds() {
     let RoofShape::Shed { slope: read, .. } = roof.shape else { panic!("{:?}", roof.shape) };
     assert!((read - slope.tan()).abs() < 1e-9);
 }
+
+/// A straight wall along Y, 4 m by 20 cm, its base and top sloping along it.
+const WALL: &str = "(0.,0.),(0.2,0.),(0.2,4.),(0.,4.)";
+
+/// A wall that slopes along its length is a native wall whose elevation
+/// profile follows the slope, uphill or downhill, with or without an axis.
+#[test]
+fn walls_sloping_along_their_length_are_native() {
+    for slope in [0.1_f64, -0.1] {
+        let length = 4.0 * slope.cos();
+        let axis = format!("(0.1,0.),(0.1,{length:.12})");
+        for axis in [None, Some(axis.as_str())] {
+            let (project, kind) = imported(&file("IFCWALLSTANDARDCASE", "", WALL, axis, slope, 3.0));
+            let ElementKind::Wall(wall) = kind else { panic!("{slope} {axis:?}: {kind:?}") };
+            let element = project.elements.values().next().unwrap();
+            let base = project.wall_base_z(element, &wall);
+            // The base stands at the lowest point; the profile is the file's plane.
+            assert!((base - (4.0 * slope.sin()).min(0.0)).abs() < 1e-6, "{base}");
+            let (dir, profile) = ((wall.end - wall.start).normalize(), wall.profile.as_ref().unwrap());
+            for p in &profile.outline {
+                let ground = (wall.start + dir * p.x).y * slope.tan();
+                let above = base + p.y - ground;
+                assert!(above.abs() < 1e-6 || (above - 3.0).abs() < 1e-6, "{p}: {above}");
+            }
+            let volume = ModelGeometry::build(&project).volume(element.id);
+            assert!((volume - 0.2 * length * 3.0).abs() < 1e-6, "{volume}");
+        }
+    }
+}
+
+/// A window in a sloping wall stays native, hosted in it at its own height.
+#[test]
+fn windows_of_sloping_walls_are_hosted() {
+    let opening = "#300=IFCRECTANGLEPROFILEDEF(.AREA.,$,#301,1.,1.);
+#301=IFCAXIS2PLACEMENT2D(#302,$);
+#302=IFCCARTESIANPOINT((0.1,2.));
+#303=IFCAXIS2PLACEMENT3D(#304,$,$);
+#304=IFCCARTESIANPOINT((0.,0.,1.5));
+#305=IFCDIRECTION((0.,0.,1.));
+#306=IFCEXTRUDEDAREASOLID(#300,#303,#305,1.);
+#307=IFCSHAPEREPRESENTATION(#2,'Body','SweptSolid',(#306));
+#308=IFCPRODUCTDEFINITIONSHAPE($,$,(#307));
+#309=IFCOPENINGELEMENT('3AvctVUKr0kugbFTf53O9L',$,$,$,$,#6,#308,$);
+#310=IFCWINDOW('1AvctVUKr0kugbFTf53O9L',$,'Window',$,$,#6,$,$,1.,1.);
+#311=IFCRELVOIDSELEMENT('0BvctVUKr0kugbFTf53O9L',$,$,$,#21,#309);
+#312=IFCRELFILLSELEMENT('0CvctVUKr0kugbFTf53O9L',$,$,$,#309,#310);
+ENDSEC; END-ISO";
+    let slope = 0.1_f64;
+    let text = file("IFCWALLSTANDARDCASE", "", WALL, None, slope, 3.0).replace("ENDSEC; END-ISO", opening);
+    let (project, _) = cc_ifc::import(&text, Project::from_template()).unwrap();
+    let wall = project.elements.values().find(|e| e.as_wall().is_some_and(|w| w.profile.is_some())).unwrap();
+    let window = project.elements.values().find_map(|e| match &e.kind {
+        ElementKind::Window(h) => Some(h.clone()),
+        _ => None,
+    });
+    let window = window.unwrap();
+    assert_eq!(window.host, wall.id);
+    assert!((window.sill_height - 1.5).abs() < 1e-6, "{}", window.sill_height);
+    let volume = ModelGeometry::build(&project).volume(wall.id);
+    assert!((volume - 0.2 * (4.0 * slope.cos() * 3.0 - 1.0)).abs() < 1e-6, "{volume}");
+}
