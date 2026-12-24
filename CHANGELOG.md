@@ -77,6 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A valve moved, rotated or mirrored without its pipe slides along it, and a copy no longer lands on the original (#678).
 - In sections, a beam joined to a slab or roof the section cuts is no longer drawn over what stands in front of it (#674).
 - *Save As* starts from the open file's name and folder instead of the project's name (#681).
+- A glTF file crafted to nest JSON texts in one another closed the program, with the unsaved work: it is refused with an error now (RUSTSEC-2026-0650, in a library the program uses). Other libraries with known flaws or withdrawn versions are updated too.
 
 ## [0.17.0] - 2026-12-11
 
