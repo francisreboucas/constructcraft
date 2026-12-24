@@ -243,6 +243,36 @@ fn clipped_top(body: &Body, start: DVec2, end: DVec2, base: f64) -> Option<cc_co
     cc_core::wall_profile::WallProfile::from_outline(outline, length).ok()
 }
 
+/// The elevation profile of a straight wall from `start` to `end` with its
+/// base at `base` whose body is the sloping profile `ex` extruded upwards:
+/// its base and top run along the profile's plane, carried from the wall's
+/// start to its end. `None` when the plane also slopes across the wall (by
+/// [`crate::geometry::LEVEL_TOL`] or more over its `thickness`) or is upright.
+fn sloped_wall(
+    ex: &Extrusion,
+    start: DVec2,
+    end: DVec2,
+    thickness: f64,
+    base: f64,
+) -> Option<cc_core::wall_profile::WallProfile> {
+    let dir = (end - start).try_normalize()?;
+    let normal = ex.xf.matrix3.x_axis.cross(ex.xf.matrix3.y_axis).try_normalize()?;
+    if normal.z.abs() < 1e-6 {
+        return None;
+    }
+    // The plane's rise per meter in plan.
+    let rise = -normal.truncate() / normal.z;
+    let across = (rise.dot(dir.perp()) * thickness).abs();
+    if across.is_nan() || across >= crate::geometry::LEVEL_TOL {
+        return None;
+    }
+    let origin = ex.plane_point(*ex.profile.pts.first()?);
+    let z = |p: DVec2| origin.z + rise.dot(p - origin.truncate()) + ex.vector.z.min(0.0) - base;
+    let (bottom, height) = ((z(start), z(end)), ex.vector.z.abs());
+    let top = (bottom.0 + height, bottom.1 + height);
+    cc_core::wall_profile::WallProfile::sloped(start.distance(end), bottom, top).ok()
+}
+
 /// Outline loops (the outer one first, counter-clockwise; then openings)
 /// and slope of a roof body: its vertical faces stand on the outline, its
 /// sloped faces share one slope (0 when there are none); also the uphill
@@ -2578,10 +2608,18 @@ impl<'a> Importer<'a> {
         if let Some(done) = self.layered_wall(id, e, world.translation.z, &body) {
             return done;
         }
-        let Some(ex) = body.level_prism() else { return false };
+        // A sloping profile makes a straight wall whose base and top slope along it, or none.
+        let sloping = body.level_prism().is_none();
+        let Some(ex) = body.level_prism().or_else(|| body.sole_extrusion().filter(|e| e.is_vertical())) else {
+            return false;
+        };
         let Some((z0, z1)) = body.z_range() else { return false };
         let footprint = ex.footprint();
-        if let Some((start, end, bulge, thickness)) = arc_wall(&body.axis_points, &footprint) {
+        let arc = arc_wall(&body.axis_points, &footprint);
+        if sloping && arc.is_some() {
+            return false;
+        }
+        if let Some((start, end, bulge, thickness)) = arc {
             return self.add_wall(id, e, (z0, z1), thickness, Wall { start, end, bulge, ..Default::default() });
         }
         if let Some(done) = self.ring_wall(id, e, &body) {
@@ -2630,7 +2668,12 @@ impl<'a> Importer<'a> {
             return false;
         }
         // A top cut by half spaces (a wall attached to a roof or a slab): an elevation profile.
-        let profile = clipped_top(&body, start, end, z0);
+        let profile = if sloping {
+            let Some(profile) = sloped_wall(ex, start, end, thickness, z0) else { return false };
+            Some(profile)
+        } else {
+            clipped_top(&body, start, end, z0)
+        };
         self.add_wall(id, e, (z0, z1), thickness, Wall { start, end, profile, ..Default::default() })
     }
 
