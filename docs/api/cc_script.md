@@ -335,7 +335,9 @@ once. Threads are reused for later interpreters (each thread keeps the
 interpreter's type context, which RustPython never frees).
 Python counts time, not instructions: `crate::Limits::time` is the
 limit of a run. Memory is not limited beyond what RustPython refuses
-(sequences and strings too large raise `MemoryError`).
+(sequences and strings larger than the address space raise
+`MemoryError`; a smaller request the system overcommits, as macOS does,
+runs until the time limit).
 
 **Re-exports**
 

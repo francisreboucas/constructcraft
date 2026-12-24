@@ -40,7 +40,7 @@ GUI, the command line and the MCP server use.
 | [`cc_plugins::contributions`](#mod-cc_plugins-contributions) | 27 | What a plugin declares in its `plugin.toml` besides commands (plugin API 2): ribbon buttons with their availability conditions (`When`), settings (`Setting`), exporters and importers (`FileAction`), and the UI hints of command parameters. |
 | [`cc_plugins::http`](#mod-cc_plugins-http) | 15 | Scoped HTTPS client and per-plugin file cache for Plugin API 3 (`permissions = ["network"]` and `allowed_hosts`). |
 | [`cc_plugins::locales`](#mod-cc_plugins-locales) | 4 | A plugin's translations (plugin API 2): `locales/<code>.toml` in its folder, `<code>` a ConstructCraft language code (`en`, `pt-BR`, `zh-CN`…; files with other names are ignored). |
-| [`cc_plugins::plugin`](#mod-cc_plugins-plugin) | 16 | Plugins: a folder with a `plugin.toml` manifest and Lua code that adds commands to the session. |
+| [`cc_plugins::plugin`](#mod-cc_plugins-plugin) | 17 | Plugins: a folder with a `plugin.toml` manifest and Lua code that adds commands to the session. |
 | [`cc_plugins::process`](#mod-cc_plugins-process) | 12 | Running an external program for a plugin (`ccad.process.run`), on a background thread. |
 | [`cc_plugins::python`](#mod-cc_plugins-python) | 5 | Python scripts and plugins over the engine, in `cc_script`'s Python interpreter (`cc_script::python`): no files, OS or network; the code reaches the project only through the engine's commands. |
 | [`cc_plugins::script`](#mod-cc_plugins-script) | 4 | Lua scripts: a file of Lua code run once over a session (`ccad lua`). |
@@ -1135,6 +1135,8 @@ description = "…"
 authors = ["…"]
 license = "MIT"
 homepage = "https://…"
+usage = "…"              # optional: how to use it, shown in the Plugins
+                         # window (at most 4000 characters, may be "%key%")
 main = "main.lua"        # the default
 permissions = ["files"]  # optional: run commands that read or write files;
                          # "tools" (api 2): run the external programs below
@@ -1227,7 +1229,7 @@ Settings are kept per plugin in `<plugins folder>/.settings/<id>.json`
 a plugin loaded from its own folder (not a folder of plugins) starts
 with the defaults.
 
-**Items:** [`MANIFEST`](#cc_plugins-plugin-manifest) · [`MAX_HANDLERS`](#cc_plugins-plugin-max_handlers) · [`EVENT_INSTRUCTIONS`](#cc_plugins-plugin-event_instructions) · [`EVENT_TIME`](#cc_plugins-plugin-event_time) · [`MAX_FAILURES`](#cc_plugins-plugin-max_failures) · [`Manifest`](#cc_plugins-plugin-manifest) · [`Permissions`](#cc_plugins-plugin-permissions) · [`PluginError`](#cc_plugins-plugin-pluginerror) · [`valid_command_name`](#cc_plugins-plugin-valid_command_name) · [`valid_id`](#cc_plugins-plugin-valid_id) · [`settings_schema`](#cc_plugins-plugin-settings_schema) · [`tools_schema`](#cc_plugins-plugin-tools_schema) · [`plain_path`](#cc_plugins-plugin-plain_path) · [`read_inside`](#cc_plugins-plugin-read_inside) · [`Plugin`](#cc_plugins-plugin-plugin) · [`PluginHost`](#cc_plugins-plugin-pluginhost)
+**Items:** [`MANIFEST`](#cc_plugins-plugin-manifest) · [`MAX_USAGE`](#cc_plugins-plugin-max_usage) · [`MAX_HANDLERS`](#cc_plugins-plugin-max_handlers) · [`EVENT_INSTRUCTIONS`](#cc_plugins-plugin-event_instructions) · [`EVENT_TIME`](#cc_plugins-plugin-event_time) · [`MAX_FAILURES`](#cc_plugins-plugin-max_failures) · [`Manifest`](#cc_plugins-plugin-manifest) · [`Permissions`](#cc_plugins-plugin-permissions) · [`PluginError`](#cc_plugins-plugin-pluginerror) · [`valid_command_name`](#cc_plugins-plugin-valid_command_name) · [`valid_id`](#cc_plugins-plugin-valid_id) · [`settings_schema`](#cc_plugins-plugin-settings_schema) · [`tools_schema`](#cc_plugins-plugin-tools_schema) · [`plain_path`](#cc_plugins-plugin-plain_path) · [`read_inside`](#cc_plugins-plugin-read_inside) · [`Plugin`](#cc_plugins-plugin-plugin) · [`PluginHost`](#cc_plugins-plugin-pluginhost)
 
 <a id="cc_plugins-plugin-manifest"></a>
 
@@ -1238,6 +1240,16 @@ pub const MANIFEST: &str
 ```
 
 The manifest's file name.
+
+<a id="cc_plugins-plugin-max_usage"></a>
+
+### const `MAX_USAGE`
+
+```rust
+pub const MAX_USAGE: usize
+```
+
+Longest `usage` text of a manifest, in characters.
 
 <a id="cc_plugins-plugin-max_handlers"></a>
 
@@ -1301,6 +1313,11 @@ A plugin's `plugin.toml`.
 - `authors: Vec<String>`
 - `license: String`
 - `homepage: String`
+- `usage: String`
+
+  How to use the plugin, for people (any api; may be `%key%`): shown in
+  the app's Plugins window above the places its commands are found.
+
 - `main: String`
 - `permissions: Vec<String>`
 - `buttons: Vec<ButtonSpec>`
@@ -1528,6 +1545,11 @@ A loaded plugin.
 - `pub fn display_description(&self) -> String`
 
   Its description, in the current language.
+
+- `pub fn display_usage(&self) -> String`
+
+  How to use it (the manifest's `usage`), in the current language;
+  empty when it gives none.
 
 - `pub fn commands(&self) -> impl Iterator<Item = CommandInfo> + '_`
 
