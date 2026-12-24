@@ -3733,6 +3733,8 @@ fn view_sections(ui: &mut Ui, state: &mut AppState, id: ViewId) {
             }
             // Floor plans can color their rooms by a value.
             crate::room_colors_ui::rows(ui, state, id);
+            // Area plans have a legend of their areas.
+            crate::area_ui::legend_rows(ui, state, id);
             // Services plans can label their fittings.
             if view.takes_fitting_tags() {
                 let mut on = view.fitting_tags;

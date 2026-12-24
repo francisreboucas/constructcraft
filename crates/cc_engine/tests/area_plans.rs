@@ -98,6 +98,53 @@ fn an_area_plan_starts_with_the_gross_area_outside_the_walls() {
 }
 
 #[test]
+fn the_legend_of_an_area_plan_is_moved_titled_and_hidden() {
+    let mut s = Session::default();
+    walls(&mut s);
+    let plan = id(&run(&mut s, "area_plan_create", json!({})));
+    let legend = |s: &mut Session| s.drawing(cc_core::ViewId(plan)).unwrap().area_legend;
+    let texts = |s: &mut Session| {
+        let d = s.drawing(cc_core::ViewId(plan)).unwrap();
+        d.prims.iter().filter(|p| matches!(p, Prim::Text { .. })).count()
+    };
+    // Beside the areas to begin with (12 mm at 1:100 from their right side).
+    let (_, hi) = legend(&mut s).unwrap();
+    let (lo, _) = legend(&mut s).unwrap();
+    assert!((lo.x - (8.075 + 1.2)).abs() < 1e-6 && (hi.y - 6.075).abs() < 1e-6, "{lo} {hi}");
+    let shown = texts(&mut s);
+
+    let out = run(&mut s, "area_legend_set", json!({"view": plan, "at": [-5, 2], "title": " Areas "}));
+    assert_eq!(out, json!({"view": plan, "show": true, "at": [-5.0, 2.0], "placed": true, "title": "Areas"}));
+    let (lo, hi) = legend(&mut s).unwrap();
+    assert!((lo.x + 5.0).abs() < 1e-9 && (hi.y - 2.0).abs() < 1e-9, "{lo} {hi}");
+    assert_eq!(texts(&mut s), shown + 1, "the title");
+    let got = run(&mut s, "view_get", json!({"view": plan}));
+    assert_eq!(got["area_legend"], json!({"show": true, "at": [-5.0, 2.0], "title": "Areas"}));
+
+    // Hidden, it keeps its place and title, in files too.
+    run(&mut s, "area_legend_set", json!({"view": plan, "show": false}));
+    assert_eq!(legend(&mut s), None);
+    assert_eq!(texts(&mut s), shown - 1);
+    let back = cc_core::from_ron(&cc_core::to_ron(s.project()).unwrap()).unwrap();
+    let kept = &back.view(cc_core::ViewId(plan)).unwrap().area_legend;
+    assert_eq!((kept.show, kept.at, kept.title.as_str()), (false, Some(glam::DVec2::new(-5.0, 2.0)), "Areas"));
+    run(&mut s, "undo", json!({}));
+    assert!(legend(&mut s).is_some());
+
+    // `null` puts it back beside the areas.
+    let out = run(&mut s, "area_legend_set", json!({"view": plan, "at": null}));
+    assert_eq!(out["placed"], false);
+    assert!((out["at"][0].as_f64().unwrap() - 9.275).abs() < 1e-6, "{out}");
+
+    let long = "x".repeat(201);
+    for args in [json!({"view": plan, "at": [1e9, 0]}), json!({"view": plan, "title": long})] {
+        assert_eq!(fails(&mut s, "area_legend_set", args), ErrorCode::InvalidArguments);
+    }
+    let plain = s.project().views.values().find(|v| v.kind.area_scheme().is_none()).unwrap().id.0;
+    assert_eq!(fails(&mut s, "area_legend_set", json!({"view": plain, "show": false})), ErrorCode::InvalidArguments);
+}
+
+#[test]
 fn lines_split_areas_of_their_scheme_only() {
     let mut s = Session::default();
     walls(&mut s);

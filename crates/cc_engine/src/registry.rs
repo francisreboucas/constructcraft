@@ -260,6 +260,7 @@ registry![
         areas::AreaSchemeSet,
         areas::AreaSchemeDelete,
         areas::AreaPlanCreate,
+        areas::AreaLegendSet,
         areas::AreaBoundaryCreate,
         areas::AreaCreate,
         create::GridCreate,

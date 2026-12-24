@@ -5,6 +5,7 @@
 //! computes tables.
 
 mod annotate;
+pub mod area_legend;
 pub mod bar_tags;
 pub mod bending;
 pub mod breaks;

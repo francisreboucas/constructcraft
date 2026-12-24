@@ -81,52 +81,6 @@ fn area_tag(
     d.fill(spot, PICK_AREA, Some(id));
 }
 
-/// The legend of an area plan, to the right of its areas: a swatch of each
-/// name's color with the name and the total area of that name, by name.
-fn area_legend(
-    d: &mut Drawing2D,
-    project: &Project,
-    geom: &ModelGeometry,
-    level: LevelId,
-    scheme: cc_core::AreaSchemeId,
-    scale: u32,
-) {
-    let mut totals: BTreeMap<String, f64> = BTreeMap::new();
-    let (mut lo, mut hi) = (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY));
-    for e in project.elements.values() {
-        let ElementKind::Area(a) = &e.kind else { continue };
-        if e.level != level || a.scheme != scheme {
-            continue;
-        }
-        let Some(b) = geom.areas.get(&e.id) else { continue };
-        for p in b {
-            lo = lo.min(*p);
-            hi = hi.max(*p);
-        }
-        *totals.entry(a.name.trim().to_string()).or_default() += cc_geom::polygon::area(b);
-    }
-    if totals.is_empty() || !lo.is_finite() || !hi.is_finite() {
-        return;
-    }
-    let m = mm(scale);
-    let row = 6.0 * m;
-    let x = hi.x + 12.0 * m;
-    for (i, (name, total)) in totals.iter().enumerate() {
-        let y = hi.y - row * i as f64;
-        let [r, g, b] = area_color(name);
-        let swatch = vec![
-            DVec2::new(x, y - 4.0 * m),
-            DVec2::new(x + 6.0 * m, y - 4.0 * m),
-            DVec2::new(x + 6.0 * m, y),
-            DVec2::new(x, y),
-        ];
-        d.polyline(&swatch, true, LineStyle::Thin, None);
-        d.fill(swatch, [r, g, b, 110], None);
-        let text = format!("{name}  {}", format::area(*total));
-        d.text_at(DVec2::new(x + 8.0 * m, y - 3.5 * m), text, 2.5, Anchor::LeftBottom, 0.0);
-    }
-}
-
 /// Tags a view moved by hand: offsets in plan by the element they tag.
 #[cfg(test)]
 pub type TagOffsets = std::collections::BTreeMap<cc_core::ElementId, DVec2>;
@@ -148,8 +102,8 @@ pub fn plan_annotations(
     let north = cc_core::property_line::true_north(project);
     // An area plan shows the areas and boundary lines of its scheme (other plans show none).
     let scheme = view.kind.area_scheme().filter(|_| !ceiling);
-    if let Some(scheme) = scheme {
-        area_legend(d, project, geom, level, scheme, view.scale);
+    if scheme.is_some() {
+        crate::area_legend::draw(d, project, geom, view);
     }
     for e in project.elements.values() {
         match &e.kind {

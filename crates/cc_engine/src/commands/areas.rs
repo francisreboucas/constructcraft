@@ -9,6 +9,7 @@ use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use crate::t;
 use cc_core::area::{Area, AreaBoundary, AreaScheme, DEFAULT_SCHEMES, MAX_SCHEMES, MAX_TEXT};
+use cc_core::room_colors::MAX_LEGEND_OFFSET;
 use cc_core::{AreaSchemeId, Category, EditCtx, ElementKind, ElementType, ElementTypeId, LevelId, Project, TypeData};
 use cc_core::{View, ViewId, ViewKind};
 use glam::DVec2;
@@ -311,6 +312,69 @@ impl Command for AreaPlanCreate {
             Ok((e.add_view(View::new(id, &name, 100, kind)), scheme))
         })?;
         Ok(json!({"id": view.0, "scheme": scheme_id.0}))
+    }
+}
+
+/// Change the legend of an area plan (the color and total area of each area
+/// name): show or hide it, move it, or write a title over it. What is not
+/// given stays. Returns the legend: `show`, `at` (where it is drawn),
+/// `placed` (whether it was moved there) and `title`. One undo step.
+#[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
+#[serde(deny_unknown_fields)]
+pub struct AreaLegendSet {
+    /// The area plan (id or name).
+    pub view: Ref,
+    /// Draw the legend (an area plan starts with it shown).
+    #[serde(default)]
+    pub show: Option<bool>,
+    /// The legend's top left corner in the plan (`[x, y]`, meters), or `null` for beside the areas.
+    #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
+    pub at: Option<Option<Point>>,
+    /// The title over the legend (empty: none).
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+impl Command for AreaLegendSet {
+    const NAME: &'static str = "area_legend_set";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let id = refs::view(s.project(), &self.view)?;
+        let view = s.project().view(id).filter(|v| v.kind.area_scheme().is_some());
+        let mut legend = view
+            .map(|v| v.area_legend.clone())
+            .ok_or_else(|| EngineError::invalid("only area plans have an area legend (see `area_plan_create`)"))?;
+        if let Some(show) = self.show {
+            legend.show = show;
+        }
+        if let Some(at) = self.at {
+            legend.at = at.map(point).transpose()?;
+            if legend.at.is_some_and(|p| p.abs().max_element() > MAX_LEGEND_OFFSET) {
+                return Err(EngineError::invalid("`at` is too far"));
+            }
+        }
+        if let Some(title) = self.title {
+            if title.chars().count() > MAX_TEXT {
+                return Err(EngineError::invalid(format!("the title is at most {MAX_TEXT} characters")));
+            }
+            legend.title = title.trim().to_string();
+        }
+        edit(s, t!("tx-area-legend"), |e| {
+            e.view_mut(id).ok_or_else(|| EngineError::not_found("view"))?.area_legend = legend;
+            Ok(())
+        })?;
+        s.view_geometry(id);
+        let p = s.project();
+        let view = p.view(id).ok_or_else(|| EngineError::not_found("view"))?;
+        let l = &view.area_legend;
+        let at = l.at.or_else(|| cc_views::area_legend::default_at(p, s.geom_for(id), view));
+        Ok(json!({
+            "view": id.0,
+            "show": l.show,
+            "at": at.map(|p| [p.x, p.y]),
+            "placed": l.at.is_some(),
+            "title": l.title,
+        }))
     }
 }
 

@@ -109,14 +109,20 @@ pub fn fills(project: &Project, geom: &ModelGeometry, view: &View) -> Vec<Prim> 
 /// plan's rooms, or inside the crop when that would fall outside it.
 pub fn default_legend_at(project: &Project, geom: &ModelGeometry, view: &View) -> Option<DVec2> {
     let (level, c) = setup(view)?;
-    let mm = view.scale as f64 / 1000.0;
     let hi = rooms(project, geom, level, c).flat_map(|(_, b, _, _)| b.iter().copied()).reduce(|a, b| a.max(b))?;
+    Some(beside(view, hi))
+}
+
+/// The top left corner of a legend to the right of what reaches `hi` in the
+/// plan, or inside the crop when that would fall outside it.
+pub(crate) fn beside(view: &View, hi: DVec2) -> DVec2 {
+    let mm = view.scale as f64 / 1000.0;
     let beside = DVec2::new(hi.x + 12.0 * mm, hi.y);
     match view.crop {
         Some(crop) if view.crop_settings.active && !(crop.min.cmplt(beside).all() && beside.cmplt(crop.max).all()) => {
-            Some(DVec2::new(crop.min.x + 5.0 * mm, crop.max.y - 5.0 * mm))
+            DVec2::new(crop.min.x + 5.0 * mm, crop.max.y - 5.0 * mm)
         }
-        _ => Some(beside),
+        _ => beside,
     }
 }
 
