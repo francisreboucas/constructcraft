@@ -8,6 +8,9 @@
 //! the move direction translate; walls, beams and grids along it stretch
 //! their nearest end. This works in plans, where drawing coordinates are
 //! model coordinates; elsewhere only free dimensions change.
+//!
+//! Dragging a dimension's line (or the text of a selected one) moves the
+//! line away from or toward what it measures (issue #706).
 
 use crate::paint::Xf;
 use crate::state::AppState;
@@ -75,6 +78,9 @@ pub fn canvas(
     if state.tool != crate::tools::Tool::Select {
         return false;
     }
+    if drag_line(ui, resp, painter, state, view, xf, px_per_mm, drawing) {
+        return true;
+    }
     if selection_temps(ui, resp, painter, state, view, xf, drawing) {
         return true;
     }
@@ -115,10 +121,196 @@ pub fn canvas(
     false
 }
 
+/// The dimension a drag from `origin` takes by its line, and those that go
+/// with it: the other dimensions selected, when it is one of them.
+fn line_grabbed(
+    state: &AppState,
+    view: ViewId,
+    xf: &Xf,
+    px_per_mm: f64,
+    painter: &Painter,
+    drawing: &Drawing2D,
+    origin: Pos2,
+) -> Option<(ElementId, Vec<ElementId>)> {
+    let p = state.project();
+    let has_line = |id: ElementId| {
+        dimension(state, id).is_some_and(|d| d.view == view && d.line_moved(DVec2::ZERO).is_some()) && !p.is_pinned(id)
+    };
+    // The end grips of selected walls, beams and grids come first.
+    let on_grip = state.selection.iter().take(50).any(|id| {
+        let ends = p.element(*id).and_then(cc_core::wall_ops::line_of);
+        ends.is_some_and(|(a, b)| [a, b].iter().any(|e| xf.to_screen(*e).distance(origin) <= 7.0))
+    });
+    if on_grip {
+        return None;
+    }
+    let on_text = |id: &ElementId| {
+        has_line(*id)
+            && text_box(state, *id, view, xf, px_per_mm, painter).is_some_and(|(center, size, angle)| {
+                let local = egui::emath::Rot2::from_angle(angle).inverse() * (origin - center);
+                local.x.abs() <= size.x / 2.0 + 4.0 && local.y.abs() <= size.y / 2.0 + 4.0
+            })
+    };
+    let (w, tol) = (xf.to_world(origin), 5.0 / xf.scale);
+    let lead = state
+        .selection
+        .iter()
+        .take(200)
+        .copied()
+        .find(on_text)
+        .or_else(|| drawing.hit_test_line(w, tol))
+        .or_else(|| drawing.hit_test(w, tol))
+        .filter(|id| has_line(*id))?;
+    if !state.selection.contains(&lead) {
+        return Some((lead, vec![lead]));
+    }
+    // With other elements selected too, the drag moves them all as always.
+    let all = state.selection.iter().all(|id| dimension(state, *id).is_some());
+    all.then(|| (lead, state.selection.iter().copied().collect()))
+}
+
+/// How far the lines go when `lead` is dragged by `raw`: its own line in
+/// round steps, or onto the line of a parallel dimension nearby (with the
+/// guide that shows it).
+fn line_delta(
+    state: &AppState,
+    ids: &[ElementId],
+    lead: &Dimension,
+    raw: DVec2,
+    scale: f64,
+) -> (DVec2, Option<cc_core::dim_line::LineAlignment>) {
+    let Some(n) = lead.direction().map(DVec2::perp) else { return (raw, None) };
+    let Some(moved) = lead.line_moved(raw) else { return (DVec2::ZERO, None) };
+    let others = state.project().elements.values().filter_map(|e| match &e.kind {
+        ElementKind::Dimension(o) if o.view == lead.view && !ids.contains(&e.id) => Some(&**o),
+        _ => None,
+    });
+    let line = cc_core::dim_line::align(&moved, others, crate::tools::SNAP_PX / scale);
+    let step = crate::tools::round_step(scale);
+    let offset = line.map_or((moved.offset / step).round() * step, |l| l.offset);
+    (n * (offset - lead.offset), line)
+}
+
+/// Drag the line of dimensions (issue #706): what they measure stays, and
+/// the preview shows them as they will be. Ctrl copies, as for any element.
+/// Returns true while the drag goes on.
+#[allow(clippy::too_many_arguments)]
+fn drag_line(
+    ui: &Ui,
+    resp: &Response,
+    painter: &Painter,
+    state: &mut AppState,
+    view: ViewId,
+    xf: &Xf,
+    px_per_mm: f64,
+    drawing: &Drawing2D,
+) -> bool {
+    use crate::tools::Drag;
+    if resp.drag_started_by(egui::PointerButton::Primary)
+        && state.interaction.drag.is_none()
+        && !ui.input(|i| i.modifiers.command)
+        && let Some(origin) = ui.input(|i| i.pointer.press_origin())
+        && let Some((lead, ids)) = line_grabbed(state, view, xf, px_per_mm, painter, drawing, origin)
+    {
+        state.selection = ids.iter().copied().collect();
+        state.interaction.drag = Some(Drag::DimLine { ids, lead, start: xf.to_world(origin) });
+    }
+    let Some(Drag::DimLine { ids, lead, start }) = state.interaction.drag.clone() else { return false };
+    let (Some(d), Some(pos)) = (dimension(state, lead), resp.interact_pointer_pos().or(resp.hover_pos())) else {
+        state.interaction.drag = None;
+        return false;
+    };
+    if d.view != view {
+        return false;
+    }
+    let (delta, line) = line_delta(state, &ids, &d, xf.to_world(pos) - start, xf.scale);
+    if let Some(line) = line {
+        crate::tools::draw_line_guide(painter, xf, line.reference, line.point);
+    }
+    let scale = state.project().view(view).map_or(1, |v| v.scale.max(1));
+    for id in &ids {
+        let Some(moved) = dimension(state, *id).and_then(|d| d.line_moved(delta)) else { continue };
+        let ty = state.project().element(*id).map(|e| e.type_id);
+        let Some(style) = ty.map(|t| cc_views::dimension_type(state.project(), t).1) else { continue };
+        crate::tools::paint_dimension(painter, xf, &moved, scale, &style);
+    }
+    if let Some(n) = d.direction().map(DVec2::perp) {
+        ui.ctx().set_cursor_icon(crate::tools::resize_cursor(xf.to_screen(start + n) - xf.to_screen(start)));
+    }
+    if resp.drag_stopped() {
+        state.interaction.drag = None;
+        if delta.length() > 1e-6 {
+            let command = cc_engine::commands::auto_dimension::DimensionLineMove {
+                ids: ids.iter().map(|id| id.0).collect(),
+                delta: delta.to_array(),
+            };
+            crate::actions::run_command(state, command);
+        }
+    }
+    true
+}
+
+/// Dimension the selected walls and detail lines, whole or in segments
+/// (`dimension_auto`); the new dimensions are selected, so that their line
+/// can be dragged at once.
+pub fn auto_dimension(state: &mut AppState, segments: bool) {
+    let ids = measurable(state).into_iter().map(|id| id.0).collect();
+    let view = state.active_view.map(|v| cc_engine::Ref::Id(v.0));
+    let command =
+        cc_engine::commands::auto_dimension::DimensionAuto { ids, view, segments, offset: None, type_ref: None };
+    match state.session.run(command) {
+        Ok(out) => {
+            let ids = out["ids"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_u64);
+            state.selection = ids.map(ElementId).collect();
+        }
+        Err(e) => state.message = e.message,
+    }
+}
+
+/// The selected walls and detail lines.
+pub fn measurable(state: &AppState) -> Vec<ElementId> {
+    let kind = |id: &ElementId| state.project().element(*id).map(|e| &e.kind);
+    let fits = |id: &ElementId| matches!(kind(id), Some(ElementKind::Wall(_) | ElementKind::DetailLine(_)));
+    state.selection.iter().copied().filter(fits).collect()
+}
+
+/// The selected dimensions, and whether all of them show only their text.
+pub fn selected_text_only(state: &AppState) -> (Vec<ElementId>, bool) {
+    let found: Vec<(ElementId, bool)> =
+        state.selection.iter().filter_map(|id| Some((*id, dimension(state, *id)?.text_only))).collect();
+    let all = !found.is_empty() && found.iter().all(|f| f.1);
+    (found.into_iter().map(|f| f.0).collect(), all)
+}
+
+/// Show only the text of dimensions, or all of them (`dimension_text_only`).
+pub fn set_text_only(state: &mut AppState, ids: &[ElementId], text_only: bool) {
+    let ids = ids.iter().map(|id| id.0).collect();
+    crate::actions::run_command(state, cc_engine::commands::auto_dimension::DimensionTextOnly { ids, text_only });
+}
+
 /// Lock or unlock a dimension with `dimension_lock`; errors go to the status bar.
 pub fn set_locked(state: &mut AppState, id: ElementId, locked: bool) {
     let command = cc_engine::commands::annotate::DimensionLock { ids: vec![id.0], locked };
     crate::actions::run_command(state, command);
+}
+
+/// A padlock in `rect` (about 14 points square): closed when `locked`, its
+/// shackle lifted to one side when not.
+pub(crate) fn paint_padlock(painter: &Painter, rect: egui::Rect, locked: bool, color: egui::Color32) {
+    let stroke = egui::Stroke::new(1.5, color);
+    let body = egui::Rect::from_min_max(egui::pos2(rect.left() + 2.0, rect.center().y - 1.0), rect.right_bottom());
+    painter.rect(body, 1.5, color.gamma_multiply(if locked { 0.9 } else { 0.15 }), stroke, egui::StrokeKind::Inside);
+    let (left, right) = (body.left() + 2.5, body.right() - 2.5);
+    let lift = if locked { 0.0 } else { 3.0 };
+    let top = rect.top() + 1.0 - lift;
+    let shackle = vec![
+        egui::pos2(left, body.top()),
+        egui::pos2(left, top + 3.0),
+        egui::pos2((left + right) / 2.0, top),
+        egui::pos2(right, top + 3.0),
+        egui::pos2(right, body.top() - lift),
+    ];
+    painter.add(egui::Shape::line(shackle, stroke));
 }
 
 /// The padlock beside the text of a selected dimension that can be locked
@@ -144,21 +336,7 @@ fn lock_toggle(
     let rect = egui::Rect::from_center_size(at, egui::vec2(14.0, 14.0));
     let hovered = resp.hover_pos().is_some_and(|p| rect.expand(2.0).contains(p));
     let color = if hovered || locked { crate::theme::PALETTE.accent } else { crate::theme::PALETTE.text_muted };
-    let stroke = egui::Stroke::new(1.5, color);
-    // The body and the shackle, open (lifted to one side) when unlocked.
-    let body = egui::Rect::from_min_max(egui::pos2(rect.left() + 2.0, rect.center().y - 1.0), rect.right_bottom());
-    painter.rect(body, 1.5, color.gamma_multiply(if locked { 0.9 } else { 0.15 }), stroke, egui::StrokeKind::Inside);
-    let (left, right) = (body.left() + 2.5, body.right() - 2.5);
-    let lift = if locked { 0.0 } else { 3.0 };
-    let top = rect.top() + 1.0 - lift;
-    let shackle = vec![
-        egui::pos2(left, body.top()),
-        egui::pos2(left, top + 3.0),
-        egui::pos2((left + right) / 2.0, top),
-        egui::pos2(right, top + 3.0),
-        egui::pos2(right, body.top() - lift),
-    ];
-    painter.add(egui::Shape::line(shackle, stroke));
+    paint_padlock(painter, rect, locked, color);
     if hovered {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), egui::Id::new(("dim-lock", id.0)), rect)
@@ -301,6 +479,7 @@ mod tests {
             kind: Default::default(),
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let id = state.create_element("dim".into(), level, ty, ElementKind::Dimension(Box::new(dim)));
         state.sync();
@@ -323,6 +502,7 @@ mod tests {
             height: 3.0,
             top: cc_core::WallTop::Unconnected,
             structural: true,
+            base_support: Default::default(),
         };
         let cid = state.create_element("col".into(), level, col_ty, ElementKind::Column(col));
         state.sync();
@@ -348,6 +528,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::X },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let id = state.create_element("dim".into(), level, ty, ElementKind::Dimension(Box::new(dim)));
         state.sync();
@@ -378,6 +559,7 @@ mod tests {
             height: 3.0,
             top: cc_core::WallTop::Unconnected,
             structural: true,
+            base_support: Default::default(),
         };
         let cid = state.create_element("col".into(), level, col_ty, ElementKind::Column(col));
         state.sync();
@@ -400,6 +582,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::X },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let refs = cc_engine::dimensions::associate(state.project(), &drawing, &dim).refs;
         assert!(refs[0].is_none() && refs[1].is_some_and(|r| r.element() == Some(cid)));
@@ -451,6 +634,7 @@ mod tests {
             kind: DimensionKind::Angular { vertex, rays: Default::default() },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let dim = cc_engine::dimensions::associate(state.project(), &drawing, &dim);
         assert!(dim.refs.iter().all(Option::is_some), "{:?}", dim.refs);
@@ -485,6 +669,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::Y },
             refs: Default::default(),
             locked: None,
+            text_only: false,
         };
         let dim = cc_engine::dimensions::associate(state.project(), &drawing, &dim);
         let targets: Vec<_> = dim.refs.iter().map(|r| r.map(|r| r.target)).collect();
@@ -496,6 +681,41 @@ mod tests {
         assert!((upper - (z0 + 3.5)).abs() < 1e-9, "{upper}");
         assert_eq!(state.project().level(low).unwrap().elevation, z0);
         assert!((dimension(&state, id).unwrap().value() - 3.5).abs() < 1e-9);
+    }
+
+    /// Issue #713: a selected door is measured from its edges, and a typed
+    /// value puts that edge at that distance.
+    #[test]
+    fn a_selected_opening_is_measured_from_its_edges() {
+        let mut state = sample();
+        let view = plan(&state);
+        let level = state.project().levels[0].id.0;
+        let mut wall = |start: [f64; 2], end: [f64; 2]| {
+            let args = serde_json::json!({"level": level, "start": start, "end": end, "height": 3.0});
+            state.session.execute("wall_create", args).unwrap()["id"].as_u64().unwrap()
+        };
+        let host = wall([100.0, 100.0], [106.0, 100.0]);
+        wall([100.0, 98.0], [100.0, 102.0]);
+        wall([106.0, 98.0], [106.0, 102.0]);
+        let args = serde_json::json!({"wall": host, "offset": 2.0});
+        let door = ElementId(state.session.execute("door_create", args).unwrap()["id"].as_u64().unwrap());
+        state.sync();
+        state.selection = BTreeSet::from([door]);
+        let ty = state.project().element(door).unwrap().type_id;
+        let half = state.project().element_type(ty).unwrap().opening_size().unwrap().0 / 2.0;
+        let drawing = state.drawing(view).unwrap();
+        let found = temps(&state, &drawing);
+        assert_eq!(found.len(), 2, "{found:?}");
+        let to_start = found.iter().find(|t| t.away.x > 0.5).cloned().unwrap();
+        let to_end = found.iter().find(|t| t.away.x < -0.5).unwrap();
+        assert!((to_start.from.x - (102.0 - half)).abs() < 1e-9, "{to_start:?}");
+        assert!((to_end.from.x - (102.0 + half)).abs() < 1e-9, "{to_end:?}");
+        let current = to_start.from.distance(to_start.to);
+        let target = Target::Offset { ids: vec![door], dir: to_start.away, current };
+        apply_text(&mut state, &target, "1").unwrap();
+        let offset = state.project().element(door).and_then(|e| e.as_hosted()).unwrap().offset;
+        let edge = 100.0 + offset - half;
+        assert!((edge - to_start.to.x - 1.0).abs() < 1e-6, "{edge}");
     }
 
     #[test]
@@ -515,6 +735,7 @@ mod tests {
             height: 3.0,
             top: cc_core::WallTop::Unconnected,
             structural: true,
+            base_support: Default::default(),
         };
         let cid = state.create_element("col".into(), level, col_ty, ElementKind::Column(col));
         state.sync();
@@ -589,7 +810,8 @@ fn nearest_along(
 
 /// Temporary dimensions of the single selected element in a plan: walls,
 /// beams and grids to the nearest parallel linework on each side; columns
-/// and components along X and Y; doors and windows along their wall.
+/// and components along X and Y; doors and windows along their wall, from
+/// their edges.
 pub fn temps(state: &AppState, drawing: &Drawing2D) -> Vec<Temp> {
     let [id] = state.selection.iter().copied().collect::<Vec<_>>()[..] else { return Vec::new() };
     let project = state.project();
@@ -625,14 +847,15 @@ pub fn temps(state: &AppState, drawing: &Drawing2D) -> Vec<Temp> {
                 probe(c.position, d, &skip);
             }
         }
-        ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) => {
+        ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) | ElementKind::WallOpening(h) => {
             let Some(w) = project.element(h.host).and_then(|e| e.as_wall()) else { return out };
             let Some(u) = (w.end - w.start).try_normalize() else { return out };
             let center = w.start + u * h.offset;
+            let half = project.element_type(el.type_id).and_then(|t| t.opening_size()).map_or(0.0, |s| s.0 * 0.5);
             // The host's own faces run along the move; other walls cross it.
             skip.insert(h.host);
             for d in [u, -u] {
-                probe(center, d, &skip);
+                probe(center + d * half, d, &skip);
             }
         }
         _ => {}

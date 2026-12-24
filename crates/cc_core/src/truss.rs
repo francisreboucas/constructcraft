@@ -660,6 +660,7 @@ impl Truss {
                     height,
                     top: WallTop::Unconnected,
                     structural: true,
+                    base_support: Default::default(),
                 };
                 out.push(TrussRoleKind::Vertical, k, i, self.post_type, ElementKind::Column(column));
             }
@@ -746,6 +747,7 @@ pub(crate) mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         }
     }
 

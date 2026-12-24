@@ -265,6 +265,7 @@ mod tests {
                 design_option: option,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             },
         );
         id

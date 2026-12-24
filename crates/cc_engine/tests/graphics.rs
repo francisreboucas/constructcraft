@@ -454,6 +454,54 @@ fn templates_and_filters_are_saved() {
 }
 
 #[test]
+fn reveal_hidden_draws_what_is_hidden_in_the_view() {
+    use cc_views::Prim;
+    let (mut s, plan, walls, door, _) = house();
+    run(&mut s, "element_hide_in_view", json!({"view": plan, "ids": [walls[0]]}));
+    assert!(!drawn(&mut s, plan).contains(&walls[0]));
+    let (revision, depth) = (s.doc.revision(), s.doc.undo_depth());
+    let out = run(&mut s, "view_temporary", json!({"view": plan, "action": "reveal_hidden"}));
+    assert_eq!(out["temporary"]["reveal_hidden"], json!(true));
+    assert_eq!((s.doc.revision(), s.doc.undo_depth()), (revision, depth), "display state, not an edit");
+    // The hidden wall is drawn in the reveal color, the others faint.
+    let d = s.drawing(ViewId(plan)).unwrap();
+    let pens = |id: u64| -> Vec<cc_views::Pen> {
+        d.prims
+            .iter()
+            .filter_map(|p| match p {
+                Prim::Line { element: Some(e), pen, .. } if e.0 == id => Some(pen.unwrap_or_default()),
+                _ => None,
+            })
+            .collect()
+    };
+    let hidden = pens(walls[0]);
+    assert!(!hidden.is_empty() && hidden.iter().all(|p| p.color == Some(cc_core::REVEALED) && !p.halftone));
+    let others = pens(walls[1]);
+    assert!(!others.is_empty() && others.iter().all(|p| p.halftone && p.color != Some(cc_core::REVEALED)));
+    // Sheets and exports draw the view as it is.
+    let printed: BTreeSet<u64> =
+        s.printed_drawing(ViewId(plan)).unwrap().prims.iter().filter_map(|p| p.element()).map(|e| e.0).collect();
+    assert!(!printed.contains(&walls[0]) && printed.contains(&walls[1]));
+
+    // Temporary hiding waits while revealing, and Reset keeps the reveal.
+    run(&mut s, "view_temporary", json!({"view": plan, "action": "hide", "ids": [door]}));
+    assert!(drawn(&mut s, plan).contains(&door));
+    run(&mut s, "view_temporary", json!({"view": plan, "action": "reset"}));
+    assert!(drawn(&mut s, plan).contains(&walls[0]));
+    assert_eq!(fails(&mut s, "view_temporary_apply", json!({"view": plan})), ErrorCode::Rejected);
+
+    // Unhiding the wall: it is drawn as the others, and stays when the reveal ends.
+    run(&mut s, "element_hide_in_view", json!({"view": plan, "ids": [walls[0]], "hidden": false}));
+    run(&mut s, "element_hide_in_view", json!({"view": plan, "ids": [walls[1]]}));
+    let out = run(&mut s, "view_temporary", json!({"view": plan, "action": "reveal_hidden_off"}));
+    assert_eq!(out["temporary"], Value::Null);
+    let shown = drawn(&mut s, plan);
+    assert!(shown.contains(&walls[0]) && !shown.contains(&walls[1]));
+    let d = s.drawing(ViewId(plan)).unwrap();
+    assert!(d.prims.iter().all(|p| !matches!(p, Prim::Line { pen: Some(pen), .. } if pen.halftone)));
+}
+
+#[test]
 fn temporary_hide_and_isolate() {
     let (mut s, plan, walls, door, _) = house();
     let revision = s.doc.revision();
@@ -530,6 +578,53 @@ fn a_3d_camera_redraws_only_what_shows_it() {
     assert_eq!(kept, camera);
     s.doc.mark_saved();
     assert!(!s.doc.is_dirty());
+}
+
+/// A camera moved in the app keeps the view's drawing, and its sheet's, until
+/// it has rested: then it is redrawn on another thread and swapped in, as
+/// drawn at once; moving it again or exporting starts over.
+#[test]
+fn a_3d_camera_moved_later_is_redrawn_in_the_background() {
+    use std::rc::Rc;
+    use std::time::{Duration, Instant};
+    let (mut s, _, _, _, _) = house();
+    let view = ViewId(id(&run(&mut s, "view_create", json!({"kind": "three_d"}))));
+    let sheet = id(&run(&mut s, "view_create", json!({"kind": "sheet"})));
+    run(&mut s, "sheet_place_view", json!({"sheet": sheet, "view": view.0}));
+    let sheet = ViewId(sheet);
+    let (drawing, composed) = (s.drawing(view).unwrap(), s.sheet(sheet).unwrap());
+    let camera = cc_core::CameraState { yaw_deg: 70.0, pitch_deg: 20.0, ..Default::default() };
+    s.set_view_camera_later(view, camera);
+    // Kept as drawn, while the camera rests.
+    assert!(s.redrawing(view));
+    assert!(Rc::ptr_eq(&drawing, &s.drawing(view).unwrap()));
+    assert!(Rc::ptr_eq(&composed, &s.sheet(sheet).unwrap()));
+    let wait = s.poll_redraws().unwrap();
+    assert!(wait > Duration::ZERO && wait <= cc_engine::REDRAW_DELAY);
+    s.hold_redraw(view);
+    assert!(Rc::ptr_eq(&drawing, &s.drawing(view).unwrap()));
+    // Rested: drawn on another thread, then swapped in.
+    let start = Instant::now();
+    while s.redrawing(view) {
+        assert!(start.elapsed() < Duration::from_secs(30), "the redraw never came in");
+        let wait = s.poll_redraws().unwrap_or_default();
+        std::thread::sleep(wait.max(Duration::from_millis(10)));
+    }
+    assert!(start.elapsed() >= cc_engine::REDRAW_DELAY);
+    let redrawn = s.drawing(view).unwrap();
+    assert!(!Rc::ptr_eq(&drawing, &redrawn));
+    assert!(!Rc::ptr_eq(&composed, &s.sheet(sheet).unwrap()));
+    s.invalidate_drawings();
+    let at_once = s.drawing(view).unwrap();
+    assert_eq!(format!("{:?}", redrawn.prims), format!("{:?}", at_once.prims));
+    // Moved again, then exported before it rested: drawn at once for the export.
+    let turned = cc_core::CameraState { yaw_deg: 160.0, ..camera };
+    s.set_view_camera_later(view, turned);
+    let path = std::env::temp_dir().join(format!("cc-redraw-{}.svg", std::process::id()));
+    run(&mut s, "view_export", json!({"view": view.0, "path": path.to_string_lossy()}));
+    let _ = std::fs::remove_file(&path);
+    assert!(!s.redrawing(view));
+    assert!(!Rc::ptr_eq(&at_once, &s.drawing(view).unwrap()));
 }
 
 /// Issue #332: an elevation draws the grids square to it, a dimension

@@ -8,8 +8,8 @@ use crate::registry::{Command, CommandKind};
 use crate::session::Session;
 use crate::t;
 use cc_core::{
-    CameraState, Direction, Project, RenderSettings, ShadingSettings, SheetSize, View, ViewCategory, ViewId, ViewKind,
-    Viewport,
+    CameraState, CropSettings, Direction, Project, RenderSettings, ShadingSettings, SheetSize, View, ViewCategory,
+    ViewId, ViewKind, Viewport,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,8 @@ pub(crate) fn view_out(s: &Session, id: ViewId) -> Value {
 /// Create a view. `kind` is `floor_plan` or `ceiling_plan` (with `level`),
 /// `section` (with `start`, `end` and optional `depth`), `elevation` (with
 /// `direction`: north, south, east or west), `structural_plan` (with `level`:
-/// a formwork plan of the structure, tagged), `plumbing_plan`,
+/// a formwork plan of the structure, tagged), `roof_plan` (with `level`: the model
+/// seen from above, uncut, roofs hiding what is under them), `plumbing_plan`,
 /// `electrical_plan`, `communications_plan` and `lightning_plan` (with
 /// `level`: the pipes, the conduits and devices, the structured cabling, or
 /// the lightning protection, over the architecture, tagged), `three_d`, `analytical` (a 3D
@@ -30,12 +31,14 @@ pub(crate) fn view_out(s: &Session, id: ViewId) -> Value {
 /// `drafting` (a 2D view independent of the model, showing only the text,
 /// dimensions and imported drawings placed in it; 1:10 by default), `schedule` (with `category`), `panel_diagram` (with `panel`: the
 /// single-line diagram and load schedule of a distribution board; default
-/// the only board) or `sheet` (A3, ANSI B in imperial projects, numbered after the others, with
-/// the first title block type).
+/// the only board) or `sheet` (with the paper and title block of the last sheet created and
+/// the next number in its numbering, `E-01` → `E-02`; the first sheet is A3, ANSI B in
+/// imperial projects, numbered `A101`, with the first title block type; `size`, `number`
+/// and `title_block` choose them).
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ViewCreate {
-    /// `floor_plan`, `ceiling_plan`, `structural_plan`, `plumbing_plan`, `electrical_plan`,
+    /// `floor_plan`, `ceiling_plan`, `structural_plan`, `roof_plan`, `plumbing_plan`, `electrical_plan`,
     /// `communications_plan`, `lightning_plan`, `section`, `elevation`, `three_d`, `analytical`, `rebar`, `legend`, `drafting`, `schedule`, `panel_diagram` or `sheet`.
     pub kind: String,
     /// View name (default: by kind).
@@ -66,10 +69,56 @@ pub struct ViewCreate {
     /// Distribution board element id, for a panel diagram.
     #[serde(default)]
     pub panel: Option<u64>,
+    /// Sheets: paper, `"A0"`…`"A4"`, `"ANSI A"`…`"ANSI E"`, `"ARCH A"`…`"ARCH E1"`, `"ARCH E"`,
+    /// or `{width, height}` in millimeters (50 to 5000) (default: that of the last sheet created).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<super::sheets::SizeArg>,
+    /// Sheets: the sheet number, not used by another sheet (default: the next in the
+    /// numbering of the last sheet created).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<String>,
+    /// Sheets: the title block type (id or name), or `null` for none (default: that of
+    /// the last sheet created).
+    #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
+    pub title_block: Option<Option<Ref>>,
 }
 
 fn count(p: &Project, c: ViewCategory) -> usize {
     p.views_of(c).count()
+}
+
+/// The kind of the sheet created last (the highest id), if any.
+fn last_sheet(p: &Project) -> Option<&ViewKind> {
+    p.views.values().rev().map(|v| &v.kind).find(|k| matches!(k, ViewKind::Sheet { .. }))
+}
+
+/// The sheet numbered `number` (trimmed), if any.
+fn sheet_with_number(p: &Project, number: &str) -> Option<ViewId> {
+    let number = number.trim();
+    p.views.values().find(|v| matches!(&v.kind, ViewKind::Sheet { number: n, .. } if n.trim() == number)).map(|v| v.id)
+}
+
+/// The number of a new sheet: the one after the last sheet created's
+/// (`E-01` → `E-02`, `A099` → `A100`: its prefix and its trailing number plus
+/// one, as many digits at least), skipping numbers in use. Without a last
+/// sheet, or when its number does not end in digits, `A101` onward.
+pub(crate) fn next_sheet_number(p: &Project) -> String {
+    let last = match last_sheet(p) {
+        Some(ViewKind::Sheet { number, .. }) => number.trim(),
+        _ => "",
+    };
+    let digits = last.len() - last.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let (prefix, tail) = last.split_at_checked(last.len() - digits).unwrap_or((last, ""));
+    let (prefix, start, width) = match tail.parse::<u64>() {
+        Ok(n) if digits > 0 && digits <= 18 => (prefix, n + 1, digits),
+        _ => ("A", count(p, ViewCategory::Sheet) as u64 + 101, 0),
+    };
+    // One of the first `sheets + 1` candidates is free.
+    let candidates = count(p, ViewCategory::Sheet) as u64 + 1;
+    (start..start.saturating_add(candidates))
+        .map(|n| format!("{prefix}{n:0width$}"))
+        .find(|n| sheet_with_number(p, n).is_none())
+        .unwrap_or_else(|| format!("{prefix}{start:0width$}"))
 }
 
 impl Command for ViewCreate {
@@ -78,6 +127,9 @@ impl Command for ViewCreate {
     fn run(self, s: &mut Session) -> Result<Value> {
         let p = s.project();
         let given_scale = self.scale.as_ref().map(ScaleArg::ratio).transpose()?;
+        if self.kind != "sheet" && (self.size.is_some() || self.number.is_some() || self.title_block.is_some()) {
+            return Err(EngineError::invalid("size, number and title_block are for sheets"));
+        }
         let (name, scale, kind, tx) = match self.kind.as_str() {
             "floor_plan" | "ceiling_plan" => {
                 let level = refs::level_or_first(p, self.level.as_ref())?;
@@ -94,8 +146,20 @@ impl Command for ViewCreate {
                     structure_tags: true,
                     mep: None,
                     underlay: Default::default(),
+                    view_depth: None,
+                    area_scheme: None,
+                    roof: false,
                 };
                 let name = t!("default-structural-plan-name", "level" => p.level_name(level));
+                (name, 50, kind, t!("tx-new-view"))
+            }
+            "roof_plan" => {
+                let level = refs::level_or_first(p, self.level.as_ref())?;
+                let mut kind = ViewKind::floor_plan(level);
+                if let ViewKind::FloorPlan { roof, .. } = &mut kind {
+                    *roof = true;
+                }
+                let name = t!("default-roof-plan-name", "level" => p.level_name(level));
                 (name, 50, kind, t!("tx-new-view"))
             }
             "plumbing_plan" | "electrical_plan" | "communications_plan" | "lightning_plan" => {
@@ -117,6 +181,9 @@ impl Command for ViewCreate {
                     structure_tags: false,
                     mep: Some(discipline),
                     underlay: Default::default(),
+                    view_depth: None,
+                    area_scheme: None,
+                    roof: false,
                 };
                 (name, 50, kind, t!("tx-new-view"))
             }
@@ -150,7 +217,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-3d-name", "n" => n),
                     100,
-                    ViewKind::ThreeD { camera: CameraState::default(), analytical: false, rebar: false },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: false,
+                        rebar: false,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -159,7 +232,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-analytical-name", "n" => n),
                     100,
-                    ViewKind::ThreeD { camera: CameraState::default(), analytical: true, rebar: false },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: true,
+                        rebar: false,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -168,7 +247,13 @@ impl Command for ViewCreate {
                 (
                     t!("default-rebar-view-name", "n" => n),
                     50,
-                    ViewKind::ThreeD { camera: CameraState::default(), analytical: false, rebar: true },
+                    ViewKind::ThreeD {
+                        camera: CameraState::default(),
+                        home: None,
+                        analytical: false,
+                        rebar: true,
+                        section_box: None,
+                    },
                     t!("tx-new-view"),
                 )
             }
@@ -212,16 +297,49 @@ impl Command for ViewCreate {
                 (name, 50, ViewKind::Diagram { panel: board.id }, t!("tx-new-view"))
             }
             "sheet" => {
-                let n = count(p, ViewCategory::Sheet) + 101;
-                let size = SheetSize::default_for(p.measurement_system());
+                // The last sheet created sets the paper, title block and numbering.
+                let last = last_sheet(p);
+                let (mut size, portrait, mut title_block) = match last {
+                    Some(ViewKind::Sheet { size, portrait, title_block, .. }) => {
+                        let tb = match title_block {
+                            Some(t) if p.title_blocks().contains(t) => Some(*t),
+                            Some(_) => p.title_blocks().first().copied(),
+                            None => None,
+                        };
+                        (*size, *portrait, tb)
+                    }
+                    _ => (SheetSize::default_for(p.measurement_system()), false, p.title_blocks().first().copied()),
+                };
+                if let Some(arg) = &self.size {
+                    size = arg.size()?;
+                }
+                match &self.title_block {
+                    Some(Some(r)) => title_block = Some(super::sheets::title_block_type(p, r)?),
+                    Some(None) => title_block = None,
+                    None => {}
+                }
+                let number = match self.number.as_deref().map(str::trim) {
+                    Some("") => return Err(EngineError::invalid("the sheet number is empty")),
+                    Some(n) => {
+                        if let Some(other) = sheet_with_number(p, n) {
+                            return Err(EngineError::invalid(format!(
+                                "the sheet number '{n}' is already used by {}",
+                                sheet_label(p, other)
+                            )));
+                        }
+                        n.to_string()
+                    }
+                    None => next_sheet_number(p),
+                };
                 let kind = ViewKind::Sheet {
-                    number: format!("A{n}"),
+                    number,
                     size,
-                    portrait: false,
+                    portrait,
                     viewports: Vec::new(),
-                    title_block: p.title_blocks().first().copied(),
+                    title_block,
                     fields: Default::default(),
                     issue_date: String::new(),
+                    revisions: Vec::new(),
                 };
                 (t!("default-sheet-name"), 1, kind, t!("tx-new-sheet"))
             }
@@ -244,7 +362,10 @@ fn capitalized(s: &str) -> String {
 }
 
 /// Change a view: name, scale, phase and phase filter, and its `params` as
-/// `view_get` shows them (merged: cut height, section depth, legend types,
+/// `view_get` shows them (merged: cut height, a floor plan's `view_depth`
+/// (meters below its level, more than 0 and at most 100, or `null` for none:
+/// what lies under the level's floor down to it is drawn dashed, as seen
+/// beyond, in services plans), section depth, legend types,
 /// schedule fields, sort, filter and totals, sheet number and size,
 /// viewport positions…), the crop, the sun, the render settings and the shading.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
@@ -260,6 +381,9 @@ pub struct ViewSet {
     #[serde(default)]
     pub scale: Option<ScaleArg>,
     /// Fields of the view's parameters to change, shaped like `params` in `view_get`.
+    /// A 3D view's `camera` takes `projection`: `Perspective` or `Orthographic` (parallel,
+    /// seeing at its target the height the perspective sees there); its `home` is the camera
+    /// the view cube's home goes back to (`null`: the default view, framing the model).
     #[serde(default)]
     pub params: Option<Value>,
     /// Phase the view shows (id or name; plans, elevations, sections, 3D views, schedules).
@@ -281,11 +405,37 @@ pub struct ViewSet {
     pub phase_filter: Option<Option<Ref>>,
     /// Crop rectangle: two opposite corners in the view's drawing
     /// coordinates (plans, sections and elevations draw nothing of the model
-    /// outside it), or `null` to show everything. For a detail view this is
+    /// outside it), or `null` to show everything. A 3D view's crop goes with
+    /// its camera: meters across and up the screen about the camera's target,
+    /// so it stays put as the view orbits and pans. For a detail view this is
     /// its callout in the parent; for a drafting view a callout points to,
     /// it moves that callout.
     #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
     pub crop: Option<Option<[Point; 2]>>,
+    /// How the view uses its crop (plans, sections and elevations): the
+    /// fields to change, shaped like `crop_settings` in `view_get`:
+    /// `active` (Clip to Crop: the crop clips the model; off, it is kept but
+    /// clips nothing), `visible` (Show Crop Outline: its boundary shows in
+    /// the view, never on sheets or exports unless `printed`), `annotation`
+    /// (Annotation Margin: annotations are kept within a second boundary
+    /// `offsets` outside the crop, and dropped whole beyond it, instead of
+    /// being cut at the crop), `offsets` (`left`, `bottom`, `right`, `top`,
+    /// paper millimeters, 0 to 200; default 10), `printed`, `rotation` (turns
+    /// the view: the crop turns this far counter-clockwise about its center
+    /// on the model and the view is drawn turned back, so the crop stays
+    /// upright and the model shows turned; degrees, -180 to 180; its breaks
+    /// stay where they were on the crop), `shape` (Edit
+    /// Crop Shape: a simple polygon `[[x, y], …]` of 3 to 256 points the view is
+    /// clipped to instead, its bounds becoming the crop; `null` goes back to
+    /// the rectangle; moving the crop moves it, resizing it drops it),
+    /// `breaks` (view breaks, at most 8: `{"axis": "vertical" | "horizontal",
+    /// "start", "end"}` in meters of the turned view, strips left out where the view is
+    /// placed on sheets, the parts on either side drawn 6 mm apart) and
+    /// `far_clip` (elevations: nothing farther than this from the marker in
+    /// plan, meters, 0.1 to 10000; `null` draws all). None of it moves
+    /// the view's marks in other views.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop_settings: Option<Value>,
     /// The view's sun (plans, ceiling plans, 3D views, elevations and
     /// sections): the fields to change, shaped like `sun` in `view_get`
     /// (a view without a sun starts from a still sun on 2026-06-21 at
@@ -328,6 +478,18 @@ pub struct ViewSet {
     /// project's first of the kind (see `view_mark_type_create`).
     #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
     pub mark_type: Option<Option<Ref>>,
+    /// Show the reinforcement: in a floor plan, elevation or section, every bar within the
+    /// view's range drawn over the model (bars the cut plane crosses as dots as wide as the
+    /// bar, the rest as thin lines, up to the plan's level below or the section's depth); in a
+    /// 3D view, its own reinforcement switch (its `rebar` parameter).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rebar: Option<bool>,
+    /// Services floor plans: label each fitting of the plan's discipline
+    /// with its catalog piece's name (else its kind and size; a fitting the
+    /// catalog has no piece for in red, circled, with why). `fitting_tags`
+    /// lists them and `fitting_tag_set` moves, turns or hides them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fitting_tags: Option<bool>,
 }
 
 /// The render settings `patch` makes of `current` (the defaults when none):
@@ -342,6 +504,45 @@ pub(crate) fn apply_render(current: Option<&RenderSettings>, patch: &Value) -> R
         serde_json::from_value(value).map_err(|e| EngineError::invalid(format!("render: {e}")))?;
     if !settings.is_valid() {
         return Err(EngineError::invalid(t!("msg-render-range")));
+    }
+    Ok(settings)
+}
+
+/// Crop settings as `view_set` takes them, every field written out (those
+/// the saved form leaves out at their default too), so that as a patch
+/// they also set a rotation back to 0 or take away a shape, far clip or
+/// the last break.
+pub fn crop_settings_arg(settings: &CropSettings) -> Value {
+    let mut value = serde_json::to_value(settings).unwrap_or_default();
+    if let Value::Object(map) = &mut value {
+        for (key, empty) in [("far_clip", Value::Null), ("rotation", 0.0.into()), ("shape", Value::Null)] {
+            map.entry(key).or_insert(empty);
+        }
+        map.entry("breaks").or_insert_with(|| Value::Array(Vec::new()));
+    }
+    value
+}
+
+/// The crop settings `patch` makes of `current`: a merge patch over their
+/// serde form, refused when it names an unknown field or leaves an offset out of range.
+pub(crate) fn apply_crop_settings(current: &CropSettings, patch: &Value) -> Result<CropSettings> {
+    let value = crop_settings_arg(current);
+    known_fields(&value, patch, "crop_settings")?;
+    let mut value = value;
+    merge(&mut value, patch);
+    let settings: CropSettings =
+        serde_json::from_value(value).map_err(|e| EngineError::invalid(format!("crop_settings: {e}")))?;
+    if !settings.is_valid() {
+        return Err(EngineError::invalid(format!(
+            "crop_settings: offsets run from 0 to {} mm, far_clip from {} to {} m, rotation from -180 to 180 \
+             degrees; a shape is a simple polygon of 3 to {} points; at most {} breaks, each from start to a \
+             larger end",
+            cc_core::callout::MAX_ANNOTATION_OFFSET,
+            cc_core::callout::MIN_FAR_CLIP,
+            cc_core::callout::MAX_FAR_CLIP,
+            cc_core::callout::MAX_SHAPE_POINTS,
+            cc_core::callout::MAX_BREAKS,
+        )));
     }
     Ok(settings)
 }
@@ -398,9 +599,46 @@ impl Command for ViewSet {
         {
             return Err(EngineError::invalid("the name is empty"));
         }
+        // A sheet's viewport titles within their limits.
+        if let Some(ViewKind::Sheet { viewports, .. }) = &kind
+            && viewports.iter().any(|vp| !vp.is_valid())
+        {
+            return Err(EngineError::invalid(format!(
+                "a viewport's title_offset is at most {} mm each way and its title_line {}–{} mm",
+                cc_core::MAX_TITLE_OFFSET,
+                cc_core::MIN_TITLE_LINE,
+                cc_core::MAX_TITLE_LINE
+            )));
+        }
+        // A plan's view depth within its limits.
+        if let Some(ViewKind::FloorPlan { view_depth: Some(d), .. }) = &kind
+            && !cc_core::valid_view_depth(*d)
+        {
+            return Err(EngineError::invalid(format!(
+                "view_depth is more than 0 and at most {} m below the level",
+                cc_core::MAX_VIEW_DEPTH
+            )));
+        }
+        // A 3D view's section box within its limits.
+        if let Some(ViewKind::ThreeD { section_box: Some(b), .. }) = &kind
+            && !b.is_valid()
+        {
+            return Err(EngineError::invalid(format!(
+                "a section_box's half sizes are {} to {} m, its center within {} m of the origin and its rotation -180 to 180 degrees",
+                cc_core::section_box::MIN_HALF,
+                cc_core::section_box::MAX_EXTENT,
+                cc_core::section_box::MAX_EXTENT
+            )));
+        }
         // A schedule's definition within its limits.
         if let Some(ViewKind::Schedule { def, .. }) = &kind
             && let Some(message) = def.check()
+        {
+            return Err(EngineError::invalid(message));
+        }
+        // A sheet's viewports split within their limits.
+        if let Some(ViewKind::Sheet { viewports, .. }) = &kind
+            && let Some(message) = viewports.iter().find_map(Viewport::check)
         {
             return Err(EngineError::invalid(message));
         }
@@ -431,6 +669,19 @@ impl Command for ViewSet {
         if crop == Some(None) && view.callout.is_some() {
             return Err(EngineError::invalid(t!("msg-callout-needs-rect")));
         }
+        let crop_settings = match &self.crop_settings {
+            Some(_) if !view.kind.croppable() => return Err(EngineError::invalid("this view cannot be cropped")),
+            Some(patch) => {
+                let s = apply_crop_settings(&view.crop_settings, patch)?;
+                if matches!(view.kind, ViewKind::ThreeD { .. }) && !cc_core::callout::crop_settings_fit_3d(&s) {
+                    return Err(EngineError::invalid(
+                        "a 3D view's crop turns with its camera: it takes no rotation, shape or breaks",
+                    ));
+                }
+                Some(s)
+            }
+            None => None,
+        };
         let sun = match &self.sun {
             Some(_) if !view.kind.takes_sun() => return Err(EngineError::invalid(t!("msg-sun-view"))),
             Some(Some(arg)) => Some(Some(super::sun::apply_sun(p, view.sun.as_ref(), arg)?)),
@@ -448,6 +699,12 @@ impl Command for ViewSet {
             Some(patch) => Some(apply_shading(&view.shading, patch)?),
             None => None,
         };
+        if self.rebar.is_some() && !view.kind.takes_rebar() && !matches!(view.kind, ViewKind::ThreeD { .. }) {
+            return Err(EngineError::invalid("reinforcement shows in floor plans, elevations, sections and 3D views"));
+        }
+        if self.fitting_tags == Some(true) && !view.takes_fitting_tags() {
+            return Err(EngineError::invalid("fittings are labelled in services floor plans"));
+        }
         let tag_types =
             self.tag_types.as_ref().map(|patch| super::tags::apply_view_tag_types(p, &view, patch)).transpose()?;
         let mark_type = self
@@ -502,12 +759,46 @@ impl Command for ViewSet {
             if let Some(f) = phase_filter {
                 v.phase_filter = f;
             }
+            let old_crop = v.crop;
             match crop {
                 Some(Some(rect)) if callout_of_drafting => {
                     v.set_callout_rect(rect);
                 }
                 Some(c) => v.crop = c,
                 None => {}
+            }
+            if let Some(settings) = crop_settings {
+                // Turning the view keeps its breaks where they were on the
+                // crop (they are measured in the turned view).
+                let breaks_set = self.crop_settings.as_ref().is_some_and(|p| p.get("breaks").is_some());
+                let old = std::mem::replace(&mut v.crop_settings, settings);
+                if let Some(rect) = v.crop.filter(|_| !breaks_set && old.rotation != v.crop_settings.rotation) {
+                    let d = v.crop_settings.frame_bounds(rect).center() - old.frame_bounds(rect).center();
+                    for b in &mut v.crop_settings.breaks {
+                        let shift = b.along(d);
+                        b.start += shift;
+                        b.end += shift;
+                    }
+                }
+            }
+            // An edited crop shape: moved with its rectangle; a rectangle
+            // resized or removed goes back to a rectangle; and the crop is
+            // the rectangle around the shape.
+            let shape_set = self.crop_settings.as_ref().is_some_and(|p| p.get("shape").is_some());
+            if crop.is_some() && !shape_set && v.crop_settings.shape.is_some() {
+                match (old_crop, v.crop) {
+                    (Some(a), Some(b)) if (a.size() - b.size()).abs().max_element() < 1e-9 => {
+                        let d = b.min - a.min;
+                        if let Some(s) = &mut v.crop_settings.shape {
+                            s.iter_mut().for_each(|p| *p += d);
+                        }
+                    }
+                    _ => v.crop_settings.shape = None,
+                }
+            }
+            if let Some(s) = &v.crop_settings.shape {
+                let (lo, hi) = s.iter().fold((s[0], s[0]), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+                v.crop = Some(cc_core::CropBox::new(lo, hi));
             }
             if let Some(sun) = sun {
                 v.sun = sun;
@@ -523,6 +814,15 @@ impl Command for ViewSet {
             }
             if let Some(mark_type) = mark_type {
                 v.mark_type = mark_type;
+            }
+            if let Some(on) = self.rebar {
+                match &mut v.kind {
+                    ViewKind::ThreeD { rebar, .. } => *rebar = on,
+                    _ => v.rebar = on,
+                }
+            }
+            if let Some(on) = self.fitting_tags {
+                v.fitting_tags = on;
             }
             Ok(())
         })?;
@@ -649,6 +949,10 @@ pub struct SheetPlaceView {
     /// step), instead of refusing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub move_from_sheet: bool,
+    /// Draw the viewport's title: the view's name and scale over a line
+    /// (default true; schedules have none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_title: Option<bool>,
 }
 
 impl Command for SheetPlaceView {
@@ -675,7 +979,87 @@ impl Command for SheetPlaceView {
             }
             if let Some(ViewKind::Sheet { viewports, .. }) = e.view_mut(sheet_id).map(|v| &mut v.kind) {
                 let center = center.unwrap_or(paper * glam::DVec2::new(0.4, 0.55));
-                viewports.push(Viewport { view, center });
+                let show_title = self.show_title.unwrap_or(true);
+                viewports.push(Viewport { show_title, ..Viewport::new(view, center) });
+            }
+            Ok(())
+        })?;
+        Ok(view_out(s, sheet_id))
+    }
+}
+
+/// Change a view's viewport on a sheet: move it (`center`), show or hide
+/// its title (`show_title`), and split a
+/// schedule into columns side by side (`max_height`, `columns`): the rows
+/// that do not fit a column continue at the top of the next one to the
+/// right, each column with the schedule's title and headers, the totals
+/// and a bending schedule's summary only at the end of the last; a group
+/// heading stays with the row after it, and each column holds at least one
+/// row. The viewport's extent on the sheet is all its columns. One undo
+/// step; returns the sheet.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SheetViewportSet {
+    /// The sheet: id or name.
+    pub sheet: Ref,
+    /// The view placed on it: id or name.
+    pub view: Ref,
+    /// Center of the viewport on the sheet, paper millimeters.
+    #[serde(default)]
+    pub center: Option<Point>,
+    /// Draw the viewport's title: the view's name and scale over a line
+    /// (schedules have none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_title: Option<bool>,
+    /// Schedules: the tallest column, paper millimeters with the title and
+    /// headers (10 to 5000), or `null` for no limit.
+    #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
+    pub max_height: Option<Option<f64>>,
+    /// Schedules: the rows balanced over this many columns (1 to 50; more
+    /// when a column would be taller than `max_height`), or `null` for one.
+    #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
+    pub columns: Option<Option<u32>>,
+}
+
+impl Command for SheetViewportSet {
+    const NAME: &'static str = "sheet_viewport_set";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let p = s.project();
+        let sheet_id = sheet(p, &self.sheet)?;
+        let view = refs::view(p, &self.view)?;
+        let Some(ViewKind::Sheet { viewports, .. }) = p.view(sheet_id).map(|v| &v.kind) else {
+            return Err(EngineError::invalid("not a sheet"));
+        };
+        let index = viewports
+            .iter()
+            .position(|vp| vp.view == view)
+            .ok_or_else(|| EngineError::not_found("the view is not on this sheet"))?;
+        let mut vp = viewports.get(index).cloned().ok_or_else(|| EngineError::not_found("viewport"))?;
+        let splits = self.max_height.is_some() || self.columns.is_some();
+        if splits && !matches!(p.view(view).map(|v| &v.kind), Some(ViewKind::Schedule { .. })) {
+            return Err(EngineError::invalid("only schedules split into columns"));
+        }
+        if let Some(c) = self.center {
+            vp.center = point(c)?;
+        }
+        if let Some(show) = self.show_title {
+            vp.show_title = show;
+        }
+        if let Some(h) = self.max_height {
+            vp.max_height = h;
+        }
+        if let Some(c) = self.columns {
+            vp.columns = c;
+        }
+        if let Some(message) = vp.check() {
+            return Err(EngineError::invalid(message));
+        }
+        edit(s, t!("tx-modify-view"), |e| {
+            if let Some(ViewKind::Sheet { viewports, .. }) = e.view_mut(sheet_id).map(|v| &mut v.kind)
+                && let Some(slot) = viewports.get_mut(index)
+            {
+                *slot = vp;
             }
             Ok(())
         })?;

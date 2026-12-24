@@ -249,6 +249,11 @@ mod tests {
             kind: Some("text".into()),
             instance: Some(instance),
             text: Some("Equipe".into()),
+            label: None,
+            group: None,
+            hidden: None,
+            min: None,
+            max: None,
         };
         state.session.run(add("Drawn", true)).unwrap();
         state.session.run(add("Firm", false)).unwrap();
@@ -314,6 +319,7 @@ mod tests {
                 title_block: None,
                 fields: Default::default(),
                 issue_date: String::new(),
+                revisions: Vec::new(),
             },
         );
         make_custom(&mut v);

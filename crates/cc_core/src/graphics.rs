@@ -11,9 +11,15 @@
 //! filters beat the element's phase status overrides (see [`crate::phase`]),
 //! which beat the category. An element is hidden when it is hidden in the
 //! view, its category is hidden, or any matching filter hides it.
+//!
+//! The marks a view draws of other views (sections and elevations in plans,
+//! callouts in their parents) belong to no element: their categories
+//! ([`Category::is_view_mark`]) only show or hide them, and
+//! [`ViewGraphics::hidden_marks`] hides single ones by their view.
 
 use crate::{
-    Category, ElementId, FilterId, LayerFunction, MepDiscipline, Pattern, ScheduleField, TemplateId, View, ViewKind,
+    Category, ElementId, FilterId, LayerFunction, MepDiscipline, Pattern, ScheduleField, TemplateId, View, ViewId,
+    ViewKind,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,11 +34,19 @@ pub enum LinePattern {
     ShortDash,
     Dot,
     DashDot,
+    /// Long dash and two dots: boundaries (property lines).
+    DashDotDot,
 }
 
 impl LinePattern {
-    pub const ALL: [LinePattern; 5] =
-        [LinePattern::Solid, LinePattern::Dash, LinePattern::ShortDash, LinePattern::Dot, LinePattern::DashDot];
+    pub const ALL: [LinePattern; 6] = [
+        LinePattern::Solid,
+        LinePattern::Dash,
+        LinePattern::ShortDash,
+        LinePattern::Dot,
+        LinePattern::DashDot,
+        LinePattern::DashDotDot,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -41,6 +55,7 @@ impl LinePattern {
             LinePattern::ShortDash => "linepattern-short-dash",
             LinePattern::Dot => "linepattern-dot",
             LinePattern::DashDot => "linepattern-dash-dot",
+            LinePattern::DashDotDot => "linepattern-dash-dot-dot",
         }
     }
 
@@ -52,6 +67,7 @@ impl LinePattern {
             LinePattern::ShortDash => &[1.5, 1.0],
             LinePattern::Dot => &[0.3, 0.9],
             LinePattern::DashDot => &[6.0, 1.0, 1.0, 1.0],
+            LinePattern::DashDotDot => &[8.0, 1.0, 1.0, 1.0, 1.0, 1.0],
         }
     }
 }
@@ -295,6 +311,10 @@ pub struct ViewGraphics {
     /// Elements hidden in this view.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub hidden: BTreeSet<ElementId>,
+    /// Views whose marks (section or elevation marks, callouts) are hidden
+    /// in this view (#574).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub hidden_marks: BTreeSet<ViewId>,
 }
 
 impl ViewGraphics {
@@ -304,6 +324,20 @@ impl ViewGraphics {
 
     pub fn category(&self, c: Category) -> CategoryGraphics {
         self.categories.get(&c).copied().unwrap_or_default()
+    }
+
+    /// Whether this view draws the mark of `view`, of `category` (see
+    /// [`View::mark_category`]): its category is shown and it is not hidden.
+    pub fn shows_mark(&self, category: Category, view: ViewId) -> bool {
+        self.category(category).visible && !self.hidden_marks.contains(&view)
+    }
+
+    /// Drop hidden marks of views that are missing or draw no mark
+    /// (`marked`); returns how many.
+    pub fn repair_hidden_marks(&mut self, marked: &dyn Fn(ViewId) -> bool) -> usize {
+        let before = self.hidden_marks.len();
+        self.hidden_marks.retain(|v| marked(*v));
+        before - self.hidden_marks.len()
     }
 
     /// Set a category's graphics (dropping the entry when it is the default).
@@ -351,6 +385,18 @@ impl ViewGraphics {
         if self.hidden.contains(&id) {
             return None;
         }
+        self.resolve_revealed(id, category, matches, phase)
+    }
+
+    /// [`Self::resolve_split`] of an element whether or not it is hidden in
+    /// the view (Reveal Hidden); categories and filters still hide it.
+    pub fn resolve_revealed(
+        &self,
+        id: ElementId,
+        category: Category,
+        matches: &mut dyn FnMut(FilterId) -> bool,
+        phase: &GraphicOverride,
+    ) -> Option<(GraphicOverride, CategoryGraphics)> {
         let cat = self.category(category);
         if !cat.visible {
             return None;
@@ -662,6 +708,7 @@ impl ViewTemplate {
         let mut graphics = view.graphics.clone();
         graphics.elements.clear();
         graphics.hidden.clear();
+        graphics.hidden_marks.clear();
         let mut t = Self {
             id,
             name,
@@ -699,6 +746,7 @@ impl ViewTemplate {
                 | ViewKind::CeilingPlan { .. }
                 | ViewKind::ThreeD { .. }
                 | ViewKind::Elevation { .. }
+                | ViewKind::InteriorElevation { .. }
                 | ViewKind::Section { .. }
         )
     }
@@ -761,6 +809,7 @@ impl ViewTemplate {
         levels: &[crate::LevelId],
     ) -> usize {
         let mut n = self.graphics.repair(filters, Some(&|_| false));
+        n += self.graphics.repair_hidden_marks(&|_| false);
         if self.phase_filter.is_some_and(|f| !phase_filters.contains_key(&f)) {
             self.phase_filter = None;
             n += 1;
@@ -785,16 +834,34 @@ pub struct TemporaryVisibility {
     pub isolate: bool,
     pub elements: BTreeSet<ElementId>,
     pub categories: BTreeSet<Category>,
+    /// Reveal Hidden: the elements hidden in the view are drawn too, in
+    /// [`REVEALED`], and everything else faint; nothing is temporarily
+    /// hidden or isolated meanwhile.
+    #[serde(default)]
+    pub reveal_hidden: bool,
 }
+
+/// Color of what Reveal Hidden shows of the elements hidden in a view.
+pub const REVEALED: [u8; 3] = [224, 0, 200];
 
 impl TemporaryVisibility {
     pub fn is_empty(&self) -> bool {
-        self.elements.is_empty() && self.categories.is_empty()
+        !self.reveal_hidden && !self.hides_any()
+    }
+
+    /// Whether anything is temporarily hidden or isolated.
+    pub fn hides_any(&self) -> bool {
+        !(self.elements.is_empty() && self.categories.is_empty())
+    }
+
+    /// Only the Reveal Hidden state of this.
+    pub fn revealing(&self) -> Self {
+        Self { reveal_hidden: self.reveal_hidden, ..Default::default() }
     }
 
     /// Whether an element of `category` is shown.
     pub fn shows(&self, id: ElementId, category: Category) -> bool {
-        if self.is_empty() {
+        if self.reveal_hidden || !self.hides_any() {
             return true;
         }
         let listed = self.elements.contains(&id) || self.categories.contains(&category);

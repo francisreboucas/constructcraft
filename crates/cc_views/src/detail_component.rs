@@ -86,8 +86,14 @@ pub fn draw_pieces(
         if let Some(fill) = &s.hatch
             && pts.len() >= 3
         {
-            let region =
-                Region { view: ViewId(0), outline: pts.clone(), openings: Vec::new(), sketch: None, boundary: None };
+            let region = Region {
+                view: ViewId(0),
+                outline: pts.clone(),
+                openings: Vec::new(),
+                sketch: None,
+                boundary: None,
+                revision: None,
+            };
             if region.is_valid() {
                 crate::region::draw_filled(d, &region, fill, &Default::default(), patterns, scale, id);
             }
@@ -127,7 +133,7 @@ pub fn draw_pieces(
         let first = if mid { -step * ((lines.len() as f64 - 1.0) / 2.0) } else { DVec2::ZERO };
         let at = to(t.position);
         for (i, line) in lines.iter().enumerate().filter(|(_, l)| !l.is_empty()) {
-            d.tag_text(at + first + step * i as f64, *line, size, anchor, angle, id);
+            d.styled_text(at + first + step * i as f64, *line, size, (anchor, angle), id, (None, &t.font));
         }
     }
 }
@@ -241,6 +247,7 @@ mod tests {
                 size: "0.1".into(),
                 anchor: TextAnchor::Left,
                 rotation: String::new(),
+                font: Default::default(),
             },
         };
         let nested = SheetItem {
@@ -281,6 +288,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         p.elements.insert(e.id, e);
         let mut d = Drawing2D::default();

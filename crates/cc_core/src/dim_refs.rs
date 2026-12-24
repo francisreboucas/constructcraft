@@ -117,11 +117,12 @@ impl Projection {
 }
 
 impl View {
-    /// The projection of an elevation or section view.
+    /// The projection of an elevation, interior elevation or section view.
     pub fn projection(&self) -> Option<Projection> {
         let (origin, look) = match &self.kind {
             ViewKind::Elevation { direction } => (DVec2::ZERO, direction.look()),
             ViewKind::Section { start, end, .. } => (*start, -(*end - *start).try_normalize()?.perp()),
+            ViewKind::InteriorElevation { origin, look, .. } => (*origin, look.try_normalize()?),
             _ => return None,
         };
         // The view's right: the look direction crossed with up.
@@ -155,7 +156,7 @@ impl Project {
             }
             ElementKind::Column(c) => local(c.position, c.rotation_deg, p),
             ElementKind::Component(c) => local(c.position, c.rotation_deg, p),
-            ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) => {
+            ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) | ElementKind::WallOpening(h) => {
                 let (center, u) = self.opening_frame(h)?;
                 RefAnchor::Hosted { along: (p - center).dot(u), across: (p - center).dot(u.perp()) }
             }
@@ -209,7 +210,7 @@ impl Project {
             (RefAnchor::Local { x, y }, ElementKind::Component(c)) => from_local(c.position, c.rotation_deg, x, y),
             (
                 RefAnchor::Hosted { along, across },
-                ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h),
+                ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) | ElementKind::WallOpening(h),
             ) => {
                 let (center, u) = self.opening_frame(h)?;
                 center + u * along + u.perp() * across
@@ -246,7 +247,7 @@ impl Project {
             }
             ElementKind::Column(c) => Some(c.position),
             ElementKind::Component(c) => Some(c.position),
-            ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) => {
+            ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) | ElementKind::WallOpening(h) => {
                 self.opening_frame(h).map(|(center, _)| center)
             }
             _ => None,
@@ -277,7 +278,7 @@ impl Project {
             ElementKind::Column(c) => level + c.base_offset,
             ElementKind::Component(c) => level + c.base_offset,
             ElementKind::Beam(b) => self.beam_z(e, b).1,
-            ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) => {
+            ElementKind::Door(h) | ElementKind::Window(h) | ElementKind::Niche(h) | ElementKind::WallOpening(h) => {
                 let host = self.element(h.host);
                 let wall_base = host.and_then(|x| x.as_wall().map(|w| self.wall_base_z(x, w))).unwrap_or(level);
                 wall_base + h.sill_height
@@ -450,6 +451,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::X },
             refs: [Some(r), None],
             locked: None,
+            text_only: false,
         };
         let id = doc.edit("dim", |e| {
             let el = crate::Element {
@@ -465,6 +467,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             e.add_element(el)
         });
@@ -556,6 +559,7 @@ mod tests {
             kind: DimensionKind::Angular { vertex: corner, rays },
             refs,
             locked: None,
+            text_only: false,
         };
         let id = doc.edit("dim", |e| {
             e.add_element(crate::Element {
@@ -571,6 +575,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         assert!((self::dim(&doc, id).value().to_degrees() - 90.0).abs() < 1e-9);
@@ -616,6 +621,7 @@ mod tests {
             kind: DimensionKind::Linear { dir: DVec2::Y },
             refs,
             locked: None,
+            text_only: false,
         };
         let id = doc.edit("dim", |e| {
             e.add_element(crate::Element {
@@ -631,6 +637,7 @@ mod tests {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             })
         });
         let height = |doc: &Document| self::dim(doc, id).value();
@@ -677,6 +684,7 @@ mod tests {
                 kind: DimensionKind::Aligned,
                 refs: [Some(r), None],
                 locked: None,
+                text_only: false,
             };
             let id = doc.edit("dim", |e| {
                 let id = crate::ElementId(e.alloc_id());
@@ -693,6 +701,7 @@ mod tests {
                     design_option: None,
                     paints: Vec::new(),
                     plugin_data: Default::default(),
+                    params: Default::default(),
                 })
             });
             out.push((id, p));

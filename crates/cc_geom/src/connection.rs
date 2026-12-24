@@ -493,6 +493,7 @@ mod tests {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         })
     }
 
@@ -555,6 +556,7 @@ mod tests {
                 height: 3.0,
                 top: WallTop::Unconnected,
                 structural: true,
+                base_support: Default::default(),
             };
             self.doc.edit("column", |e| add(e, level, ty, ElementKind::Column(col)))
         }

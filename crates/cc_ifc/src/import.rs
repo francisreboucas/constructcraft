@@ -377,6 +377,14 @@ fn ring_sector(curves: &[SketchCurve]) -> Option<RingSector> {
     Some(RingSector { center: band.center, r_in: band.r_in, r_out: band.r_out, sweep: band.sweep, axis })
 }
 
+/// The annular sector of `s`, to the hundredth of a millimeter and the
+/// thousandth of a degree: files round their points, and columns alike but
+/// for that noise are one profile.
+fn rounded_sector(s: &RingSector) -> ProfileShape {
+    let (length, angle) = (|v: f64| (v * 1e5).round() / 1e5, |v: f64| (v * 1e3).round() / 1e3);
+    ProfileShape::AnnularSector { r_in: length(s.r_in), r_out: length(s.r_out), sweep: angle(s.sweep.to_degrees()) }
+}
+
 /// A band of a ring: between the circles of radii `r_in` and `r_out` about
 /// `center`, from the angle `start` counter-clockwise through `sweep`
 /// (radians; a whole turn for a full ring).
@@ -1867,12 +1875,12 @@ impl<'a> Importer<'a> {
         for (i, (id, name, elevation)) in storeys.into_iter().enumerate() {
             let level = LevelId(self.p.alloc_id());
             let name = if name.is_empty() { format!("{i}") } else { name };
-            self.p.levels.push(Level { id: level, name, elevation });
+            self.p.levels.push(Level { id: level, name, elevation, head_type: None });
             self.storeys.insert(id, level);
         }
         if self.p.levels.is_empty() {
             let level = LevelId(self.p.alloc_id());
-            self.p.levels.push(Level { id: level, name: "0".into(), elevation: 0.0 });
+            self.p.levels.push(Level { id: level, name: "0".into(), elevation: 0.0, head_type: None });
         }
         self.report.levels = self.p.levels.len();
     }
@@ -1986,6 +1994,104 @@ impl<'a> Importer<'a> {
     /// or else from its IFC `Status` relative to the last phase (existing:
     /// built in the phase before it; demolished: built before it and
     /// demolished in it; new and temporary: built in it).
+    /// Project parameter values: properties of the sets the project's
+    /// parameters name (matched by set and property name, case ignored), and
+    /// every property of [`cc_core::parameter::DEFAULT_PSET`], which adds the
+    /// parameters it is missing (of the kind its first value says, for the
+    /// categories its values are found on).
+    fn import_parameters(&mut self) {
+        use cc_core::parameter::{DEFAULT_PSET, MAX_PARAMETERS, ParamType, ParamValue, ProjectParameter};
+        let f = self.f;
+        for &(element, ifc) in &self.products.clone() {
+            let Some(e) = self.p.element(element) else { continue };
+            let (category, type_id) = (e.category(), e.type_id);
+            let of_type = self.type_of.get(&ifc).and_then(|t| self.psets_of.get(t)).into_iter().flatten();
+            let sets =
+                self.psets_of.get(&ifc).into_iter().flatten().map(|s| (*s, false)).chain(of_type.map(|s| (*s, true)));
+            for (pset, on_type) in sets.collect::<Vec<_>>() {
+                let Some(pset) = f.get(pset) else { continue };
+                let Some(set) = pset.arg(2).as_str().filter(|_| pset.name == "IFCPROPERTYSET") else { continue };
+                for prop in pset.arg(4).as_list().iter().filter_map(|p| f.deref(p)) {
+                    let Some(name) = prop.arg(0).as_str().map(str::trim).filter(|n| !n.is_empty()) else { continue };
+                    if prop.name != "IFCPROPERTYSINGLEVALUE" || name.chars().count() > cc_core::parameter::MAX_NAME {
+                        continue;
+                    }
+                    let value = prop.arg(2);
+                    let kind_of = |v: &Param| match v {
+                        Param::Typed(t, _) => match t.as_str() {
+                            "IFCINTEGER" | "IFCCOUNTMEASURE" => Some(ParamType::Integer),
+                            "IFCBOOLEAN" | "IFCLOGICAL" => Some(ParamType::YesNo),
+                            "IFCLENGTHMEASURE" | "IFCPOSITIVELENGTHMEASURE" => Some(ParamType::Length),
+                            "IFCAREAMEASURE" => Some(ParamType::Area),
+                            "IFCVOLUMEMEASURE" => Some(ParamType::Volume),
+                            "IFCPLANEANGLEMEASURE" => Some(ParamType::Angle),
+                            "IFCREAL" | "IFCNUMERICMEASURE" | "IFCRATIOMEASURE" => Some(ParamType::Number),
+                            "IFCLABEL" | "IFCTEXT" | "IFCIDENTIFIER" => Some(ParamType::Text),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    let known = self.p.parameters.iter().position(|x| {
+                        x.name.eq_ignore_ascii_case(name) && x.pset_name().eq_ignore_ascii_case(set.trim())
+                    });
+                    let index = match known {
+                        Some(i) => i,
+                        None if set.trim() == DEFAULT_PSET && self.p.parameters.len() < MAX_PARAMETERS => {
+                            let Some(kind) = kind_of(value) else { continue };
+                            if self.p.parameter_named(name).is_some() {
+                                continue;
+                            }
+                            let id = cc_core::ParameterId(self.p.alloc_id());
+                            self.p.parameters.push(ProjectParameter {
+                                id,
+                                uid: cc_core::Uid::generate(),
+                                name: name.to_string(),
+                                kind,
+                                categories: Default::default(),
+                                by_type: on_type,
+                                group: String::new(),
+                                pset: String::new(),
+                                description: String::new(),
+                            });
+                            self.p.parameters.len() - 1
+                        }
+                        None => continue,
+                    };
+                    let Some(x) = self.p.parameters.get_mut(index) else { continue };
+                    // A parameter this import added applies to every category it is found on.
+                    if known.is_none() || x.categories.is_empty() {
+                        x.categories.insert(category);
+                    }
+                    if !x.applies_to(category) {
+                        continue;
+                    }
+                    let scale = |v: f64| match x.kind {
+                        ParamType::Length => v * self.scale,
+                        ParamType::Area => v * self.area,
+                        ParamType::Volume => v * self.volume,
+                        ParamType::Angle => v.to_degrees(),
+                        _ => v,
+                    };
+                    let v = match x.kind {
+                        ParamType::Text => value.as_str().map(|t| ParamValue::Text(t.to_string())),
+                        ParamType::Integer => value.as_f64().map(|v| ParamValue::Integer(v.round() as i64)),
+                        ParamType::YesNo => value.as_bool().map(ParamValue::Bool),
+                        _ => value.as_f64().map(|v| ParamValue::Number(scale(v))),
+                    };
+                    let Some(v) = v.filter(|v| v.fits(x.kind)) else { continue };
+                    let (id, by_type) = (x.id, x.by_type);
+                    if by_type {
+                        if let Some(t) = self.p.types.get_mut(&type_id) {
+                            t.info.params.entry(id).or_insert(v);
+                        }
+                    } else if let Some(e) = self.p.elements.get_mut(&element) {
+                        e.params.insert(id, v);
+                    }
+                }
+            }
+        }
+    }
+
     fn import_phases(&mut self) {
         let phases_set = |n: &str| n == crate::export::PHASES_PSET;
         let mut names: Vec<(usize, String)> = Vec::new();
@@ -2055,6 +2161,8 @@ impl<'a> Importer<'a> {
         self.import_foreign_caps();
         let swapped = self.restore_bar_sets();
         self.import_design_options();
+        // Before the phases, which take the imported products.
+        self.import_parameters();
         self.import_phases();
         let levels: Vec<(LevelId, String)> = self.p.levels.iter().map(|l| (l.id, l.name.clone())).collect();
         let add_view = |p: &mut Project, name: &str, kind: ViewKind| {
@@ -2389,6 +2497,7 @@ impl<'a> Importer<'a> {
             design_option: None,
             paints: Vec::new(),
             plugin_data: Default::default(),
+            params: Default::default(),
         };
         *self.report.imported.entry(element.category()).or_default() += 1;
         self.p.elements.insert(id, element);
@@ -3564,6 +3673,7 @@ impl<'a> Importer<'a> {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             *self.report.imported.entry(Category::Pad).or_default() += 1;
             self.p.elements.insert(pid, element);
@@ -3612,6 +3722,8 @@ impl<'a> Importer<'a> {
             number: e.arg(2).as_str().unwrap_or_default().to_string(),
             name: e.arg(7).as_str().unwrap_or_default().to_string(),
             height,
+            finishes: Default::default(),
+            zone: None,
         };
         self.add_element(id, e, level, type_id, String::new(), ElementKind::Room(room));
         true
@@ -3634,14 +3746,7 @@ impl<'a> Importer<'a> {
         // itself, placed by its ring, so the columns around a tank share one profile and type.
         let sector = ex.footprint_curves().as_deref().and_then(ring_sector).filter(|s| s.r_in > 1e-6);
         let (read, position, rotation) = if let Some(s) = sector {
-            // To the hundredth of a millimeter and the thousandth of a degree: files round
-            // their points, and columns alike but for that noise are one profile.
-            let (length, angle) = (|v: f64| (v * 1e5).round() / 1e5, |v: f64| (v * 1e3).round() / 1e3);
-            let shape = ProfileShape::AnnularSector {
-                r_in: length(s.r_in),
-                r_out: length(s.r_out),
-                sweep: angle(s.sweep.to_degrees()),
-            };
+            let shape = rounded_sector(&s);
             let Some(center) = shape.sector_center() else { return false };
             let name = self.read_section(id, &ex).and_then(|r| r.name);
             let read = ReadSection { shape, name, rotation_deg: 0.0, center: DVec2::ZERO };
@@ -3712,6 +3817,7 @@ impl<'a> Importer<'a> {
             height: z1 - z0,
             top: WallTop::Unconnected,
             structural: true,
+            base_support: Default::default(),
         };
         self.add_element(id, e, level, type_id, self.mark(e), ElementKind::Column(column));
         true
@@ -3738,7 +3844,19 @@ impl<'a> Importer<'a> {
             let rotation_deg = if turn.abs() < 1e-12 { 0.0 } else { turn.to_degrees() };
             Some(ReadSection { shape, name: name.clone(), rotation_deg, center })
         });
-        parametric.or_else(|| loose_section(&ex.profile.pts, &ex.profile.holes).map(|r| ReadSection { name, ..r }))
+        // An outline of two concentric arcs joined by radial sides: the annular sector
+        // (as this program writes one), placed by its ring in the profile's plane.
+        let sector = || {
+            let s = ex.profile.curves.as_deref().and_then(ring_sector).filter(|s| s.r_in > 1e-6)?;
+            let shape = rounded_sector(&s);
+            let center = shape.sector_center()?;
+            let turn = s.axis.to_angle() - std::f64::consts::FRAC_PI_2;
+            let rotation_deg = if turn.abs() < 1e-12 { 0.0 } else { turn.to_degrees() };
+            Some(ReadSection { shape, name: name.clone(), rotation_deg, center: s.center - s.axis * center.y })
+        };
+        parametric
+            .or_else(sector)
+            .or_else(|| loose_section(&ex.profile.pts, &ex.profile.holes).map(|r| ReadSection { name, ..r }))
     }
 
     /// The material profile set the product `id` or its type uses (IFC4).
@@ -4313,6 +4431,8 @@ impl<'a> Importer<'a> {
                 void: false,
                 plan_only: false,
                 detail: Default::default(),
+                visible: String::new(),
+                array: None,
             });
         }
         let ifc = Some(self.ifc_class(id, e));
@@ -4440,6 +4560,7 @@ impl<'a> Importer<'a> {
                 design_option: None,
                 paints: Vec::new(),
                 plugin_data: Default::default(),
+                params: Default::default(),
             };
             *self.report.imported.entry(Category::Grid).or_default() += 1;
             self.p.elements.insert(element, el);
