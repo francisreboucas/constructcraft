@@ -338,7 +338,6 @@ group-horizontal = 床・屋根
 group-selection = 選択
 group-history = 履歴
 group-create-views = 作成
-group-documentation = ドキュメント
 group-browser = プロジェクトブラウザ
 
 # Tools
@@ -521,7 +520,6 @@ msg-imported-skipped = { $path } からインポートしました: { $count } �
 msg-imported-generic = そのうち { $count } 個が IFC クラスを保持したまま汎用オブジェクトとして取り込まれました。
 msg-rvt-boxes = そのうち { $count } 個は外接ボックスのみです。形状を読み取れませんでした。
 msg-rvt-notes = コンバーターのメモが { $count } 件あります。
-section-ifc = IFC
 prop-ifc-class = IFC クラス
 prop-ifc-predefined = 事前定義タイプ
 prop-ifc-object-type = オブジェクトタイプ
@@ -4015,7 +4013,6 @@ prop-plate-length = 板長
 prop-bolt-rows = ボルト行数
 prop-bolt-columns = ボルト列数
 prop-bolt-spacing = ボルトピッチ
-prop-edge-distance = 縁端距離
 prop-anchor-length = アンカー長さ
 connection-size-auto = 自動
 msg-connections-placed = { $count } 個の接合部を配置しました (すでに接合部のある { $skipped } 箇所の部材端はスキップ)。

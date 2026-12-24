@@ -338,7 +338,6 @@ group-horizontal = Solai e coperture
 group-selection = Selezione
 group-history = Cronologia
 group-create-views = Crea
-group-documentation = Documentazione
 group-browser = Browser di progetto
 
 # Strumenti
@@ -521,7 +520,6 @@ msg-imported-skipped = Importato da { $path }: { $count } elementi ({ $skipped }
 msg-imported-generic = { $count } di essi sono stati importati come oggetti generici che mantengono la loro classe IFC.
 msg-rvt-boxes = { $count } di essi sono solo il loro ingombro: la loro forma non è stata letta.
 msg-rvt-notes = Il convertitore ha lasciato { $count } nota/e.
-section-ifc = IFC
 prop-ifc-class = Classe IFC
 prop-ifc-predefined = Tipo predefinito
 prop-ifc-object-type = Tipo di oggetto
@@ -4015,7 +4013,6 @@ prop-plate-length = Lunghezza piastra
 prop-bolt-rows = File di bulloni
 prop-bolt-columns = Colonne di bulloni
 prop-bolt-spacing = Interasse bulloni
-prop-edge-distance = Distanza dal bordo
 prop-anchor-length = Lunghezza tirafondi
 connection-size-auto = auto
 msg-connections-placed = { $count } giunti inseriti ({ $skipped } estremità ne avevano già uno).

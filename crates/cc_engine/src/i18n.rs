@@ -394,6 +394,18 @@ mod tests {
         }
     }
 
+    /// No language defines a key twice: the last one would win without a word.
+    #[test]
+    fn languages_define_each_key_once() {
+        for lang in Language::ALL {
+            let mut seen = BTreeSet::new();
+            let lines = lang.source().lines().map(str::trim).filter(|l| !l.starts_with('#'));
+            let keys = lines.filter_map(|l| l.split_once('=')).map(|(k, _)| k.trim());
+            let twice: Vec<_> = keys.filter(|k| !seen.insert(*k)).collect();
+            assert!(twice.is_empty(), "{lang:?}: defined twice {twice:?}");
+        }
+    }
+
     /// The localized template resolves every name it asks for.
     #[test]
     fn template_names_translated() {

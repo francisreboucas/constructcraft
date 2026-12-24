@@ -338,7 +338,6 @@ group-horizontal = Перекриття та дахи
 group-selection = Виділення
 group-history = Історія
 group-create-views = Створити
-group-documentation = Документація
 group-browser = Браузер проєкту
 
 # Інструменти
@@ -521,7 +520,6 @@ msg-imported-skipped = Імпортовано з { $path }. Кількість �
 msg-imported-generic = Об’єктів, імпортованих як узагальнені компоненти зі збереженням класу IFC: { $count }.
 msg-rvt-boxes = { $count } з них є лише габаритними коробками: їхню форму не вдалося прочитати.
 msg-rvt-notes = Конвертер залишив приміток: { $count }.
-section-ifc = IFC
 prop-ifc-class = Клас IFC
 prop-ifc-predefined = Попередньо визначений тип
 prop-ifc-object-type = Тип об’єкта
@@ -4016,7 +4014,6 @@ prop-plate-length = Довжина пластини
 prop-bolt-rows = Ряди болтів
 prop-bolt-columns = Стовпці болтів
 prop-bolt-spacing = Крок болтів
-prop-edge-distance = Відстань до краю
 prop-anchor-length = Довжина анкерів
 connection-size-auto = Автоматично
 msg-connections-placed = Розміщено з'єднань: { $count }. Кінців, що вже мали з'єднання: { $skipped }.

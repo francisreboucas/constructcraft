@@ -338,7 +338,6 @@ group-horizontal = Перекрытия и крыши
 group-selection = Выбор
 group-history = История
 group-create-views = Новые виды
-group-documentation = Документация
 group-browser = Обозреватель проекта
 
 # Tools
@@ -521,7 +520,6 @@ msg-imported-skipped = Импортировано из { $path } элемент�
 msg-imported-generic = Из них добавлено как базовые объекты с сохранением класса IFC: { $count }.
 msg-rvt-boxes = Заменено габаритными параллелепипедами из-за ошибки чтения геометрии: { $count }.
 msg-rvt-notes = Замечаний конвертера: { $count }.
-section-ifc = IFC
 prop-ifc-class = Класс IFC
 prop-ifc-predefined = Подтип IFC
 prop-ifc-object-type = Тип объекта
@@ -4015,7 +4013,6 @@ prop-plate-length = Длина пластины
 prop-bolt-rows = Ряды болтов
 prop-bolt-columns = Столбцы болтов
 prop-bolt-spacing = Шаг болтов
-prop-edge-distance = Отступ от края
 prop-anchor-length = Длина анкера
 connection-size-auto = авто
 msg-connections-placed = Размещено узлов: { $count }; концов элементов, где узел уже был: { $skipped }.
