@@ -338,7 +338,6 @@ group-horizontal = Decken & Dächer
 group-selection = Auswahl
 group-history = Verlauf
 group-create-views = Erstellen
-group-documentation = Dokumentation
 group-browser = Projektbrowser
 
 # Werkzeuge
@@ -521,7 +520,6 @@ msg-imported-skipped = Importiert aus { $path }: { $count } Bauteile ({ $skipped
 msg-imported-generic = { $count } davon wurden als allgemeine Objekte mit ihrer IFC-Klasse übernommen.
 msg-rvt-boxes = { $count } davon sind nur ihr Begrenzungsquader: ihre Form konnte nicht gelesen werden.
 msg-rvt-notes = Der Konverter hat { $count } Hinweis(e) hinterlassen.
-section-ifc = IFC
 prop-ifc-class = IFC-Klasse
 prop-ifc-predefined = Vordefinierter Typ
 prop-ifc-object-type = Objekttyp
@@ -4015,7 +4013,6 @@ prop-plate-length = Plattenlänge
 prop-bolt-rows = Schraubenreihen
 prop-bolt-columns = Schraubenspalten
 prop-bolt-spacing = Schraubenabstand
-prop-edge-distance = Randabstand
 prop-anchor-length = Ankerlänge
 connection-size-auto = auto
 msg-connections-placed = { $count } Anschlüsse gesetzt ({ $skipped } Stabenden hatten bereits einen).

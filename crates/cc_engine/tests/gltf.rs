@@ -221,6 +221,14 @@ fn bad_gltf_files_are_errors() {
     assert_eq!(s.execute("gltf_import", json!({ "path": scratch("missing.glb") })).unwrap_err().code, ErrorCode::Io);
     rejected(&mut s, "garbage.glb", b"glTF\x02\0\0\0\xff\xff\xff\xff\0\0\0\0JSON".to_vec());
     rejected(&mut s, "text.gltf", b"\x00\xff not json".to_vec());
+    // Raw JSON texts nested in one another past any stack (RUSTSEC-2026-0650): an error, not a crash.
+    let mut nested = "1".to_string();
+    for _ in 0..400 {
+        let text =
+            format!("{}{nested}{}", "[".repeat(120), "]".repeat(120)).replace('\\', "\\u005c").replace('"', "\\u0022");
+        nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+    }
+    rejected(&mut s, "nested.gltf", nested.into_bytes());
     let (bin, json) = scene();
     // Version 1.
     let mut old = json.clone();

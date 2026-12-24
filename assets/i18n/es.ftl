@@ -338,7 +338,6 @@ group-horizontal = Losas y cubiertas
 group-selection = Selección
 group-history = Historial
 group-create-views = Crear
-group-documentation = Documentación
 group-browser = Navegador de proyecto
 
 # Herramientas
@@ -521,7 +520,6 @@ msg-imported-skipped = Importado desde { $path }: { $count } elementos (se omiti
 msg-imported-generic = { $count } de ellos entraron como objetos genéricos que conservan su clase IFC.
 msg-rvt-boxes = { $count } de ellos son solo su caja envolvente: no se pudo leer su forma.
 msg-rvt-notes = El conversor dejó { $count } nota(s).
-section-ifc = IFC
 prop-ifc-class = Clase IFC
 prop-ifc-predefined = Tipo predefinido
 prop-ifc-object-type = Tipo de objeto
@@ -4015,7 +4013,6 @@ prop-plate-length = Largo de placa
 prop-bolt-rows = Filas de pernos
 prop-bolt-columns = Columnas de pernos
 prop-bolt-spacing = Separación de pernos
-prop-edge-distance = Distancia al borde
 prop-anchor-length = Longitud de anclaje
 connection-size-auto = auto
 msg-connections-placed = { $count } uniones colocadas ({ $skipped } extremos ya tenían una).

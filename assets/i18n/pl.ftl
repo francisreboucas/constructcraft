@@ -338,7 +338,6 @@ group-horizontal = Stropy i dachy
 group-selection = Zaznaczenie
 group-history = Historia
 group-create-views = Utwórz
-group-documentation = Dokumentacja
 group-browser = Przeglądarka projektu
 
 # Narzędzia
@@ -521,7 +520,6 @@ msg-imported-skipped = Zaimportowano z { $path }, elementy: { $count } (pominię
 msg-imported-generic = Z tego jako obiekty ogólne z zachowaniem klasy IFC: { $count }.
 msg-rvt-boxes = { $count } z nich to tylko prostopadłościan otaczający: nie udało się odczytać ich kształtu.
 msg-rvt-notes = Konwerter zostawił uwagi: { $count }.
-section-ifc = IFC
 prop-ifc-class = Klasa IFC
 prop-ifc-predefined = Typ predefiniowany
 prop-ifc-object-type = Typ obiektu
@@ -4015,7 +4013,6 @@ prop-plate-length = Długość blachy
 prop-bolt-rows = Rzędy śrub
 prop-bolt-columns = Kolumny śrub
 prop-bolt-spacing = Rozstaw śrub
-prop-edge-distance = Odległość od krawędzi
 prop-anchor-length = Długość kotew
 connection-size-auto = auto
 msg-connections-placed = Wstawione połączenia: { $count } (końce, które już je miały: { $skipped }).

@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Temporary dimensions of doors, windows, niches and wall openings run from their **edges** instead of their center (#713), while placing one in plans and 3D views and with one selected in a plan. A distance typed while placing is the clear length of wall up to the opening's nearest edge. `door_create` and the other commands still take the center as `offset`.
 - The tag of an annular sector column reads its inner and outer radii and turn (`R200/220 30°`, or `R50 90°` for a circular sector) instead of the size of its bounding box, which read as a rectangular column (#718).
 - Keyboard shortcuts can be **one to three keys**, letters or digits, or Shift with a key, instead of two letters (#715). A shortcut that starts a longer one waits a moment for the next key, and **KS** opens *Preferences → Keyboard shortcuts*.
+- SVG and PDF exports of projected views leave out what is hidden (#708): lines and white faces covered by what stands in front, repeated and overlapping lines, with connected lines written as one path. A hidden-line elevation can take a small fraction of the size, and has far less to clean up in a drawing program.
+- The Plugins window tells **how to use** a plugin (#714): its own instructions (`usage` in `plugin.toml`, translatable) and each command by its title, with what it does, where the ribbon has it and a *Run* button. *Manage → Plugins → Developer Tools* gathers the plugin console, *Reload Plugins* and the plugins' commands in one menu.
 
 ### Added
 
@@ -60,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Zones** of rooms (#748): *Manage → Zones* groups rooms into zones (day and night, a fire compartment, a ventilation zone…), each with a color, a name, a number and a description, and the area and volume of its rooms. A room's properties have a *Zone* row, room schedules a *Zone* column, and IFC export writes each zone as an `IfcZone` of its spaces. New commands `zones_list`, `zone_create`, `zone_set` and `zone_delete`.
 - **Clash detection** and **BCF issues** (#750): *Insert → Coordination → Clash Detection* runs tests of the categories of one set against those of another, with a tolerance, and lists each clash with its depth, volume, a status (*New*, *Active*, *Reviewed*, *Approved*, *Resolved*) and a note. Run again, a clash keeps its status and note, and one gone is resolved. *Show in 3D* selects the two elements and turns a 3D view to the clash. *Export BCF…* writes the open clashes to a BCF 2.1 file for other coordination programs, and *Open BCF…* reads BCF 2.0, 2.1 and 3.0 issues and shows the elements they name. New commands `clash_tests_list`, `clash_test_get`, `clash_test_create`, `clash_test_set`, `clash_test_delete`, `clash_test_run`, `clash_set`, `bcf_export` and `bcf_read`.
 - **Linked models** (#751): *Insert → Coordination → Linked Models* shows other projects (`.ccad`) and IFC models in this one as a reference, placed by an offset and a rotation about the vertical, shown or hidden, and in halftone if wanted. Plans draw the linked level at their cut, elevations, sections and 3D views draw the linked model as they see the model, and its elements are not picked, scheduled or exported. *Reload* reads the files again after they change, and a file that cannot be read says why. New commands `links_list`, `link_add`, `link_set`, `link_remove` and `link_reload`.
+- **STEP parts as components** (#692): *Load Component* takes `.step` and `.stp` files (AP203, AP214 and AP242), with their assemblies, units and colors, as one component type. Round openings of flat faces that lead into a bore, as those of a tee or a valve, become pipe connectors; bolt holes are left out. New command `step_component_load`, which plugin catalogs may return too.
 
 ### Fixed
 
@@ -69,6 +72,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Text in PDF, SVG and PNG exports stands where the views show it: centered text was drawn above its point, text standing on its point ran down over it, and right-aligned text was centered in SVG (#693). Text in the default font also stands on the same baseline in the views, so a number centered in a tag head sits as high on screen as in the export.
 - Beams below a plan's cut plane are drawn **dashed where something lies over them** (#735): under a slab that is itself below the cut (a water tank's base on the beams that carry it), or under a higher beam, their lines were drawn solid across it, as if the slab were not there. They stay solid beyond it, and under a slab level with their top. The wireframe style still sees through.
 - The texts of room finishes and of the *Measurements & Quantities* window were in English in every language but Portuguese; they are translated now (#746).
+- **Mirror** makes the mirror image of components, which were only moved and turned, and of doors and windows mirrored or copied without their wall, which kept their flips (#677). `elements_mirror` does the same.
+- Walls that **cross** away from their ends are cleaned up in plans, where both walls' lines ran straight through (#704). Splitting a wall inside another one that crosses it splits it at the crossing, and the halves join that wall.
+- A valve moved, rotated or mirrored without its pipe slides along it, and a copy no longer lands on the original (#678).
+- In sections, a beam joined to a slab or roof the section cuts is no longer drawn over what stands in front of it (#674).
+- *Save As* starts from the open file's name and folder instead of the project's name (#681).
+- A glTF file crafted to nest JSON texts in one another closed the program, with the unsaved work: it is refused with an error now (RUSTSEC-2026-0650, in a library the program uses). Other libraries with known flaws or withdrawn versions are updated too.
 
 ## [0.17.0] - 2026-12-11
 
@@ -842,7 +851,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Closing the last open view tab crashed the application.
 - Per-wall volumes in schedules were wrong for walls joined at corners; they are now computed exactly.
 
-[Unreleased]: https://github.com/francisreboucas/constructcraft/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/francisreboucas/constructcraft/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/francisreboucas/constructcraft/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/francisreboucas/constructcraft/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/francisreboucas/constructcraft/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/francisreboucas/constructcraft/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/francisreboucas/constructcraft/compare/v0.13.0...v0.14.0

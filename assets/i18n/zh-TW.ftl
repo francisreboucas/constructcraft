@@ -338,7 +338,6 @@ group-horizontal = 樓板與屋頂
 group-selection = 選取
 group-history = 歷程記錄
 group-create-views = 建立
-group-documentation = 文件
 group-browser = 專案瀏覽器
 
 # 工具
@@ -521,7 +520,6 @@ msg-imported-skipped = 已從 { $path } 導入 { $count } 個元素（略過 { $
 msg-imported-generic = 其中 { $count } 個已導入為保留 IFC 類別的通用物件。
 msg-rvt-boxes = 其中 { $count } 個僅為邊界框：無法讀取其形狀。
 msg-rvt-notes = 轉換器留下了 { $count } 則附註。
-section-ifc = IFC
 prop-ifc-class = IFC 類別
 prop-ifc-predefined = 預先定義類型
 prop-ifc-object-type = 物件類型
@@ -4015,7 +4013,6 @@ prop-plate-length = 板長
 prop-bolt-rows = 螺栓排數
 prop-bolt-columns = 螺栓列數
 prop-bolt-spacing = 螺栓間距
-prop-edge-distance = 邊距
 prop-anchor-length = 錨栓長度
 connection-size-auto = 自動
 msg-connections-placed = 已放置 { $count } 個接頭（另有 { $skipped } 個構件端已有接頭）。

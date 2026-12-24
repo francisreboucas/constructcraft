@@ -328,7 +328,6 @@ group-horizontal = ພື້ນ ແລະ ຫຼັງຄາ
 group-selection = ການເລືອກ
 group-history = ປະຫວັດການເຮັດວຽກ
 group-create-views = ສ້າງມຸມມອງ
-group-documentation = ເອກະສານແບບ
 group-browser = ຕົວຈັດການໂຄງການ
 
 # Tools
@@ -511,7 +510,6 @@ msg-imported-skipped = ນຳເຂົ້າຈາກ { $path }: { $count } ອ�
 msg-imported-generic = ຈຳນວນ { $count } ອັນຖືກນຳເຂົ້າເປັນວັດຖຸທົ່ວໄປຕາມຊັ້ນຮຽນ IFC ເດີມ.
 msg-rvt-boxes = { $count } ອັນໃນນັ້ນເປັນພຽງກ່ອງຂອບເຂດ: ອ່ານຮູບຮ່າງຂອງມັນບໍ່ໄດ້.
 msg-rvt-notes = ຕົວແປງໄດ້ປະບັນທຶກໄວ້ { $count } ລາຍການ.
-section-ifc = IFC
 prop-ifc-class = ຄລາສ IFC
 prop-ifc-predefined = ປະເພດທີ່ກຳນົດໄວ້ລ່ວງໜ້າ
 prop-ifc-object-type = ປະເພດວັດຖຸ
@@ -4017,7 +4015,6 @@ prop-plate-length = ຄວາມຍາວແຜ່ນ
 prop-bolt-rows = ແຖວໂບລທ໌
 prop-bolt-columns = ຖັນໂບລທ໌
 prop-bolt-spacing = ໄລຍະຫ່າງໂບລທ໌
-prop-edge-distance = ໄລຍະຈາກຂອບ
 prop-anchor-length = ຄວາມຍາວສະມໍ
 connection-size-auto = ອັດຕະໂນມັດ
 msg-connections-placed = ວາງຂໍ້ຕໍ່ແລ້ວ { $count } ອັນ ({ $skipped } ປາຍມີຂໍ້ຕໍ່ຢູ່ແລ້ວ).

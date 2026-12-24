@@ -338,7 +338,6 @@ group-horizontal = Floors & Roofs
 group-selection = Selection
 group-history = History
 group-create-views = Create
-group-documentation = Documentation
 group-browser = Project Browser
 
 # Tools
@@ -521,7 +520,6 @@ msg-imported-skipped = Imported from { $path }: { $count } elements ({ $skipped 
 msg-imported-generic = { $count } of them came in as generic objects keeping their IFC class.
 msg-rvt-boxes = { $count } of them are only their bounding box: their shape could not be read.
 msg-rvt-notes = The converter left { $count } note(s).
-section-ifc = IFC
 prop-ifc-class = IFC Class
 prop-ifc-predefined = Predefined Type
 prop-ifc-object-type = Object Type
@@ -4015,7 +4013,6 @@ prop-plate-length = Plate Length
 prop-bolt-rows = Bolt Rows
 prop-bolt-columns = Bolt Columns
 prop-bolt-spacing = Bolt Spacing
-prop-edge-distance = Edge Distance
 prop-anchor-length = Anchor Length
 connection-size-auto = auto
 msg-connections-placed = { $count } connections placed ({ $skipped } member ends already had one).

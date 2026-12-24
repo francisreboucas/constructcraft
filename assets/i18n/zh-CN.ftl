@@ -338,7 +338,6 @@ group-horizontal = 楼板和屋顶
 group-selection = 选择
 group-history = 历史记录
 group-create-views = 创建
-group-documentation = 文档
 group-browser = 项目浏览器
 
 # Tools
@@ -521,7 +520,6 @@ msg-imported-skipped = 已从 { $path } 导入：{ $count } 个图元（跳过 {
 msg-imported-generic = 其中 { $count } 个作为保留 IFC 类的常规对象导入。
 msg-rvt-boxes = 其中 { $count } 个仅为包围盒：无法读取其形状。
 msg-rvt-notes = 转换器留下了 { $count } 条说明。
-section-ifc = IFC
 prop-ifc-class = IFC 类
 prop-ifc-predefined = 预定义类型
 prop-ifc-object-type = 对象类型
@@ -4015,7 +4013,6 @@ prop-plate-length = 板长
 prop-bolt-rows = 螺栓排数
 prop-bolt-columns = 螺栓列数
 prop-bolt-spacing = 螺栓间距
-prop-edge-distance = 边距
 prop-anchor-length = 锚栓长度
 connection-size-auto = 自动
 msg-connections-placed = 已放置 { $count } 个节点（{ $skipped } 个构件端已有节点）。

@@ -338,7 +338,6 @@ group-horizontal = Sols et toits
 group-selection = Sélection
 group-history = Historique
 group-create-views = Créer
-group-documentation = Documentation
 group-browser = Navigateur de projet
 
 # Outils
@@ -521,7 +520,6 @@ msg-imported-skipped = Importé depuis { $path } : { $count } éléments ({ $ski
 msg-imported-generic = { $count } d'entre eux ont été importés comme objets génériques conservant leur classe IFC.
 msg-rvt-boxes = { $count } d'entre eux ne sont que leur boîte englobante : leur forme n'a pas pu être lue.
 msg-rvt-notes = Le convertisseur a laissé { $count } note(s).
-section-ifc = IFC
 prop-ifc-class = Classe IFC
 prop-ifc-predefined = Type prédéfini
 prop-ifc-object-type = Type d'objet
@@ -4015,7 +4013,6 @@ prop-plate-length = Longueur de platine
 prop-bolt-rows = Rangées de boulons
 prop-bolt-columns = Files de boulons
 prop-bolt-spacing = Entraxe des boulons
-prop-edge-distance = Pince
 prop-anchor-length = Longueur d'ancrage
 connection-size-auto = auto
 msg-connections-placed = { $count } assemblages placés ({ $skipped } extrémités en avaient déjà un).
