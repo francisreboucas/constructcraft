@@ -142,10 +142,9 @@ impl Body {
         Some(it.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), z| (lo.min(z), hi.max(z))))
     }
 
-    /// The first extrusion (vertical ones preferred when `vertical`).
-    fn extrusion(&self, vertical: bool) -> Option<&Extrusion> {
-        let mut all = self.solids.iter().filter_map(|s| s.extrusion.as_ref());
-        if vertical { all.find(|e| e.is_vertical()) } else { all.next() }
+    /// The first extrusion among the body's items that is a level prism.
+    fn level_prism(&self) -> Option<&Extrusion> {
+        self.solids.iter().filter_map(|s| s.extrusion.as_ref()).find(|e| e.is_level_prism())
     }
 
     /// The extrusion of a body that is nothing but one uncut extrusion of a
@@ -184,7 +183,7 @@ impl Body {
 /// is anything else, or its top is flat.
 fn clipped_top(body: &Body, start: DVec2, end: DVec2, base: f64) -> Option<cc_core::wall_profile::WallProfile> {
     let [s] = body.solids.as_slice() else { return None };
-    if !s.clipped || !s.cuts.is_empty() || !s.extrusion.as_ref().is_some_and(|x| x.is_vertical()) {
+    if !s.clipped || !s.cuts.is_empty() || !s.extrusion.as_ref().is_some_and(|x| x.is_level_prism()) {
         return None;
     }
     let length = start.distance(end);
@@ -692,7 +691,7 @@ fn strip_body(body: &Body, straight: bool) -> Option<(StripPath, StripSection)> 
     {
         return revolved_strip(r);
     }
-    if let Some(ex) = body.sole_extrusion_with_voids().filter(|x| x.is_vertical())
+    if let Some(ex) = body.sole_extrusion_with_voids().filter(|x| x.is_level_prism())
         && let Some(band) = ex.footprint_curves().as_deref().and_then(ring_band)
     {
         let (z0, z1) = ex.z_range();
@@ -705,7 +704,7 @@ fn strip_body(body: &Body, straight: bool) -> Option<(StripPath, StripSection)> 
         return None;
     }
     let ex = body.sole_extrusion()?;
-    if ex.is_vertical() {
+    if ex.is_level_prism() {
         // A plan rectangle extruded upwards: the long side is the strip.
         let ProfileKind::Rect { center, x, w, h } = rect_kind_of(&clean_polygon(ex.footprint())) else { return None };
         let (along, length, width) = if w >= h { (x, w, h) } else { (x.perp(), h, w) };
@@ -765,7 +764,7 @@ fn cap_shape(body: &Body) -> Option<(CapShape, f64, f64)> {
         let shape = CapShape::Ring { center, r_in: radius - half, r_out: radius + half };
         return ring.then_some((shape, section.bottom, section.bottom + section.thickness));
     }
-    let ex = body.sole_extrusion_with_voids().filter(|x| x.is_vertical())?;
+    let ex = body.sole_extrusion_with_voids().filter(|x| x.is_level_prism())?;
     let (z0, z1) = ex.z_range();
     let shape = match ex.footprint_curves().as_deref() {
         Some([SketchCurve::Circle { center, radius }]) => CapShape::Disk { center: *center, radius: *radius },
@@ -924,7 +923,7 @@ fn clean_polygon(pts: Vec<DVec2>) -> Vec<DVec2> {
 }
 
 /// How far an opening may stop short of a slab's faces and still pass through it (m).
-const SLAB_TOL: f64 = 1e-3;
+const SLAB_TOL: f64 = crate::geometry::LEVEL_TOL;
 
 /// Whether two outlines have the same corners (within a millimeter), in any order.
 fn same_outline(a: &[DVec2], b: &[DVec2]) -> bool {
@@ -1246,7 +1245,7 @@ impl<'a> Importer<'a> {
     /// A pad footing whose body is a plan rectangle extruded upwards: a
     /// native pad at its center, of a pad type (found or made) of its size.
     fn import_pad(&mut self, id: u32, e: &Entity, body: &Body) -> bool {
-        let Some(ex) = body.sole_extrusion().filter(|x| x.is_vertical()) else { return false };
+        let Some(ex) = body.sole_extrusion().filter(|x| x.is_level_prism()) else { return false };
         let ProfileKind::Rect { center, x, w, h } = rect_kind_of(&clean_polygon(ex.footprint())) else { return false };
         let (z0, z1) = ex.z_range();
         let thickness = z1 - z0;
@@ -1469,7 +1468,7 @@ impl<'a> Importer<'a> {
             return false;
         }
         let (_, body) = self.product(e);
-        let Some(ex) = body.sole_extrusion().filter(|e| e.is_vertical()).cloned() else { return false };
+        let Some(ex) = body.sole_extrusion().filter(|e| e.is_level_prism()).cloned() else { return false };
         let Some((z0, z1)) = body.z_range() else { return false };
         // The profile plane seen from above, unscaled, so the section is the profile's.
         let (xw, yw) = (ex.plane_vector(DVec2::X).truncate(), ex.plane_vector(DVec2::Y).truncate());
@@ -2579,7 +2578,7 @@ impl<'a> Importer<'a> {
         if let Some(done) = self.layered_wall(id, e, world.translation.z, &body) {
             return done;
         }
-        let Some(ex) = body.extrusion(true) else { return false };
+        let Some(ex) = body.level_prism() else { return false };
         let Some((z0, z1)) = body.z_range() else { return false };
         let footprint = ex.footprint();
         if let Some((start, end, bulge, thickness)) = arc_wall(&body.axis_points, &footprint) {
@@ -2703,7 +2702,7 @@ impl<'a> Importer<'a> {
         if !self.openings_of.get(&id).into_iter().flatten().all(filled) {
             return None;
         }
-        let ex = body.sole_extrusion_with_voids().filter(|x| x.is_vertical())?;
+        let ex = body.sole_extrusion_with_voids().filter(|x| x.is_level_prism())?;
         let band = ring_band(&ex.footprint_curves()?)?;
         let (z0, z1) = ex.z_range();
         let (radius, thickness) = (band.radius(), band.width());
@@ -3098,7 +3097,7 @@ impl<'a> Importer<'a> {
     /// vertical extrusion; with `approximate`, other bodies give their hull.
     fn sketch(body: &Body, approximate: bool) -> Option<(Vec<DVec2>, f64, f64, f64)> {
         let (z0, z1) = body.z_range()?;
-        let (footprint, thickness) = match body.sole_extrusion().filter(|e| e.is_vertical()) {
+        let (footprint, thickness) = match body.sole_extrusion().filter(|e| e.is_level_prism()) {
             Some(ex) => (ex.footprint(), ex.vector.z.abs()),
             None if approximate => (convex_hull(&body.points().map(|p| p.truncate()).collect::<Vec<_>>()), z1 - z0),
             None => return None,
@@ -3111,7 +3110,7 @@ impl<'a> Importer<'a> {
     /// drawn with arcs or circles and no voids, and the sketch of those
     /// curves, which draws it (#368).
     fn curved_outline(body: &Body) -> Option<(Vec<DVec2>, Sketch)> {
-        let ex = body.sole_extrusion().filter(|e| e.is_vertical())?;
+        let ex = body.sole_extrusion().filter(|e| e.is_level_prism())?;
         let sketch = Sketch { curves: ex.footprint_curves()? };
         let outline = sketch.outline().ok()?;
         (outline.len() >= 3 && polygon::area(&outline) > 1e-4).then_some((outline, sketch))
@@ -3136,7 +3135,7 @@ impl<'a> Importer<'a> {
         id: u32,
         body: &Body,
     ) -> Option<(Vec<DVec2>, Vec<Vec<DVec2>>, f64, f64, f64, Option<Sketch>)> {
-        let (ex, cuts) = body.slab_extrusion().filter(|(e, _)| e.is_vertical())?;
+        let (ex, cuts) = body.slab_extrusion().filter(|(e, _)| e.is_level_prism())?;
         let (z0, z1) = ex.z_range();
         let mut outline = clean_polygon(ex.footprint());
         if outline.len() < 3 || polygon::area(&outline) <= 1e-4 {
@@ -3148,7 +3147,7 @@ impl<'a> Importer<'a> {
         // An opening passes through the whole slab (a recess would leave part of it).
         let through = |(c0, c1): (f64, f64)| c0 <= z0 + SLAB_TOL && c1 >= z1 - SLAB_TOL;
         for cut in cuts {
-            if !(cut.is_vertical() && cut.profile.holes.is_empty() && through(cut.z_range())) {
+            if !(cut.is_level_prism() && cut.profile.holes.is_empty() && through(cut.z_range())) {
                 return None;
             }
             openings.push(clean_polygon(cut.footprint()));
@@ -3157,7 +3156,7 @@ impl<'a> Importer<'a> {
         let f = self.f;
         for o in self.openings_of.get(&id).into_iter().flatten() {
             let (_, cutter) = self.product(f.get(*o)?);
-            let cut = cutter.sole_extrusion().filter(|e| e.is_vertical())?;
+            let cut = cutter.sole_extrusion().filter(|e| e.is_level_prism())?;
             if !through(cutter.z_range()?) {
                 return None;
             }
@@ -3332,8 +3331,7 @@ impl<'a> Importer<'a> {
         let predefined = e.arg(8).as_enum().unwrap_or("NOTDEFINED");
         let (layers, _) = self.materials(id);
         let layered: f64 = layers.iter().map(|l| l.1).sum();
-        let tilted = |ex: &&Extrusion| ex.xf.matrix3.z_axis.try_normalize().is_some_and(|n| n.z.abs() < 0.9999);
-        if let Some(ex) = body.sole_extrusion().filter(tilted) {
+        if let Some(ex) = body.sole_extrusion().filter(|ex| !ex.has_level_profile()) {
             // A sloped profile extruded vertically: the slope runs along the
             // steepest direction of the profile plane.
             let normal = ex.xf.matrix3.z_axis.normalize_or_zero();
@@ -3733,7 +3731,7 @@ impl<'a> Importer<'a> {
             return false;
         }
         let (_, body) = self.product(e);
-        let Some(ex) = body.sole_extrusion_with_voids().filter(|e| e.is_vertical()).cloned() else {
+        let Some(ex) = body.sole_extrusion_with_voids().filter(|e| e.is_level_prism()).cloned() else {
             return false;
         };
         let Some((z0, z1)) = body.z_range() else { return false };
@@ -4396,7 +4394,7 @@ impl<'a> Importer<'a> {
             let plain = solid
                 .extrusion
                 .as_ref()
-                .filter(|ex| !solid.clipped && ex.is_vertical() && ex.profile.closed && ex.profile.holes.is_empty());
+                .filter(|ex| !solid.clipped && ex.is_level_prism() && ex.profile.closed && ex.profile.holes.is_empty());
             let shape = match plain {
                 Some(ex) => {
                     let pts: Vec<DVec2> =
@@ -4571,7 +4569,7 @@ impl<'a> Importer<'a> {
         let Some((_, z1)) = body.z_range() else { return false };
         // An arc beam: an axis on a circular arc and a band between two
         // circles concentric with it, extruded upwards.
-        if let Some(ex) = body.sole_extrusion().filter(|e| e.is_vertical())
+        if let Some(ex) = body.sole_extrusion().filter(|e| e.is_level_prism())
             && let Some((start, end, bulge, width)) = arc_wall(&body.axis_points, &ex.footprint())
         {
             let read = self.rect_section(id, width, ex.vector.z.abs());
@@ -4580,7 +4578,7 @@ impl<'a> Importer<'a> {
         // The same band drawn without an axis: its profile is two concentric
         // arcs joined by radial ends, and the beam's axis runs midway.
         if body.axis_points.is_empty()
-            && let Some(ex) = body.sole_extrusion().filter(|e| e.is_vertical())
+            && let Some(ex) = body.sole_extrusion().filter(|e| e.is_level_prism())
             && let Some(s) = ex.footprint_curves().as_deref().and_then(ring_sector).filter(|s| s.r_in > 1e-6)
         {
             let (radius, half) = ((s.r_in + s.r_out) / 2.0, s.sweep / 2.0);
@@ -4593,7 +4591,7 @@ impl<'a> Importer<'a> {
         // A plan footprint extruded upwards along an axis: the axis keeps the
         // beam's own length (the body's ends include its joins).
         if let Some((a, b)) = body.axis
-            && let Some(ex) = body.sole_extrusion().filter(|e| e.is_vertical())
+            && let Some(ex) = body.sole_extrusion().filter(|e| e.is_level_prism())
         {
             let Some(dir) = (b - a).try_normalize() else { return false };
             let footprint = ex.footprint();
@@ -4609,7 +4607,7 @@ impl<'a> Importer<'a> {
             return self.add_beam(id, e, (a + n, b + n), 0.0, read, z1);
         }
         let Some(ex) = body.sole_extrusion_with_voids().cloned() else { return false };
-        if ex.is_vertical() {
+        if ex.is_level_prism() {
             // Plan rectangle extruded upwards: the long side is the beam.
             if !ex.profile.is_simple() {
                 return false;
