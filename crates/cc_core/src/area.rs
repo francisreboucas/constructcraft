@@ -7,6 +7,7 @@
 //! walls do not bound areas, but an area plan can start with lines along
 //! the outside of its level's walls.
 
+use crate::room_colors::MAX_LEGEND_OFFSET;
 use crate::{AreaSchemeId, Project};
 use glam::DVec2;
 use serde::{Deserialize, Serialize};
@@ -80,6 +81,47 @@ pub struct Area {
     pub number: String,
 }
 
+/// The legend of an area plan ([`crate::View::area_legend`]): a row per
+/// area name with its color and total area.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AreaLegend {
+    /// Whether the plan draws it.
+    pub show: bool,
+    /// Where its top left corner is, in the plan; `None`: to the right of the areas.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<DVec2>,
+    /// Written over it; empty: no title.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub title: String,
+}
+
+impl Default for AreaLegend {
+    fn default() -> Self {
+        Self { show: true, at: None, title: String::new() }
+    }
+}
+
+impl AreaLegend {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Bring every value within its limits; returns how many were changed.
+    pub fn repair(&mut self) -> usize {
+        let mut repairs = 0;
+        if self.at.is_some_and(|p| !p.is_finite() || p.abs().max_element() > MAX_LEGEND_OFFSET) {
+            self.at = None;
+            repairs += 1;
+        }
+        if self.title.chars().count() > MAX_TEXT {
+            self.title = self.title.chars().take(MAX_TEXT).collect();
+            repairs += 1;
+        }
+        repairs
+    }
+}
+
 impl Project {
     /// The area scheme `id`.
     pub fn area_scheme(&self, id: AreaSchemeId) -> Option<&AreaScheme> {
@@ -142,5 +184,15 @@ mod tests {
         assert!(line.is_valid());
         assert!(!AreaBoundary { end: DVec2::ZERO, ..line }.is_valid());
         assert!(!AreaBoundary { end: DVec2::NAN, ..line }.is_valid());
+    }
+
+    #[test]
+    fn legends_are_brought_within_limits() {
+        let good = AreaLegend { show: false, at: Some(DVec2::new(3.0, -2.0)), title: "Areas".into() };
+        let mut l = good.clone();
+        assert_eq!((l.repair(), &l), (0, &good));
+        let mut l = AreaLegend { at: Some(DVec2::NAN), title: "x".repeat(MAX_TEXT + 1), ..good };
+        assert_eq!(l.repair(), 2);
+        assert_eq!((l.show, l.at, l.title.len()), (false, None, MAX_TEXT));
     }
 }

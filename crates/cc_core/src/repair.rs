@@ -1011,6 +1011,7 @@ impl Project {
             if let Some(c) = &mut view.room_colors {
                 repairs += c.repair();
             }
+            repairs += view.area_legend.repair();
             match &mut view.kind {
                 // A schedule's filters, sorting, formats and appearance within their limits.
                 ViewKind::Schedule { def, .. } => {

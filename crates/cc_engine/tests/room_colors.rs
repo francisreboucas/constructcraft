@@ -120,6 +120,9 @@ fn area_ranges_number_and_removal() {
     // The drawing keeps the legend's box, its top left corner there, to pick and move it.
     let (lo, hi) = s.drawing(cc_core::ViewId(plan)).unwrap().room_legend.unwrap();
     assert!((lo.x - 50.0).abs() < 1e-9 && (hi.y - 40.0).abs() < 1e-9, "{lo} {hi}");
+    // `null` puts it back beside the rooms.
+    let out = run(&mut s, "room_colors_set", json!({"view": plan, "legend_at": null}));
+    assert_eq!(out["room_colors"]["legend_placed"], false);
 
     run(&mut s, "room_colors_set", json!({"view": plan, "remove": true}));
     assert_eq!(fills(&mut s, plan, [0, 255, 0]).0, 0);

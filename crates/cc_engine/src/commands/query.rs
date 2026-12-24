@@ -749,6 +749,7 @@ pub(crate) fn view_json(s: &Session, id: ViewId) -> Option<Value> {
         "level_heads": super::level_heads::view_level_heads_json(s.project(), v),
         "rebar": v.shows_rebar(),
         "fitting_tags": v.takes_fitting_tags().then_some(v.fitting_tags),
+        "area_legend": v.kind.area_scheme().map(|_| to_json(&v.area_legend)),
     }))
 }
 
@@ -783,8 +784,9 @@ impl Command for ViewsList {
 /// or the settings `view_set` takes plus `derived` (azimuth and altitude,
 /// `above_horizon`, the current frame's `date` and `time`, `sunrise` and
 /// `sunset`, the number of `frames`, `site_known` and whether it is the
-/// `conventional` sun), and its `shading` (`ambient` and `shadow`, null for
-/// views that take no sun).
+/// `conventional` sun), its `shading` (`ambient` and `shadow`, null for
+/// views that take no sun), and an area plan's `area_legend` (what
+/// `area_legend_set` changes, null for other views).
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ViewGet {

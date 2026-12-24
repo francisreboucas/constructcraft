@@ -628,6 +628,12 @@ pub enum Drag {
         hi: DVec2,
         start: DVec2,
     },
+    /// The legend of an area plan: its corners when the drag started.
+    AreaLegend {
+        lo: DVec2,
+        hi: DVec2,
+        start: DVec2,
+    },
     /// A section's mark in a plan: the whole mark, an end or a piece of
     /// its split line, grabbed at `start`.
     Section {
@@ -790,6 +796,8 @@ pub struct Interaction {
     pub fitting_menu: Option<(ViewId, String)>,
     /// The level a context menu was opened on in an elevation or a section: the view and the level.
     pub level_menu: Option<(ViewId, LevelId)>,
+    /// The area plan a context menu was opened on the legend of.
+    pub legend_menu: Option<ViewId>,
     /// The view whose right-click menu of the selection (or of the view) is open (see [`crate::context_menu`]).
     pub element_menu: Option<ViewId>,
     /// The view whose right-click menu of the active tool is open (see [`crate::context_menu::tool`]).
@@ -4744,8 +4752,9 @@ const ROTATE_GRIP_GAP: f64 = 14.0;
 /// Tags, grid bubbles and elevation markers under the Select tool: tags of
 /// plans (and the grip that turns the tag of the element selected alone)
 /// and the markers of elevations in floor plans are dragged to a new spot,
-/// the bubbles of grids in plans, elevations and sections; a right click on
-/// a tag or a bubble offers to hide or reset it. Every change runs
+/// the bubbles of grids in plans, elevations and sections, and the legends
+/// of plans; a right click on a tag, a bubble or an area plan's legend
+/// offers to hide or reset it. Every change runs a command such as
 /// `tag_set` or `mark_move`. Returns `true` when it took the pointer (a
 /// click on a tag still selects its element).
 fn annotation_handles(
@@ -4897,6 +4906,22 @@ fn annotation_handles(
             }
             return true;
         }
+        Some(Drag::AreaLegend { lo, hi, start }) => {
+            if let Some(raw) = raw {
+                let d = raw - start;
+                let rect = egui::Rect::from_two_pos(xf.to_screen(lo + d), xf.to_screen(hi + d));
+                painter.rect_stroke(rect, 2.0, Stroke::new(1.5, PREVIEW), egui::StrokeKind::Middle);
+            }
+            if stopped {
+                state.interaction.drag = None;
+                if let Some(p) = end
+                    && p.distance(start) > 1e-6
+                {
+                    crate::area_ui::place_legend(state, view_id, Some(DVec2::new(lo.x, hi.y) + (p - start)));
+                }
+            }
+            return true;
+        }
         Some(_) => return false,
         None => {}
     }
@@ -4936,6 +4961,9 @@ fn annotation_handles(
         {
             return Some(Drag::RoomLegend { lo, hi, start: w });
         }
+        if marks_ok && let Some((lo, hi)) = crate::area_ui::legend_at(drawing, w) {
+            return Some(Drag::AreaLegend { lo, hi, start: w });
+        }
         None
     };
     if let Some(p) = resp.hover_pos() {
@@ -4968,8 +4996,12 @@ fn annotation_handles(
         let level = raw.filter(|_| levels_ok && picked.is_none() && fitting.is_none());
         state.interaction.level_menu =
             level.and_then(|w| crate::level_head_ui::picked(drawing, w, xf)).map(|l| (view_id, l));
+        // Else an area plan's legend.
+        let legend = raw.filter(|_| marks_ok && picked.is_none() && fitting.is_none());
+        state.interaction.legend_menu = legend.and_then(|w| crate::area_ui::legend_at(drawing, w)).map(|_| view_id);
     }
     crate::level_head_ui::menu(resp, state);
+    crate::area_ui::legend_menu(resp, state);
     if let Some((view, id)) = state.interaction.tag_menu {
         let mut hide = None;
         let open = resp.context_menu(|ui| {
@@ -5095,7 +5127,8 @@ fn select(
     // pointer (selected first), else of the selection or the view.
     if let Some(view) = cycling {
         let i = &state.interaction;
-        let other_menu = i.tag_menu.is_some() || i.fitting_menu.is_some() || i.level_menu.is_some();
+        let other_menu =
+            i.tag_menu.is_some() || i.fitting_menu.is_some() || i.level_menu.is_some() || i.legend_menu.is_some();
         if resp.secondary_clicked() && !other_menu {
             let hit: Vec<ElementId> = current.map(|c| c.ids().to_vec()).unwrap_or_default();
             crate::context_menu::picked(state, view, &hit);
@@ -5456,7 +5489,8 @@ fn select(
                 | Drag::Bubble { .. }
                 | Drag::LevelHead { .. }
                 | Drag::Mark { .. }
-                | Drag::RoomLegend { .. },
+                | Drag::RoomLegend { .. }
+                | Drag::AreaLegend { .. },
             ) => {}
             Some(Drag::Box { start }) => {
                 let end = resp.interact_pointer_pos().or(resp.hover_pos()).unwrap_or(start);

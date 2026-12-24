@@ -249,6 +249,9 @@ pub struct Drawing2D {
     /// The room colors legend of a plan, its corners (lowest and highest):
     /// picked and moved there.
     pub room_legend: Option<(DVec2, DVec2)>,
+    /// The legend of an area plan, its corners like `room_legend`'s: picked,
+    /// moved and hidden there.
+    pub area_legend: Option<(DVec2, DVec2)>,
     /// The bubbles of grids: picked and moved in the view.
     pub bubbles: Vec<BubbleHandle>,
     /// The arrows of interior elevation markers in a plan: a double click

@@ -10,11 +10,12 @@ use crate::t;
 use crate::table::{readonly_row, row, section};
 use crate::tools::run_create;
 use cc_core::area::{Area, AreaBoundary};
-use cc_core::{AreaSchemeId, ElementId, ElementKind, LevelId, ScheduleField};
+use cc_core::{AreaSchemeId, ElementId, ElementKind, LevelId, ScheduleField, ViewId};
 use cc_engine::Ref;
 use cc_engine::commands::areas as cmd;
 use cc_views::format;
 use egui::{Painter, Pos2, Response, Stroke, Ui};
+use glam::DVec2;
 
 /// The scheme of the active view, when it is an area plan.
 pub fn active_scheme(state: &AppState) -> Option<AreaSchemeId> {
@@ -86,6 +87,79 @@ pub fn area_tool(resp: &Response, painter: &Painter, state: &mut AppState, level
 /// The scheme's name, or nothing when it is gone.
 fn scheme_name(state: &AppState, scheme: AreaSchemeId) -> String {
     state.project().area_scheme(scheme).map(|s| s.name.clone()).unwrap_or_default()
+}
+
+/// The corners of the area legend of `drawing` when `w` is on it.
+pub fn legend_at(drawing: &cc_views::Drawing2D, w: DVec2) -> Option<(DVec2, DVec2)> {
+    drawing.area_legend.filter(|(lo, hi)| w.cmpge(*lo).all() && w.cmple(*hi).all())
+}
+
+/// Put the legend's top left corner at `at`, or back beside the areas.
+pub fn place_legend(state: &mut AppState, view: ViewId, at: Option<DVec2>) {
+    let at = Some(at.map(|p| p.to_array()));
+    crate::actions::run_command(state, cmd::AreaLegendSet { view: Ref::Id(view.0), at, ..Default::default() });
+}
+
+/// Show or hide the legend; whether it was done.
+fn show_legend(state: &mut AppState, view: ViewId, show: bool) -> bool {
+    let command = cmd::AreaLegendSet { view: Ref::Id(view.0), show: Some(show), ..Default::default() };
+    crate::actions::run_command(state, command).is_some()
+}
+
+/// The context menu of the legend a right click picked
+/// (`Interaction::legend_menu`), on the canvas's response.
+pub fn legend_menu(resp: &Response, state: &mut AppState) {
+    let Some(view) = state.interaction.legend_menu else { return };
+    let placed = state.project().view(view).is_some_and(|v| v.area_legend.at.is_some());
+    let (mut hide, mut reset) = (false, false);
+    let open = resp.context_menu(|ui| {
+        if ui.button(t!("menu-hide-legend")).clicked() {
+            hide = true;
+            ui.close();
+        }
+        if ui.add_enabled(placed, egui::Button::new(t!("area-legend-beside"))).clicked() {
+            reset = true;
+            ui.close();
+        }
+    });
+    if open.is_none() && !resp.secondary_clicked() {
+        state.interaction.legend_menu = None;
+    }
+    if hide && show_legend(state, view, false) {
+        state.message = t!("msg-area-legend-hidden");
+    }
+    if reset {
+        place_legend(state, view, None);
+    }
+}
+
+/// The rows of an area plan's properties about its legend: shown or not,
+/// its title, and the button that puts a moved one back beside the areas.
+pub fn legend_rows(ui: &mut Ui, state: &mut AppState, id: ViewId) {
+    let Some(view) = state.project().view(id).filter(|v| v.kind.area_scheme().is_some()) else { return };
+    let legend = view.area_legend.clone();
+    let mut show = legend.show;
+    if row(ui, &t!("prop-area-legend"), |ui| crate::table::checkbox(ui, &mut show)).changed() {
+        show_legend(state, id, show);
+    }
+    if !legend.show {
+        return;
+    }
+    let title = row(ui, &t!("prop-area-legend-title"), |ui| {
+        let width = ui.available_width();
+        crate::table::commit_text(ui, ("area-legend-title", id.0), &legend.title, width, "")
+    });
+    if title.is_some() {
+        let command = cmd::AreaLegendSet { view: Ref::Id(id.0), title, ..Default::default() };
+        crate::actions::run_command(state, command);
+    }
+    if legend.at.is_some() {
+        row(ui, "", |ui| {
+            if ui.button(t!("area-legend-beside")).clicked() {
+                place_legend(state, id, None);
+            }
+        });
+    }
 }
 
 /// An area boundary line: its scheme and length.

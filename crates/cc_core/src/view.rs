@@ -734,6 +734,10 @@ pub struct View {
     /// legend (see [`crate::room_colors`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room_colors: Option<crate::room_colors::RoomColors>,
+    /// Area plans: whether the legend of the areas shows, where and under
+    /// which title.
+    #[serde(default, skip_serializing_if = "crate::area::AreaLegend::is_default")]
+    pub area_legend: crate::area::AreaLegend,
 }
 
 /// How a view shades faces and casts shadows in the styles that show more
@@ -1180,6 +1184,7 @@ impl View {
             fitting_tags: false,
             fitting_placements: Default::default(),
             room_colors: None,
+            area_legend: Default::default(),
         }
     }
 

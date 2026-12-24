@@ -85,7 +85,7 @@ pub struct RoomColorsSet {
     #[serde(default)]
     pub legend: Option<bool>,
     /// The legend's top left corner in the plan (`[x, y]`, meters), or `null` for beside the rooms.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "refs::nullable", skip_serializing_if = "Option::is_none")]
     pub legend_at: Option<Option<Point>>,
     /// The legend's title (empty: the value's name).
     #[serde(default)]

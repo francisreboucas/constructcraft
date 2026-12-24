@@ -1491,6 +1491,84 @@ fn area_plans_open_and_take_the_area_tools() {
     harness.get_by_label(&scheme_name);
 }
 
+/// The legend of an area plan is dragged in the canvas, put back and hidden
+/// from its context menu, and shown again from the plan's properties.
+#[test]
+fn the_legend_of_an_area_plan_is_dragged_hidden_and_shown_again() {
+    use glam::DVec2;
+    let mut state = sample_state();
+    state.active_view = Some(first_floor_plan(&state));
+    crate::area_ui::create_plan(&mut state);
+    let view = *state.open_requests.last().unwrap();
+    state.active_view = Some(view);
+    fn corners(state: &mut AppState) -> Option<(DVec2, DVec2)> {
+        let view = state.active_view.unwrap();
+        state.drawing(view).unwrap().area_legend
+    }
+    let (lo, hi) = corners(&mut state).unwrap();
+    let origin = (lo + hi) / 2.0;
+    let size = egui::vec2(600.0, 400.0);
+    let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+    let xf = crate::paint::Xf { screen: rect.center(), origin, scale: 40.0, turn: DVec2::X };
+    let mut harness = themed_harness(state, size, egui::Theme::Light, move |ui, state| {
+        let (resp, painter) = ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+        let xf = crate::paint::Xf { screen: resp.rect.center(), origin, scale: 40.0, turn: DVec2::X };
+        let Some(view) = state.active_view.and_then(|v| state.project().view(v).cloned()) else { return };
+        let Some(drawing) = state.drawing(view.id) else { return };
+        crate::tools::handle(ui, &resp, &painter, state, &view, &xf, &drawing);
+    });
+    harness.run();
+    let press = |h: &mut Harness<'static, AppState>, pos: egui::Pos2, button: egui::PointerButton, pressed: bool| {
+        h.input_mut().events.push(egui::Event::PointerMoved(pos));
+        h.input_mut().events.push(egui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() });
+        h.run();
+    };
+    let legend = |h: &Harness<'static, AppState>| h.state().project().view(view).unwrap().area_legend.clone();
+
+    // Dragged 40 points right and 80 down: 1 m and 2 m.
+    let from = xf.to_screen(origin);
+    let by = egui::vec2(40.0, 80.0);
+    press(&mut harness, from, egui::PointerButton::Primary, true);
+    for k in 1..=4 {
+        harness.input_mut().events.push(egui::Event::PointerMoved(from + by * (k as f32 / 4.0)));
+        harness.run();
+    }
+    press(&mut harness, from + by, egui::PointerButton::Primary, false);
+    let at = legend(&harness).at.unwrap();
+    assert!(at.distance(DVec2::new(lo.x + 1.0, hi.y - 2.0)) < 1e-3, "{at}");
+
+    let menu = |h: &mut Harness<'static, AppState>, pos: egui::Pos2, label: String| {
+        press(h, pos, egui::PointerButton::Secondary, true);
+        press(h, pos, egui::PointerButton::Secondary, false);
+        h.get_by_label(&label).click();
+        h.run();
+    };
+    menu(&mut harness, from + by, t!("area-legend-beside"));
+    assert_eq!(legend(&harness).at, None);
+    menu(&mut harness, from, t!("menu-hide-legend"));
+    assert!(!legend(&harness).show);
+    assert_eq!(corners(harness.state_mut()), None);
+
+    // The plan's properties show it again.
+    let mut state = sample_state();
+    crate::area_ui::create_plan(&mut state);
+    let view = *state.open_requests.last().unwrap();
+    crate::area_ui::place_legend(&mut state, view, Some(DVec2::ZERO));
+    let mut harness = themed_harness(state, egui::vec2(360.0, 300.0), egui::Theme::Light, move |ui, state| {
+        crate::area_ui::legend_rows(ui, state, view);
+    });
+    harness.run();
+    let legend = |h: &Harness<'static, AppState>| h.state().project().view(view).unwrap().area_legend.clone();
+    harness.get_by_label(&t!("area-legend-beside")).click();
+    harness.run();
+    assert_eq!(legend(&harness).at, None);
+    for shown in [false, true] {
+        harness.get_by_role(Role::CheckBox).click();
+        harness.run();
+        assert_eq!(legend(&harness).show, shown);
+    }
+}
+
 /// The Clash Detection dialog makes a test, runs it, lists the clash of a
 /// pipe through a wall and shows it: the dialog closes keeping its edits
 /// (the test made, its sets and its run), with the two elements selected.
