@@ -131,7 +131,7 @@ fn a_part_is_laid_on_a_pipe() {
             args["base_offset"] = json!(h);
         }
         let v = id(&run(&mut s, "component_place", args));
-        let g = s.geometry().segments[&cc_core::ElementId(p)].clone();
+        let g = s.geometry().segments[&cc_core::ElementId(p)];
         let u = (g.b - g.a).normalize();
         let ends = connectors(&mut s, v);
         for (point, direction) in &ends {
