@@ -87,7 +87,10 @@ fn element_is_valid(e: &Element) -> bool {
             finite(&[r.direction_deg, r.base_offset, r.height]) && r.start.is_finite() && top_ok(r.top)
         }
         ElementKind::Railing(r) => r.base_offset.is_finite() && r.path.len() >= 2 && finite_points(&r.path),
-        ElementKind::Component(c) => finite(&[c.rotation_deg, c.base_offset]) && c.position.is_finite(),
+        ElementKind::Component(c) => {
+            let axis = c.axis.is_none_or(|a| a.is_finite() && (a.length() - 1.0).abs() < 1e-6);
+            finite(&[c.rotation_deg, c.base_offset]) && c.position.is_finite() && axis
+        }
         ElementKind::Pipe(s) | ElementKind::Conduit(s) | ElementKind::CableTray(s) => {
             finite(&[s.start_offset, s.end_offset])
                 && finite_points(&[s.start, s.end])

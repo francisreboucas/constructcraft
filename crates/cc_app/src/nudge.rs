@@ -135,8 +135,12 @@ pub fn canvas(ui: &Ui, state: &mut AppState, view: &View, xf: &Xf, drawing: &Dra
 fn elements(state: &mut AppState, view: ViewId, delta: DVec2, mm: DVec2) {
     let ids: Vec<ElementId> = state.selection.iter().copied().collect();
     let key = crate::properties::key(("nudge", view, &ids));
-    let command =
-        ElementsNudge { view: Ref::Id(view.0), ids: ids.iter().map(|id| id.0).collect(), delta: delta.to_array() };
+    let command = ElementsNudge {
+        view: Ref::Id(view.0),
+        ids: ids.iter().map(|id| id.0).collect(),
+        delta: delta.to_array(),
+        joined: true,
+    };
     match state.session.run_merged(key, command) {
         Ok(out) => {
             let count = |what: &str| out[what].as_array().map_or(0, Vec::len);

@@ -1348,6 +1348,15 @@ pub fn mep_connect(state: &mut AppState) {
         let count = out["created"].as_array().map_or(0, Vec::len);
         let skipped = out["skipped"].as_u64().unwrap_or(0);
         state.message = t!("msg-mep-connected", "count" => count, "skipped" => skipped);
+        // Why, each reason once.
+        let mut reasons: Vec<&str> =
+            out["reasons"].as_array().into_iter().flatten().filter_map(|r| r["message"].as_str()).collect();
+        reasons.sort_unstable();
+        reasons.dedup();
+        for reason in reasons {
+            state.message.push(' ');
+            state.message.push_str(reason);
+        }
     }
 }
 

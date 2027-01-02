@@ -394,6 +394,7 @@ registry![
         pipe_takeoff::PipeSeriesSet,
         pipe_transition::PipeTransitionSet,
         pipe_transition::PipeTransitionDelete,
+        pipe_transition::PipeOutletSet,
         pipe_takeoff::PipeTakeoff,
         pipe_takeoff::PipeTakeoffExport,
         pipes::PipeTypeCreate,

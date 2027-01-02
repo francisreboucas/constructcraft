@@ -1239,9 +1239,19 @@ pub struct ComponentPlace {
     /// Component type id or name.
     #[serde(rename = "type")]
     pub type_ref: Ref,
-    /// Rotation in plan, degrees.
+    /// Rotation in plan, degrees (about its own Z with `axis`, about the pipe with `along_pipe`).
     #[serde(default)]
     pub rotation: Option<f64>,
+    /// Where the component's Z points: `x`, `y`, `z` (the default: upright),
+    /// `-z` and so on, or a vector `[x, y, z]`. Its connectors turn with it.
+    #[serde(default)]
+    pub axis: Option<refs::Axis>,
+    /// A pipe (element id) the component sits on, as a valve or a union does:
+    /// two of its connectors that face opposite ways (else its X axis) lie
+    /// along the pipe, risers and sloped pipes too, at the point of the pipe
+    /// nearest `position` (and `base_offset` on a riser). The pipe is not cut.
+    #[serde(default)]
+    pub along_pipe: Option<u64>,
     /// Level id or name (default: the lowest level).
     #[serde(default)]
     pub level: Option<Ref>,
@@ -1255,6 +1265,70 @@ pub struct ComponentPlace {
     /// walls or ceilings (`component_hosting_set`) finds the one at the point.
     #[serde(default)]
     pub host: Option<u64>,
+}
+
+/// The line between two connectors of a component that face opposite ways
+/// on one line, as a valve's: its middle and its direction.
+fn pipe_line(def: &cc_core::component::ComponentDef) -> Option<(glam::DVec3, glam::DVec3)> {
+    let connectors = def.resolve_connectors(&Default::default());
+    connectors.iter().enumerate().find_map(|(i, a)| {
+        let u = a.direction.vector();
+        connectors.iter().skip(i + 1).find_map(|b| {
+            let d = a.point - b.point;
+            let on_line = (d - u * d.dot(u)).length() < 1e-3;
+            (u.dot(b.direction.vector()) < -0.999 && on_line).then(|| ((a.point + b.point) * 0.5, u.abs()))
+        })
+    })
+}
+
+/// Whether a component of definition `def` sits on a pipe run: two of its
+/// connectors face opposite ways on one line, as a valve's.
+pub fn is_inline_part(def: &cc_core::component::ComponentDef) -> bool {
+    pipe_line(def).is_some()
+}
+
+/// Set `c` on the pipe `pipe` (see [`ComponentPlace::along_pipe`]).
+fn set_on_pipe(
+    p: &cc_core::Project,
+    level: cc_core::LevelId,
+    pipe: ElementId,
+    def: &cc_core::component::ComponentDef,
+    spin_deg: f64,
+    height: Option<f64>,
+    c: &mut Component,
+) -> Result<()> {
+    let element = p.element(pipe).ok_or_else(|| EngineError::not_found("pipe"))?;
+    let ElementKind::Pipe(run) = &element.kind else {
+        return Err(EngineError::invalid(format!("element {} is not a pipe", pipe.0)));
+    };
+    let (base, own) = (p.level_elevation(level), p.level_elevation(element.level));
+    let (a, b) = run.points(own);
+    let dir = (b - a).try_normalize().ok_or_else(|| EngineError::invalid("the pipe has no length"))?;
+    let wanted = height.map_or((a.z + b.z) * 0.5, |h| base + h);
+    let (on, z) = super::mep::nearest_on(run, c.position, wanted - own);
+    let at = on.extend(z + own);
+    let (middle, line) = pipe_line(def).unwrap_or((glam::DVec3::ZERO, glam::DVec3::X));
+    // Upright on a pipe that is not vertical; then spun about it.
+    c.axis = None;
+    c.rotation_deg = 0.0;
+    let heading =
+        if run.is_vertical() { glam::DVec3::X } else { dir.truncate().extend(0.0).normalize_or(glam::DVec3::X) };
+    let flat = glam::DVec3::new(line.x, line.y, 0.0).try_normalize();
+    if let Some(flat) = flat {
+        c.turn_about(glam::DVec3::Z, heading.y.atan2(heading.x) - flat.y.atan2(flat.x));
+    }
+    let now = c.vector_to_world(line).normalize_or(glam::DVec3::X);
+    let arc = if now.dot(dir) < -1.0 + 1e-12 {
+        glam::DMat3::from_axis_angle(now.any_orthonormal_vector(), std::f64::consts::PI)
+    } else {
+        glam::DMat3::from_quat(glam::DQuat::from_rotation_arc(now, dir))
+    };
+    c.set_orientation(arc * c.orientation());
+    c.turn_about(dir, spin_deg.to_radians());
+    let origin = at - c.vector_to_world(middle);
+    c.position = origin.truncate();
+    c.base_offset = origin.z - base;
+    Ok(())
 }
 
 impl Command for ComponentPlace {
@@ -1311,7 +1385,12 @@ impl Command for ComponentPlace {
             _ => None,
         };
         let height = hosted.and_then(|h| h.base_offset).unwrap_or(height);
-        let component = Component {
+        let axis = self.axis.as_ref().map(refs::Axis::unit).transpose()?;
+        let pipe = self.along_pipe.map(|id| refs::element(p, id)).transpose()?;
+        if pipe.is_some() && (hosted.is_some() || axis.is_some()) {
+            return Err(EngineError::invalid("along_pipe gives the place and the axis: leave out host and axis"));
+        }
+        let mut component = Component {
             position: hosted.map_or(position, |h| h.position),
             rotation_deg: hosted.map_or(rotation, |h| h.rotation_deg),
             base_offset: finite(self.base_offset.unwrap_or(height), "base_offset")?,
@@ -1321,6 +1400,18 @@ impl Command for ComponentPlace {
             system,
             ..Default::default()
         };
+        if let Some(axis) = axis {
+            component.axis = Some(axis);
+            // Upright components keep no axis.
+            component.set_orientation(component.orientation());
+        }
+        if let Some(pipe) = pipe {
+            let def = match p.element_type(type_id).map(|t| &t.data) {
+                Some(cc_core::TypeData::Component { def, .. }) => def,
+                _ => return Err(EngineError::not_found("component type")),
+            };
+            set_on_pipe(p, level, pipe, def, rotation, self.base_offset, &mut component)?;
+        }
         let kind = ElementKind::Component(component);
         create(s, t!("tx-create-component"), level, Category::Component, Some(&self.type_ref), kind)
     }

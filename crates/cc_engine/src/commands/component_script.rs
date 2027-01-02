@@ -718,7 +718,7 @@ impl Command for ComponentHotspotMove {
         }
         let local = if self.world {
             let z = p.level_elevation(e.level) + c.base_offset;
-            c.to_local(point.truncate()).extend(point.z - z)
+            c.point_to_local(point, z)
         } else {
             point
         };

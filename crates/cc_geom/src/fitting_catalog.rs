@@ -9,13 +9,19 @@
 //!   coupling, reducer or cross by its sizes.
 //! - **Composite:** a reducing tee that is not sold is a tee plus reducers on
 //!   the branch, a tee whose run ends differ gets reducers on the smaller
-//!   end, and a reducer that skips sizes is a chain of reducers (at most
+//!   end, one whose branch is larger than its run is the equal tee of the
+//!   branch's size with reducers on both ends of the run, and a reducer that skips sizes is a chain of reducers (at most
 //!   [`MAX_CHAIN`] on one branch). Each piece is its own row.
 //! - **Between series:** where pipes of two or more series meet, the fitting
 //!   is of the one with a [`cc_core::Transition`] to each of the others (the
 //!   one with the largest pipe when several have), sized by the sizes the
 //!   transitions join, and an adapter ends each branch of another series;
 //!   two pipes in line of joined sizes take the adapter alone.
+//! - **Saddle:** a branch square to a pipe that passes whole takes a saddle
+//!   (a collar on the drilled pipe) when the pipe's series sells one and the
+//!   branch is small enough ([`PipeSeries::saddle_ratio`]), asks for it
+//!   ([`cc_core::Outlet`]) or has no tee; reducers and an adapter may follow
+//!   its outlet.
 //! - **Missing:** no row fits (a 60° elbow, a size the series lacks…), with a
 //!   [`MissingReason`].
 //!
@@ -65,6 +71,7 @@ pub fn rule_z(kind: FittingRowKind, angle: Option<f64>, de: f64) -> f64 {
         }
         FittingRowKind::Tee | FittingRowKind::Wye | FittingRowKind::Cross => de * 0.5,
         FittingRowKind::Coupling => de * 0.02,
+        FittingRowKind::Saddle => de * 0.75,
         FittingRowKind::Reducer => de * 0.25,
     }
 }
@@ -210,6 +217,8 @@ pub struct FittingMatch {
     /// Per branch of the fitting: the distance from its center to where the
     /// branch's pipe ends (0 when missing).
     pub laying: Vec<f64>,
+    /// The branch leaves a saddle: the pipe it is on is drilled, not cut.
+    pub saddle: bool,
 }
 
 impl FittingMatch {
@@ -233,6 +242,7 @@ pub fn english_word(key: &str) -> &'static str {
         "fitting-cross" => "Cross",
         "fitting-coupling" => "Coupling",
         "fitting-reducer" => "Reducer",
+        "fitting-saddle" => "Saddle",
         TRANSITION_KEY => "Transition",
         _ => "Fitting",
     }
@@ -247,6 +257,7 @@ pub fn kind_key(kind: FittingRowKind) -> &'static str {
         FittingRowKind::Cross => "fitting-cross",
         FittingRowKind::Coupling => "fitting-coupling",
         FittingRowKind::Reducer => "fitting-reducer",
+        FittingRowKind::Saddle => "fitting-saddle",
     }
 }
 
@@ -479,7 +490,7 @@ fn plan_tee(series: &PipeSeries, b: &[Branch], kind: FittingRowKind) -> Result<P
     let (big, other) = if b[outlet].row.de + SAME >= b[inlet].row.de { (outlet, inlet) } else { (inlet, outlet) };
     let main_size = &b[big].row.size;
     if b[k].row.de > b[big].row.de + SAME {
-        return Err(MissingReason::Sizes);
+        return plan_large_branch(series, b, kind, [inlet, outlet, k], angle);
     }
     if !sells(series, kind, main_size) {
         return Err(MissingReason::Size);
@@ -518,6 +529,68 @@ fn plan_tee(series: &PipeSeries, b: &[Branch], kind: FittingRowKind) -> Result<P
     chains[other] = run_chain;
     chains[k] = branch_chain;
     Ok(Plan { main, ends, chains })
+}
+
+/// A tee or wye whose branch is larger than its run (#832): the row sold
+/// with that branch, when there is one, else the equal one of the branch's
+/// size (or of the next that is sold), with reducers on both ends of the
+/// run. Of these the one of fewest pieces, the smallest on ties. `ends` are
+/// the run's inlet and outlet and the branch.
+fn plan_large_branch(
+    series: &PipeSeries,
+    b: &[Branch],
+    kind: FittingRowKind,
+    [inlet, outlet, k]: [usize; 3],
+    angle: Option<f64>,
+) -> Result<Plan, MissingReason> {
+    let branch = b[k].row;
+    let run_de = b[inlet].row.de.max(b[outlet].row.de);
+    // (main size, branch size) of the rows that would do, the smallest first.
+    let mut options: Vec<(&PipeSize, &PipeSize)> = series
+        .pipes
+        .iter()
+        .filter(|m| m.de + SAME >= run_de)
+        .map(|m| (m, if m.de > branch.de { m } else { branch }))
+        .collect();
+    options.sort_by(|x, y| x.0.de.total_cmp(&y.0.de));
+    let mut best: Option<(usize, Plan)> = None;
+    let mut reason = MissingReason::Sizes;
+    for (main_row, out) in options {
+        // A larger main takes the branch's own size, else an equal branch and reducers.
+        let sizes = [branch, out];
+        let found = sizes.iter().find_map(|o| {
+            let size2 = (o.size != main_row.size).then_some(o.size.as_str());
+            match find_row(series, kind, &main_row.size, size2, angle) {
+                Ok(r) => Some((r, *o)),
+                Err(e) => {
+                    if e == MissingReason::Angle {
+                        reason = e;
+                    }
+                    None
+                }
+            }
+        });
+        let Some((main, out)) = found else { continue };
+        let chain = |from: &PipeSize, to: &PipeSize| reducer_chain(series, &from.size, &to.size);
+        let (Some(a), Some(z), Some(c)) =
+            (chain(main_row, b[inlet].row), chain(main_row, b[outlet].row), chain(out, branch))
+        else {
+            continue;
+        };
+        let pieces = a.len() + z.len() + c.len();
+        if best.as_ref().is_some_and(|(n, _)| *n <= pieces) {
+            continue;
+        }
+        let mut ends = vec![(End::Main, main_row.de); 3];
+        ends[inlet] = (End::Main2, main_row.de);
+        ends[k] = (End::Second, out.de);
+        let mut chains = vec![Vec::new(); 3];
+        chains[inlet] = a;
+        chains[outlet] = z;
+        chains[k] = c;
+        best = Some((pieces, Plan { main, ends, chains }));
+    }
+    best.map(|(_, plan)| plan).ok_or(reason)
 }
 
 /// Crosses: four branches of one size.
@@ -603,6 +676,21 @@ pub fn match_fitting(
         status: MatchStatus::Missing(reason),
         pieces: Vec::new(),
         laying: vec![0.0; pipes.len()],
+        saddle: false,
+    };
+    let outlet = match kind {
+        crate::mep_net::FittingKind::Tee => saddle_outlet(project, point, dirs, runs, &pipes),
+        _ => None,
+    };
+    if let Some(o) = &outlet
+        && o.preferred
+    {
+        return Some(build_saddle(point, dirs, o));
+    }
+    // A branch no tee is sold for takes a saddle, unless a tee was asked for.
+    let missing = |series: &PipeSeries, reason: MissingReason| match &outlet {
+        Some(o) => build_saddle(point, dirs, o),
+        None => missing(series, reason),
     };
     let Joined { series, rows, adapters } = match join_series(&pipes)? {
         Ok(x) => x,
@@ -624,6 +712,7 @@ pub fn match_fitting(
             status: MatchStatus::Matched,
             pieces: vec![Piece { part, at: point, bodies }],
             laying: vec![gap * 0.5; 2],
+            saddle: false,
         });
     }
     let plan = match kind {
@@ -648,8 +737,9 @@ pub fn match_fitting(
 struct Adapter<'a> {
     /// The transition's index in the series of the fitting.
     index: usize,
-    /// The size of that series it joins.
-    own: &'a PipeSize,
+    /// The size of that series it joins, or a saddle's thread, and its outside diameter.
+    own: &'a str,
+    own_de: f64,
     /// The pipe's size in its own series.
     pipe: &'a PipeSize,
     /// Distance between the two pipe ends.
@@ -658,11 +748,11 @@ struct Adapter<'a> {
 
 impl Adapter<'_> {
     fn part(&self) -> Part {
-        Part::Transition { index: self.index, size: self.own.size.clone(), size2: self.pipe.size.clone() }
+        Part::Transition { index: self.index, size: self.own.to_string(), size2: self.pipe.size.clone() }
     }
 
     fn radius(&self) -> f64 {
-        self.own.de.max(self.pipe.de) * RULE_BODY * 0.5
+        self.own_de.max(self.pipe.de) * RULE_BODY * 0.5
     }
 }
 
@@ -719,13 +809,158 @@ fn join_series<'a>(
             };
             let gap = t.length.unwrap_or_else(|| rule_transition(own.de.max(pipe.de)));
             rows.push(own);
-            adapters.push(Some(Adapter { index, own, pipe, gap }));
+            adapters.push(Some(Adapter { index, own: &own.size, own_de: own.de, pipe, gap }));
         }
         if rows.len() == pipes.len() {
             return Some(Ok(Joined { series, rows, adapters }));
         }
     }
     by_size.first().map(|&(series, _)| Err((series, reason)))
+}
+
+/// The reducers of `chain` and the adapter along a branch leaving `point`
+/// along `dir`, from the distance and size `from`; and the distance at which its pipe ends.
+fn along_branch(
+    series: &PipeSeries,
+    point: DVec3,
+    dir: DVec3,
+    from: (f64, f64),
+    chain: &[usize],
+    adapter: Option<&Adapter>,
+) -> (Vec<Piece>, f64) {
+    let (mut at, mut size_de) = from;
+    let mut pieces = Vec::new();
+    for &r in chain {
+        let Some(row) = series.fittings.get(r) else { continue };
+        let d1 = de_of(series, &row.size).unwrap_or(size_de);
+        let d2 = row.size2.as_deref().and_then(|s| de_of(series, s)).unwrap_or(d1);
+        // The reducer's small end, where the next piece (or the pipe) goes.
+        let (small_end, small_de, large_de) = if d1 <= d2 { (End::Main, d1, d2) } else { (End::Second, d2, d1) };
+        let large_end = if small_end == End::Main { End::Second } else { End::Main };
+        let (zl, _, large_radius) = dims(row, large_end, large_de, d1);
+        let (zs, ss, _) = dims(row, small_end, small_de, d1);
+        let start = point + dir * at;
+        pieces.push(Piece {
+            part: Part::Row(r),
+            at: start,
+            bodies: vec![Body { a: start, b: start + dir * (zl + zs + ss), radius: large_radius }],
+        });
+        at += zl + zs;
+        size_de = small_de;
+    }
+    if let Some(a) = adapter {
+        let start = point + dir * at;
+        let end = start + dir * (a.gap + rule_socket(a.pipe.de));
+        pieces.push(Piece { part: a.part(), at: start, bodies: vec![Body { a: start, b: end, radius: a.radius() }] });
+        at += a.gap;
+    }
+    (pieces, at)
+}
+
+/// A saddle for the branch of a tee on a pipe that passes through it.
+struct SaddleOutlet<'a> {
+    series: &'a PipeSeries,
+    /// Its row in the series' fittings.
+    row: usize,
+    /// The pipe's and the outlet's outside diameters.
+    de: f64,
+    outlet_de: f64,
+    /// Which of the branches leaves it.
+    branch: usize,
+    chain: Vec<usize>,
+    adapter: Option<Adapter<'a>>,
+    /// Whether it is used even where a tee is sold.
+    preferred: bool,
+}
+
+/// The saddle the series of the pipe sells for a tee at `point`: the pipe
+/// passes whole, the branch leaves it square, and the outlet is of the
+/// branch's size, reduced to it or adapted to the branch's series. `None`
+/// when there is none or the branch asks for a tee.
+fn saddle_outlet<'a>(
+    project: &Project,
+    point: DVec3,
+    dirs: &[DVec3],
+    runs: &[ElementId],
+    pipes: &[(&'a PipeSeries, &'a PipeSize)],
+) -> Option<SaddleOutlet<'a>> {
+    let ([a, b, c], [da, db, dc]) = (runs, dirs) else { return None };
+    let (main, branch) = match (a == b, a == c, b == c) {
+        (true, false, false) => (0, 2),
+        (false, true, false) => (0, 1),
+        (false, false, true) => (1, 0),
+        _ => return None,
+    };
+    let (along, out) = ([da, db, dc].get(main).copied()?, [da, db, dc].get(branch).copied()?);
+    if (along.angle_between(*out).to_degrees() - 90.0).abs() > ANGLE_TOL {
+        return None;
+    }
+    let (&(series, size), &(other, pipe)) = (pipes.get(main)?, pipes.get(branch)?);
+    let e = project.element(*runs.get(branch)?)?;
+    let run = e.as_segment()?;
+    let (start, end) = run.points(project.level_elevation(e.level));
+    let [at_start, at_end] = run.outlets;
+    let choice = if start.distance(point) <= end.distance(point) { at_start } else { at_end };
+    if choice == cc_core::Outlet::Tee {
+        return None;
+    }
+    // The sizes of this series (or threads) the branch's pipe joins.
+    let transition = if other.id == series.id { None } else { Some(series.transition_to(&other.code)?) };
+    let targets: Vec<&str> = match transition {
+        None => vec![&pipe.size],
+        Some((_, t)) if t.sizes.is_empty() => vec![&joined_size(series, t, pipe)?.size],
+        Some((_, t)) => t.sizes.iter().filter(|(_, b)| *b == pipe.size).map(|(a, _)| a.as_str()).collect(),
+    };
+    let mut best: Option<(usize, f64, usize, &str, Vec<usize>)> = None;
+    for (i, f) in series.fittings.iter().enumerate() {
+        let (FittingRowKind::Saddle, Some(outlet)) = (f.kind, f.size2.as_deref()) else { continue };
+        if f.size != size.size {
+            continue;
+        }
+        for target in &targets {
+            let Some(chain) =
+                (if outlet == *target { Some(Vec::new()) } else { reducer_chain(series, outlet, target) })
+            else {
+                continue;
+            };
+            let de = de_of(series, outlet).unwrap_or(pipe.de);
+            if best.as_ref().is_none_or(|(n, d, ..)| (chain.len(), de) < (*n, *d)) {
+                best = Some((chain.len(), de, i, target, chain));
+            }
+        }
+    }
+    let (_, outlet_de, row, own, chain) = best?;
+    let adapter = transition.map(|(index, t)| {
+        let own_de = de_of(series, own).unwrap_or(pipe.de);
+        let gap = t.length.unwrap_or_else(|| rule_transition(own_de.max(pipe.de)));
+        Adapter { index, own, own_de, pipe, gap }
+    });
+    let ratio = series.saddle_ratio.unwrap_or(cc_core::pipe_series::SADDLE_RATIO);
+    let preferred = choice == cc_core::Outlet::Saddle || pipe.de <= size.de * ratio + SAME;
+    Some(SaddleOutlet { series, row, de: size.de, outlet_de, branch, chain, adapter, preferred })
+}
+
+/// The pieces of a saddle at `point`: a collar around the pipe, which is not
+/// cut, the outlet, and what follows it on the branch.
+fn build_saddle(point: DVec3, dirs: &[DVec3], o: &SaddleOutlet) -> FittingMatch {
+    let mut laying = vec![0.0; dirs.len()];
+    let mut pieces = Vec::new();
+    let along = dirs.iter().enumerate().find(|(i, _)| *i != o.branch).map(|(_, d)| *d);
+    if let (Some(row), Some(out), Some(along)) = (o.series.fittings.get(o.row), dirs.get(o.branch), along) {
+        let (height, socket, _) = dims(row, End::Second, o.outlet_de, o.de);
+        let half = along * row.width.unwrap_or(o.outlet_de * 2.0) * 0.5;
+        let radius = (row.od.unwrap_or(o.de * RULE_BODY) * 0.5).max(o.de * 0.5);
+        let collar = Body { a: point - half, b: point + half, radius };
+        let outlet = Body { a: point, b: point + *out * (height + socket), radius: o.outlet_de * RULE_BODY * 0.5 };
+        pieces.push(Piece { part: Part::Row(o.row), at: point, bodies: vec![collar, outlet] });
+        let (more, at) = along_branch(o.series, point, *out, (height, o.outlet_de), &o.chain, o.adapter.as_ref());
+        pieces.extend(more);
+        if let Some(l) = laying.get_mut(o.branch) {
+            *l = at;
+        }
+    }
+    let status = if pieces.len() > 1 { MatchStatus::Composite } else { MatchStatus::Matched };
+    FittingMatch { series: o.series.id, status, pieces, laying, saddle: true }
 }
 
 /// The pieces, bodies and laying lengths of a plan, with the `adapters` of
@@ -743,6 +978,7 @@ fn build(
             status: MatchStatus::Missing(MissingReason::Size),
             pieces: Vec::new(),
             laying: vec![0.0; branches.len()],
+            saddle: false,
         };
     };
     let main_de = de_of(series, &main_row.size).unwrap_or(0.0);
@@ -757,42 +993,15 @@ fn build(
         let (z, socket, radius) = dims(main_row, end, de, main_de);
         let back = corner_back(turn, radius);
         main.bodies.push(Body { a: point - b.dir * back, b: point + b.dir * (z + socket), radius });
-        let mut at = z;
-        let mut size_de = de;
-        for &r in chain {
-            let Some(row) = series.fittings.get(r) else { continue };
-            let d1 = de_of(series, &row.size).unwrap_or(size_de);
-            let d2 = row.size2.as_deref().and_then(|s| de_of(series, s)).unwrap_or(d1);
-            // The reducer's small end, where the next piece (or the pipe) goes.
-            let (small_end, small_de, large_de) = if d1 <= d2 { (End::Main, d1, d2) } else { (End::Second, d2, d1) };
-            let large_end = if small_end == End::Main { End::Second } else { End::Main };
-            let (zl, _, large_radius) = dims(row, large_end, large_de, d1);
-            let (zs, ss, _) = dims(row, small_end, small_de, d1);
-            let start = point + b.dir * at;
-            reducers.push(Piece {
-                part: Part::Row(r),
-                at: start,
-                bodies: vec![Body { a: start, b: start + b.dir * (zl + zs + ss), radius: large_radius }],
-            });
-            at += zl + zs;
-            size_de = small_de;
-        }
-        if let Some(Some(a)) = adapters.get(i) {
-            let start = point + b.dir * at;
-            let end = start + b.dir * (a.gap + rule_socket(a.pipe.de));
-            reducers.push(Piece {
-                part: a.part(),
-                at: start,
-                bodies: vec![Body { a: start, b: end, radius: a.radius() }],
-            });
-            at += a.gap;
-        }
+        let adapter = adapters.get(i).and_then(Option::as_ref);
+        let (more, at) = along_branch(series, point, b.dir, (z, de), chain, adapter);
+        reducers.extend(more);
         laying.push(at);
     }
     let status = if reducers.is_empty() { MatchStatus::Matched } else { MatchStatus::Composite };
     let mut pieces = vec![main];
     pieces.extend(reducers);
-    FittingMatch { series: series.id, status, pieces, laying }
+    FittingMatch { series: series.id, status, pieces, laying, saddle: false }
 }
 
 #[cfg(test)]

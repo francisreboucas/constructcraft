@@ -41,6 +41,11 @@ pub struct ElementSet {
     /// a number (meters, m², m³ or degrees for measures) or true/false.
     #[serde(default)]
     pub parameters: Option<serde_json::Map<String, Value>>,
+    /// Whether the runs joined to an end of a pipe, conduit, cable tray or
+    /// lightning conductor, or to a connector of a component, follow it in plan
+    /// when `params` moves it (default true).
+    #[serde(default = "super::modify::yes")]
+    pub joined: bool,
 }
 
 impl Command for ElementSet {
@@ -61,6 +66,10 @@ impl Command for ElementSet {
             super::wall_spline::check_wall(p, Some(id), t, w)?;
             super::wall_slant::check_wall(p, Some(id), t, w)?;
         }
+        let joined = match &kind {
+            Some(kind) if self.joined => super::run_joins::followers_of_change(p, &element, kind),
+            _ => Vec::new(),
+        };
         let hosted: Vec<_> = p.hosted_by(id).map(|h| h.id).collect();
         edit(s, t!("tx-modify"), |e| {
             if let Some(level) = level {
@@ -86,6 +95,7 @@ impl Command for ElementSet {
             if let Some(v) = values {
                 x.params = v;
             }
+            super::run_joins::apply(e, joined);
             Ok(())
         })?;
         Ok(created(s, id))

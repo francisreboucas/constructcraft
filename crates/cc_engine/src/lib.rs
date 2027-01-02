@@ -84,7 +84,7 @@ pub fn element_params_patch(old: &cc_core::ElementKind, new: &cc_core::ElementKi
     commands::clearing_patch(&element_params(old), &element_params(new), &check)
 }
 
-pub use commands::mep::joined_offset_except;
+pub use commands::mep::{AxisPoint, axis_point, joined_offset_except};
 pub use defaults::{
     conduit_offset, default_roof_base, default_top, default_wall_face, device_height, drain_slope, next_number,
     pipe_offset, tray_offset, walls_loop, walls_loop_at,
@@ -92,6 +92,6 @@ pub use defaults::{
 pub use error::{EngineError, ErrorCode, Result};
 pub use extension::{Event, EventKind, Extension, JobInfo, ModelChange, Outcome};
 pub use files::{FileAccess, Grants, PluginScope, ScopeEdits};
-pub use refs::{Ref, category_name};
+pub use refs::{Axis, Ref, category_name};
 pub use registry::{Command, CommandInfo, CommandKind, catalog, checks_paths, command_kind, describe};
 pub use session::{Job, REDRAW_DELAY, Session, new_project, new_project_with};

@@ -360,8 +360,13 @@ fn stock_field(ui: &mut Ui, salt: &str, value: &Value, hint: &str) -> Option<f64
 /// What the pipes of a project series are bought in: the stock length and
 /// the waste (issue #696).
 fn stock(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog, id: PipeSeriesId, detail: &Value) {
-    let mut set =
-        PipeSeriesSet { series: Ref::Id(id.0), stock_length: None, sizes: Default::default(), waste_percent: None };
+    let mut set = PipeSeriesSet {
+        series: Ref::Id(id.0),
+        stock_length: None,
+        sizes: Default::default(),
+        waste_percent: None,
+        saddle_percent: None,
+    };
     ui.horizontal(|ui| {
         ui.label(t!("takeoff-stock")).on_hover_text(t!("takeoff-stock-hint"));
         set.stock_length = stock_field(ui, "", &detail["stock"], "—");
@@ -372,8 +377,20 @@ fn stock(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog, id: PipeS
         if ui.add(drag.update_while_editing(false)).changed() {
             set.waste_percent = Some(waste);
         }
+        // Where branches take a saddle, in a series that sells them.
+        let series = state.project().pipe_series_by_id(id);
+        let saddles = |s: &&cc_core::PipeSeries| s.fittings.iter().any(|f| f.kind == cc_core::FittingRowKind::Saddle);
+        if let Some(series) = series.filter(saddles) {
+            let mut percent = series.saddle_ratio.unwrap_or(cc_core::pipe_series::SADDLE_RATIO) * 100.0;
+            ui.add_space(12.0);
+            ui.label(t!("pipe-saddle-up-to")).on_hover_text(t!("pipe-saddle-up-to-hint"));
+            let drag = egui::DragValue::new(&mut percent).range(0.0..=100.0).speed(0.5).suffix(" %");
+            if ui.add(drag.update_while_editing(false)).changed() {
+                set.saddle_percent = Some(percent);
+            }
+        }
     });
-    if set.waste_percent.is_some() {
+    if set.waste_percent.is_some() || set.saddle_percent.is_some() {
         // A drag is one undo step.
         let key = crate::properties::key((id, "pipe-waste"));
         if let Err(e) = state.session.run_merged(key, set) {
@@ -562,7 +579,7 @@ fn details(ui: &mut Ui, state: &mut AppState, d: &mut PipeCatalogDialog) {
     if let (Some(id), Some(own)) = (project_series, own_stock) {
         let sizes = [own].into();
         let series = Ref::Id(id.0);
-        let command = PipeSeriesSet { series, stock_length: None, sizes, waste_percent: None };
+        let command = PipeSeriesSet { series, stock_length: None, sizes, waste_percent: None, saddle_percent: None };
         run(state, &mut d.error, command);
     }
     if let Some(e) = &d.error {

@@ -79,6 +79,7 @@ pub mod revisions;
 pub mod roof_join;
 pub mod roofing;
 pub mod room_colors;
+pub(crate) mod run_joins;
 pub mod schedule;
 pub mod section_box;
 pub mod shaft;

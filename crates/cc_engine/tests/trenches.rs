@@ -191,7 +191,7 @@ fn corners_and_branches_are_dug_once() {
     run(&mut s, "element_set", json!({"id": t, "params": {"pipes": [a, b, c]}}));
     near(&figures(&mut s, t), "excavation", 0.5 * 18.0 + 0.5 * 3.75);
     // Split at the branch, it is the same trench.
-    run(&mut s, "element_set", json!({"id": a, "params": {"end": [5, 0]}}));
+    run(&mut s, "element_set", json!({"id": a, "params": {"end": [5, 0]}, "joined": false}));
     let rest = pipe(&mut s, [5.0, 0.0], [10.0, 0.0], -0.85);
     run(&mut s, "element_set", json!({"id": t, "params": {"pipes": [a, b, c, rest]}}));
     let g = figures(&mut s, t);

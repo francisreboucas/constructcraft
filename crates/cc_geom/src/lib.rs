@@ -13,6 +13,7 @@ pub mod buried;
 mod cap_rebar;
 pub mod clash;
 pub mod component;
+pub mod component_memo;
 pub mod connection;
 pub mod coplanar;
 pub mod csg;

@@ -100,6 +100,7 @@ pub fn element(state: &mut AppState, id: ElementId, key: Option<u64>, f: impl Fn
         comments: (new.comments != old.comments).then_some(new.comments),
         params: (new.kind != old.kind).then(|| cc_engine::element_params_patch(&old.kind, &new.kind)),
         parameters: (new.params != old.params).then(|| params_diff(&old.params, &new.params)),
+        joined: true,
     };
     run(state, key, command)
 }

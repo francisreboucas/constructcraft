@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **Components turned in space** (#830): a component can point any way, its connectors with it: *Shift + Space* tips it over 90° while placing it or selected, *Tilt* and *Tilt toward* are in its properties, and `component_place` and `elements_rotate` take an `axis`. A valve or another part with two opposite connectors clicked on a pipe takes the pipe's direction, risers and sloped pipes too (`along_pipe`).
+- **Saddles** (#833): a pipe series can sell saddles (`saddle` rows in its file: pipe size, outlet, collar width and outlet height). A small branch then takes one instead of a tee, up to a share of the pipe's diameter set in the Pipe Catalog (`saddle_percent` of `pipe_series_set`) or as each branch chooses (*Outlet at start/end*, `pipe_outlet_set`). The pipe is not cut, the takeoff counts one saddle, and a reducer or an adapter to another series can follow its outlet.
+- `mep_connect` says **why** a fixture or a device was left unconnected (#834), and the app shows it.
 - **Watched folder** (#510): macros that other programs drop in a folder chosen in the preferences run in the open project, the oldest first, each as one undo step, and move to `done` or `failed` with their result; `ccad watch <folder>` does the same without the app.
 - **Actions of single pieces and a table of attributes** (#637): an action can belong to one piece of a component, which a click with *Interact* runs, and *Component Attributes*, in the component editor, lists the values, conditions, materials and clicks of all the pieces in one table.
 - **Editing finished pieces in the component editor** (#716): a picked piece is stretched by handles on its faces, dragged, and moved, copied or mirrored by tools; each view can be wireframe, hidden line or shaded, and a section at a reference plane (`component_piece_move`, `component_piece_mirror`, `component_piece_stretch`).
@@ -32,6 +35,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Moving a pipe, a conduit or a cable tray **takes the ones joined to it along** (#831), stretching or sliding them, in one undo step. Hold **Alt** when dropping, or pass `joined: false`, to move it alone.
+- The **Pipe tool** works from the pipe under the pointer (#840, #839): it snaps to the pipe's axis and to connectors, takes the system and the elevation of the first one clicked and the system of the last, and adds the vertical run to a connector at another height. Ends that stop on the outline of a pipe join its axis, in `pipe_create` too.
+- An edit in a model with **detailed components** no longer works all of them out again (#829, #841): only the changed ones are rebuilt and tessellated. Placing 40 valves of an imported file took 33 s and takes 3.
 - Floor plans of a new project show the **elevation markers** before anything is built, around a 10 × 8 m area or the grids, so the elevations open from the plan at once (#482). Zoom to fit frames them while there is no model, and the model alone afterwards, as before.
 - **DXF export** (#766) writes circles and arcs as `CIRCLE` and `ARC` (or as bulges in an outline) instead of short lines, closed outlines as closed `POLYLINE`s, and four-sided fills as one `SOLID` without a diagonal. The dimensions of a view are `DIMENSION` entities with a dimension style per type, which other programs can edit; they measure in the project's length unit (`DIMLFAC`) while the drawing stays in millimeters.
 - A view's **categories and filters** (visibility and overrides) apply to what it shows of linked models too (#793): beams turned off in a plan go in the links as well.
@@ -39,6 +45,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A **branch larger than the pipe** it leaves (#832) is matched to a tee with reducers on the run instead of being reported missing.
+- **STEP fittings** (#835): a socket gives one port, at its mouth, also when it has a chamfer.
+- **Tags of pipes side by side** (#836) move along their pipe instead of overlapping.
+- `view_graphics_set` and the filter and phase overrides **refuse unknown names** (#837) instead of ignoring them.
+- Selecting something with a long type name no longer **widens the side panel** (#838).
+- The **Plugins window** scrolls when its content is taller than the screen (#842).
 - Renaming a component's parameter keeps the values placed components have for it.
 - Dimensions and *Measure* snap to the **faces** of an element before its axis (#791), and on the thin side of a board or a wall to its corners instead of the middle of its thickness. The axis of a profile or a pile is still found away from its faces.
 - Linked models and the host model **hide each other by depth** in elevations, sections and 3D views on sheets (#792). Links were drawn over the whole model.

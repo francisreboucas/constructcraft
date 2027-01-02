@@ -141,6 +141,8 @@ Os comandos de arquivo do motor (`project_open`, `project_save`, `ifc_import`, `
 | Esc | Cancelar a operação, sair da ferramenta, limpar a seleção |
 | Backspace | Ao desenhar uma sequência de paredes, vigas, tubos, eletrodutos, eletrocalhas ou condutores de SPDA: desfaz o último segmento e continua do início dele (Ctrl+Z também; Ctrl+Y o refaz); o último ponto de um guarda-corpo |
 | Espaço | Girar ou inverter a seleção ou o elemento sendo posicionado (componentes, pilares, escadas e rampas giram 90° em torno do ponto de inserção, o meio do pé da escada ou rampa); com paredes selecionadas, invertê-las (trocar os lados externo e interno); desenhando uma parede, inverter o lado das próximas paredes |
+| Shift + Espaço | Tombar 90° os componentes selecionados, ou o que está sendo inserido, em torno do seu eixo X; os conectores giram junto |
+| Alt ao soltar tubos | Mover tubos, eletrodutos e eletrocalhas sozinhos, sem os que estão ligados a eles |
 | Setas | Nas vistas 2D, deslocam a seleção um pouco ao longo da tela, menos quanto mais próximo o zoom (Shift: dez vezes mais). Nas vistas 3D movem a câmera |
 
 **Criar semelhante** (CS, também em *Modificar → Área de transferência*) inicia a ferramenta que desenha o elemento selecionado, com o seu tipo: a ferramenta de parede de uma parede, a de porta de uma porta, o esboço de um piso, a de cota no seu modo (alinhada, linear, angular…), a de linha de detalhe no seu estilo de linha. Vários elementos selecionados funcionam quando são todos de um mesmo tipo; a seleção é limpa.

@@ -9,7 +9,7 @@ Every command runs the same way from the desktop app, `ccad run` / `ccad script`
 - **Project and files**: [`project_new`](#project_new), [`project_open`](#project_open), [`project_save`](#project_save), [`project_template_save`](#project_template_save), [`project_info`](#project_info), [`project_info_set`](#project_info_set), [`site_get`](#site_get), [`site_set`](#site_set), [`site_context_import`](#site_context_import), [`undo`](#undo), [`redo`](#redo), [`units_get`](#units_get), [`units_set`](#units_set), [`language_set`](#language_set), [`ifc_import`](#ifc_import), [`skp_import`](#skp_import), [`skp_component_load`](#skp_component_load), [`obj_import`](#obj_import), [`gltf_import`](#gltf_import), [`gltf_component_load`](#gltf_component_load), [`step_component_load`](#step_component_load), [`ifc_export`](#ifc_export), [`gltf_export`](#gltf_export), [`sheet_export`](#sheet_export), [`view_export`](#view_export), [`view_render`](#view_render), [`schedule_export_csv`](#schedule_export_csv), [`component_load`](#component_load), [`component_library_list`](#component_library_list), [`component_save`](#component_save), [`cad_import`](#cad_import), [`cad_links`](#cad_links), [`cad_reload`](#cad_reload), [`image_import`](#image_import), [`cad_layers`](#cad_layers), [`cad_layers_set`](#cad_layers_set), [`cad_explode`](#cad_explode)
 - **Queries**: [`categories_list`](#categories_list), [`levels_list`](#levels_list), [`types_list`](#types_list), [`type_get`](#type_get), [`elements_list`](#elements_list), [`element_get`](#element_get), [`groups_list`](#groups_list), [`measure`](#measure), [`views_list`](#views_list), [`view_get`](#view_get), [`materials_list`](#materials_list), [`material_get`](#material_get), [`schedule_table`](#schedule_table)
 - **Creating elements**: [`wall_create`](#wall_create), [`walls_create`](#walls_create), [`wall_fillet`](#wall_fillet), [`curtain_type_create`](#curtain_type_create), [`curtain_get`](#curtain_get), [`curtain_grid_set`](#curtain_grid_set), [`curtain_panel_set`](#curtain_panel_set), [`door_create`](#door_create), [`door_type_create`](#door_type_create), [`window_create`](#window_create), [`niche_type_create`](#niche_type_create), [`niche_create`](#niche_create), [`wall_opening_type_create`](#wall_opening_type_create), [`wall_opening_create`](#wall_opening_create), [`wall_opening_set`](#wall_opening_set), [`floor_create`](#floor_create), [`floor_opening_add`](#floor_opening_add), [`floor_opening_remove`](#floor_opening_remove), [`ceiling_create`](#ceiling_create), [`roof_create`](#roof_create), [`roof_edge_set`](#roof_edge_set), [`roof_join`](#roof_join), [`roof_unjoin`](#roof_unjoin), [`roof_opening_remove`](#roof_opening_remove), [`room_create`](#room_create), [`room_separator_create`](#room_separator_create), [`area_schemes_list`](#area_schemes_list), [`area_scheme_create`](#area_scheme_create), [`area_scheme_set`](#area_scheme_set), [`area_scheme_delete`](#area_scheme_delete), [`area_plan_create`](#area_plan_create), [`area_legend_set`](#area_legend_set), [`area_boundary_create`](#area_boundary_create), [`area_create`](#area_create), [`grid_create`](#grid_create), [`grid_from_walls`](#grid_from_walls), [`column_create`](#column_create), [`beam_create`](#beam_create), [`columns_at_grids`](#columns_at_grids), [`beams_on_grids`](#beams_on_grids), [`beams_between_columns`](#beams_between_columns), [`grid_frame_create`](#grid_frame_create), [`slab_join_supports`](#slab_join_supports), [`structure_number`](#structure_number), [`brace_create`](#brace_create), [`braces_between_columns`](#braces_between_columns), [`truss_create`](#truss_create), [`bracing_create`](#bracing_create), [`rebar_create`](#rebar_create), [`rebar_typical`](#rebar_typical), [`rebar_copy`](#rebar_copy), [`wall_rebar_create`](#wall_rebar_create), [`slab_rebar_create`](#slab_rebar_create), [`strip_rebar_create`](#strip_rebar_create), [`pad_rebar_create`](#pad_rebar_create), [`pile_cap_rebar_create`](#pile_cap_rebar_create), [`pile_rebar_create`](#pile_rebar_create), [`bar_marks_list`](#bar_marks_list), [`bar_marks_update`](#bar_marks_update), [`bar_marks_renumber`](#bar_marks_renumber), [`bar_marking_set`](#bar_marking_set), [`bar_length_check`](#bar_length_check), [`bending_schedule_create`](#bending_schedule_create), [`room_finishing_schedule_create`](#room_finishing_schedule_create), [`bar_tag_create`](#bar_tag_create), [`connections_create`](#connections_create), [`analytical_model`](#analytical_model), [`analytical_export`](#analytical_export), [`footing_create`](#footing_create), [`strip_footing_create`](#strip_footing_create), [`foundation_slab_create`](#foundation_slab_create), [`footings_under_columns`](#footings_under_columns), [`strip_footings_under_walls`](#strip_footings_under_walls), [`pile_type_create`](#pile_type_create), [`pile_create`](#pile_create), [`pile_cap_type_create`](#pile_cap_type_create), [`pile_cap_create`](#pile_cap_create), [`pile_caps_under_columns`](#pile_caps_under_columns), [`tie_beams_create`](#tie_beams_create), [`stair_create`](#stair_create), [`stair_check`](#stair_check), [`stair_railings_add`](#stair_railings_add), [`railing_host_set`](#railing_host_set), [`ramp_create`](#ramp_create), [`ramp_check`](#ramp_check), [`roof_check`](#roof_check), [`mass_create`](#mass_create), [`sketch_get`](#sketch_get), [`sketch_set`](#sketch_set), [`mass_floors_set`](#mass_floors_set), [`mass_floors`](#mass_floors), [`mass_type_create`](#mass_type_create), [`sweep_create`](#sweep_create), [`wall_sweep_create`](#wall_sweep_create), [`sweep_type_create`](#sweep_type_create), [`sweep_profile_set`](#sweep_profile_set), [`shaft_create`](#shaft_create), [`interior_elevations_create`](#interior_elevations_create), [`interior_elevation_faces_set`](#interior_elevation_faces_set), [`interior_elevation_mode_set`](#interior_elevation_mode_set), [`shaft_type_create`](#shaft_type_create), [`topography_create`](#topography_create), [`topography_points_set`](#topography_points_set), [`topography_type_create`](#topography_type_create), [`pad_create`](#pad_create), [`pad_type_create`](#pad_type_create), [`property_line_create`](#property_line_create), [`property_line_set`](#property_line_set), [`property_line_get`](#property_line_get), [`property_line_type_create`](#property_line_type_create), [`mass_face_move`](#mass_face_move), [`mass_walls_create`](#mass_walls_create), [`mass_slabs_create`](#mass_slabs_create), [`mass_roof_create`](#mass_roof_create), [`ramp_type_create`](#ramp_type_create), [`railing_create`](#railing_create), [`component_place`](#component_place)
-- **Building services**: [`pipe_create`](#pipe_create), [`pipe_bury`](#pipe_bury), [`pipe_supports_create`](#pipe_supports_create), [`pipe_series_supports_set`](#pipe_series_supports_set), [`trench_create`](#trench_create), [`trench_type_create`](#trench_type_create), [`trench_takeoff`](#trench_takeoff), [`conduit_create`](#conduit_create), [`cable_tray_create`](#cable_tray_create), [`cable_tray_type_create`](#cable_tray_type_create), [`valve_place`](#valve_place), [`valve_type_create`](#valve_type_create), [`device_type_create`](#device_type_create), [`lps_conductor_create`](#lps_conductor_create), [`lps_conductor_type_create`](#lps_conductor_type_create), [`earth_ring_create`](#earth_ring_create), [`air_terminal_place`](#air_terminal_place), [`earth_electrode_place`](#earth_electrode_place), [`lps_check`](#lps_check), [`rack_place`](#rack_place), [`data_outlet_place`](#data_outlet_place), [`cabling_list`](#cabling_list), [`systems_list`](#systems_list), [`system_create`](#system_create), [`system_set`](#system_set), [`system_delete`](#system_delete), [`system_assign`](#system_assign), [`circuit_loads`](#circuit_loads), [`mep_fittings`](#mep_fittings), [`mep_connect`](#mep_connect), [`mep_sizing`](#mep_sizing), [`pipe_hydraulics`](#pipe_hydraulics), [`pipe_hydraulics_apply`](#pipe_hydraulics_apply), [`pipe_network_places`](#pipe_network_places), [`mep_size_apply`](#mep_size_apply), [`pipe_catalog`](#pipe_catalog), [`pipe_series_list`](#pipe_series_list), [`pipe_series_get`](#pipe_series_get), [`pipe_series_import`](#pipe_series_import), [`pipe_series_export`](#pipe_series_export), [`pipe_series_delete`](#pipe_series_delete), [`pipe_series_set`](#pipe_series_set), [`pipe_transition_set`](#pipe_transition_set), [`pipe_transition_delete`](#pipe_transition_delete), [`pipe_takeoff`](#pipe_takeoff), [`pipe_takeoff_export`](#pipe_takeoff_export), [`pipe_type_create`](#pipe_type_create)
+- **Building services**: [`pipe_create`](#pipe_create), [`pipe_bury`](#pipe_bury), [`pipe_supports_create`](#pipe_supports_create), [`pipe_series_supports_set`](#pipe_series_supports_set), [`trench_create`](#trench_create), [`trench_type_create`](#trench_type_create), [`trench_takeoff`](#trench_takeoff), [`conduit_create`](#conduit_create), [`cable_tray_create`](#cable_tray_create), [`cable_tray_type_create`](#cable_tray_type_create), [`valve_place`](#valve_place), [`valve_type_create`](#valve_type_create), [`device_type_create`](#device_type_create), [`lps_conductor_create`](#lps_conductor_create), [`lps_conductor_type_create`](#lps_conductor_type_create), [`earth_ring_create`](#earth_ring_create), [`air_terminal_place`](#air_terminal_place), [`earth_electrode_place`](#earth_electrode_place), [`lps_check`](#lps_check), [`rack_place`](#rack_place), [`data_outlet_place`](#data_outlet_place), [`cabling_list`](#cabling_list), [`systems_list`](#systems_list), [`system_create`](#system_create), [`system_set`](#system_set), [`system_delete`](#system_delete), [`system_assign`](#system_assign), [`circuit_loads`](#circuit_loads), [`mep_fittings`](#mep_fittings), [`mep_connect`](#mep_connect), [`mep_sizing`](#mep_sizing), [`pipe_hydraulics`](#pipe_hydraulics), [`pipe_hydraulics_apply`](#pipe_hydraulics_apply), [`pipe_network_places`](#pipe_network_places), [`mep_size_apply`](#mep_size_apply), [`pipe_catalog`](#pipe_catalog), [`pipe_series_list`](#pipe_series_list), [`pipe_series_get`](#pipe_series_get), [`pipe_series_import`](#pipe_series_import), [`pipe_series_export`](#pipe_series_export), [`pipe_series_delete`](#pipe_series_delete), [`pipe_series_set`](#pipe_series_set), [`pipe_transition_set`](#pipe_transition_set), [`pipe_transition_delete`](#pipe_transition_delete), [`pipe_outlet_set`](#pipe_outlet_set), [`pipe_takeoff`](#pipe_takeoff), [`pipe_takeoff_export`](#pipe_takeoff_export), [`pipe_type_create`](#pipe_type_create)
 - **Room finishes**: [`finish_list`](#finish_list), [`finish_get`](#finish_get), [`finish_create`](#finish_create), [`finish_duplicate`](#finish_duplicate), [`finish_set`](#finish_set), [`finish_delete`](#finish_delete), [`finish_scheme_list`](#finish_scheme_list), [`finish_scheme_create`](#finish_scheme_create), [`finish_scheme_duplicate`](#finish_scheme_duplicate), [`finish_scheme_set`](#finish_scheme_set), [`finish_scheme_delete`](#finish_scheme_delete), [`room_finish_set`](#room_finish_set), [`room_finish_clear`](#room_finish_clear), [`finish_measurement_get`](#finish_measurement_get), [`finish_measurement_set`](#finish_measurement_set), [`finish_index`](#finish_index), [`member_finish_set`](#member_finish_set)
 - **Clash detection**: [`clash_tests_list`](#clash_tests_list), [`clash_test_get`](#clash_test_get), [`clash_test_create`](#clash_test_create), [`clash_test_set`](#clash_test_set), [`clash_test_delete`](#clash_test_delete), [`clash_test_run`](#clash_test_run), [`clash_set`](#clash_set), [`bcf_export`](#bcf_export), [`bcf_read`](#bcf_read)
 - **Linked models**: [`links_list`](#links_list), [`link_add`](#link_add), [`link_set`](#link_set), [`link_remove`](#link_remove), [`link_reload`](#link_reload)
@@ -221,7 +221,7 @@ No parameters.
 
 ### `step_component_load`
 
-*edit* — Load a STEP part (.step or .stp: the solids and surface models of AP203, AP214 and AP242 files, an assembly's parts where it places them) as one component type, ready to place like any component. Its curved faces are tessellated within `tolerance` and scaled from the file's length unit to meters, the file's origin as the insertion point and its Z axis up; each surface color makes a material. Pipe ports are found where a circular hole in a flat face opens into a cylindrical bore of the same diameter, and each gets a connector at its center, facing out of the face (the nearest of the six connector directions), with the bore's diameter; change or remove them with `component_connector_set` and `component_connector_remove`.
+*edit* — Load a STEP part (.step or .stp: the solids and surface models of AP203, AP214 and AP242 files, an assembly's parts where it places them) as one component type, ready to place like any component. Its curved faces are tessellated within `tolerance` and scaled from the file's length unit to meters, the file's origin as the insertion point and its Z axis up; each surface color makes a material. Pipe ports are found where a circular hole in a flat face opens into a cylindrical bore of the same diameter, and each gets a connector at its center, facing out of the face (the nearest of the six connector directions), with the bore's diameter. Of the openings of one axis facing the same way only the outer one counts: a socket gives its mouth, with `socket_depth` the distance to its bottom. Change or remove connectors with `component_connector_set` and `component_connector_remove`.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -1974,17 +1974,19 @@ No parameters.
 |---|---|---|---|
 | `position` | [x, y] | required | Insertion point in plan. |
 | `type` | id or name | required | Component type id or name. |
+| `along_pipe` | integer | optional | A pipe (element id) the component sits on, as a valve or a union does: two of its connectors that face opposite ways (else its X axis) lie along the pipe, risers and sloped pipes too, at the point of the pipe nearest `position` (and `base_offset` on a riser). The pipe is not cut. |
+| `axis` | string or [number, …] | optional | Where the component's Z points: `x`, `y`, `z` (the default: upright), `-z` and so on, or a vector `[x, y, z]`. Its connectors turn with it. |
 | `base_offset` | number | optional | Base above the level, meters (default 0; for devices, their mounting height). |
 | `host` | integer | optional | The wall or ceiling (element id) it holds on to. A component made for walls or ceilings (`component_hosting_set`) finds the one at the point. |
 | `level` | id or name | optional | Level id or name (default: the lowest level). |
-| `rotation` | number | optional | Rotation in plan, degrees. |
+| `rotation` | number | optional | Rotation in plan, degrees (about its own Z with `axis`, about the pipe with `along_pipe`). |
 | `system` | id or name | optional | Circuit or system id, name or code to connect it to. |
 
 ## Building services
 
 ### `pipe_create`
 
-*edit* — Create a pipe from `start` to `end` (or a vertical riser at `start` up or down to `end_offset`), in a plumbing system. Its center line starts `offset` above the level (default: where it starts on a pipe of its system, such as the end of a run or a riser; else 0.60 m for supply and vent pipes, -0.30 m for drains; 2'-0" and -1'-0" in imperial projects). Drains fall along the flow by `slope` (percent; default 2 % up to 75 mm, 1 % above; in imperial projects 1/4" per foot up to 3", 1/8" above); other pipes are level unless `end_offset` or `slope` says otherwise.
+*edit* — Create a pipe from `start` to `end` (or a vertical riser at `start` up or down to `end_offset`), in a plumbing system. Its center line starts `offset` above the level (default: where it starts on a pipe of its system, such as the end of a run or a riser; else 0.60 m for supply and vent pipes, -0.30 m for drains; 2'-0" and -1'-0" in imperial projects). Drains fall along the flow by `slope` (percent; default 2 % up to 75 mm, 1 % above; in imperial projects 1/4" per foot up to 3", 1/8" above); other pipes are level unless `end_offset` or `slope` says otherwise. An end that stops inside the body of another pipe of its system, at its height, is moved onto that pipe's axis, where the two join.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2318,7 +2320,7 @@ No parameters.
 
 ### `mep_connect`
 
-*edit* — Connect plumbing fixtures and electrical devices to the nearest pipe or conduit of their level (or riser of another floor passing through it). A fixture gets a branch to the nearest sanitary drain (falling towards it, with a drop from the floor), and to the nearest cold (and, when it takes it, hot) water pipe; a device gets a conduit to the nearest conduit, with a drop from its mounting height, carrying its circuit. A component with connectors gets a branch from each connector to the nearest run of a system of the connector's kind, from the connector's position and of its diameter (leaving vertically or horizontally as the connector points). Branches end on the runs, which forms tees. `system` connects only to that system or circuit.
+*edit* — Connect plumbing fixtures and electrical devices to the nearest pipe or conduit of their level (or riser of another floor passing through it). A fixture gets a branch to the nearest sanitary drain (falling towards it, with a drop from the floor), and to the nearest cold (and, when it takes it, hot) water pipe; a device gets a conduit to the nearest conduit, with a drop from its mounting height, carrying its circuit. A component with connectors gets a branch from each connector to the nearest run of a system of the connector's kind, from the connector's position and of its diameter (leaving vertically or horizontally as the connector points). Branches end on the runs, which forms tees. `system` connects only to that system or circuit. When no pipe of a fitting system is there, a connector joins the nearest pipe without a system. `skipped` counts the elements left unconnected and `reasons` tells why: for each `element`, a `code` (`no_system`: the pipes there have no system; `no_run`: no pipe or conduit of a fitting system on the level; `own_conductors`: lightning protection; `no_connector`) and a `message`.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
@@ -2434,6 +2436,7 @@ No parameters.
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `series` | id or name | required | The series' id, code or name. |
+| `saddle_percent` | number | optional | The largest branch taken with a saddle where the series sells one, as a percentage of the outside diameter of the pipe it is on (0 to 100; 50 when the series gives none). Larger ones take a tee, and a saddle only where no tee is sold. |
 | `sizes` | object | optional | Stock lengths of single sizes, meters, by the size's label (0 goes back to the series'). |
 | `stock_length` | number | optional | Stock length of every size without one of its own, meters (0.1 to 1000; 0 for none). |
 | `waste_percent` | number | optional | Percentage added to the number of bars for waste (0 to 100). |
@@ -2458,6 +2461,16 @@ No parameters.
 |---|---|---|---|
 | `series` | id or name | required | The series that has the transition: its id, code or name. |
 | `to` | id or name | required | The code of the series it goes to (or its id or name, when the project has it). |
+
+### `pipe_outlet_set`
+
+*edit* — Choose what joins branches to the middle of the pipe they end on: a tee, which cuts that pipe, or a saddle, a collar on the drilled pipe. By default (`auto`) the rule of the pipe's series decides (`saddle_percent` of `pipe_series_set`). A saddle is used where the series sells one (a fitting row of kind `saddle`) for a branch square to the pipe, else a tee; `mep_fittings` and `pipe_takeoff` list what is used.
+
+| Parameter | Type | | Description |
+|---|---|---|---|
+| `fitting` | string | required | `auto`, `tee` or `saddle`. |
+| `pipes` | [id, …] | required | The branches: pipe ids. |
+| `end` | string | optional | Only at this end of the branches, `start` or `end` (default: both). |
 
 ### `pipe_takeoff`
 
@@ -2852,12 +2865,13 @@ No parameters.
 
 ### `elements_move`
 
-*edit* — Move elements by `delta` (walls take their doors and windows, pipes their valves; doors and windows alone slide along their wall, valves alone along their pipe, to the point moved projected onto it).
+*edit* — Move elements by `delta` (walls take their doors and windows, pipes their valves; doors and windows alone slide along their wall, valves alone along their pipe, to the point moved projected onto it). The runs joined to a pipe, conduit, tray or component that moves follow it (see `joined`).
 
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `delta` | [x, y] | required | Displacement `[dx, dy]` in meters. |
 | `ids` | [id, …] | required | Element ids. |
+| `joined` | boolean | optional | Whether the pipes, conduits, cable trays and lightning conductors joined to what moves follow it, getting longer or shorter so their fittings stay (default true; `false` moves the elements alone). |
 
 ### `elements_nudge`
 
@@ -2868,6 +2882,7 @@ No parameters.
 | `delta` | [x, y] | required | Displacement `[right, up]` in the view's coordinates, meters. |
 | `ids` | [id, …] | required | Element ids. |
 | `view` | id or name | required | The 2D view (id or name) the directions are of. |
+| `joined` | boolean | optional | Whether the pipes, conduits, cable trays and lightning conductors joined to what moves in plan follow it, getting longer or shorter so their fittings stay (default true; `false` moves the elements alone). |
 
 ### `elements_copy`
 
@@ -2887,6 +2902,7 @@ No parameters.
 |---|---|---|---|
 | `angle` | number | required | Angle in degrees, counter-clockwise. |
 | `ids` | [id, …] | required | Element ids. |
+| `axis` | string or [number, …] | optional | The axis they turn about: `z` (the default, in plan), or `x`, `y` or a vector `[x, y, z]` to tilt components in space, each about its own insertion point (without `center` or `copy`). |
 | `center` | [x, y] | optional | Center of rotation (default: the center of the elements' extents). |
 | `copy` | boolean | optional | Rotate copies, keeping the originals. |
 
@@ -3153,14 +3169,14 @@ No parameters.
 
 ### `element_move_end`
 
-*edit* — Move one end of a wall, beam or grid. The ends of walls joined there follow, unless `joined` is false.
+*edit* — Move one end of a wall, beam, grid, pipe, conduit or cable tray. The ends of walls and of runs joined there follow, unless `joined` is false.
 
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `end` | string | required | `start` or `end`. |
 | `id` | integer | required | Element id. |
 | `point` | [x, y] | required | New position of that end. |
-| `joined` | boolean | optional | Whether the ends of walls joined with that end move with it (default true). |
+| `joined` | boolean | optional | Whether the ends of walls and runs joined with that end move with it (default true). |
 
 ### `grids_align_ends`
 
@@ -3180,6 +3196,7 @@ No parameters.
 |---|---|---|---|
 | `id` | integer | required | Element id. |
 | `comments` | string | optional | New comments. |
+| `joined` | boolean | optional | Whether the runs joined to an end of a pipe, conduit, cable tray or lightning conductor, or to a connector of a component, follow it in plan when `params` moves it (default true). |
 | `level` | id or name | optional | New level id or name. |
 | `mark` | string | optional | New mark. |
 | `parameters` | object | optional | Values of project parameters to change, by parameter name or id (`null` removes a value; see `parameters_list`): text, a whole number, a number (meters, m², m³ or degrees for measures) or true/false. |
@@ -5055,7 +5072,7 @@ No parameters.
 | `category` | string | required | Category (`wall`, `door`, `room`, `dimension`…, `sectionmark`, `elevationmark`, `calloutmark`). |
 | `layers` | JSON | optional | The cut lines of the category's layers by function (its subcategories; walls, floors and roofs), merged like `overrides`: `{"structure": {"weight": 0.7}, "finish": {"color": [128, 128, 128], "weight": 0.18}}`, with `substrate`, `insulation` and `membrane` too; a layer line takes them over the category's lines, under the element's own, filters and phase. |
 | `lines` | JSON | optional | The category's other subcategories (model categories), merged like `overrides`: its `detail` lines (fine ones: door swings, glass, treads, edges of pieces), `hidden` lines (dashed: above the cut plane or hidden) and `center` lines: `{"detail": {"weight": 0.09}, "hidden": {"color": [150, 150, 150]}}`. What they do not set follows the category's projection lines; the element's own overrides, filters and phase go over them. |
-| `overrides` | JSON | optional | Overrides to merge. |
+| `overrides` | JSON | optional | Overrides to merge: `projection_lines` and `cut_lines` (each `color` as `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone` and `transparency` (0 to 1); other names are refused. |
 | `reset` | boolean | optional | Clear the category's overrides (and its subcategories') before merging. |
 | `template` | id or name | optional | Or a view template id or name. |
 | `view` | id or name | optional | View id or name. |
@@ -5080,7 +5097,7 @@ No parameters.
 |---|---|---|---|
 | `ids` | [id, …] | required | Element ids. |
 | `view` | id or name | required | View id or name. |
-| `overrides` | JSON | optional | Overrides to merge (see `view_graphics_get`). |
+| `overrides` | JSON | optional | Overrides to merge (see `view_graphics_get`): `projection_lines` and `cut_lines` (each `color` as `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone` and `transparency` (0 to 1); other names are refused. |
 | `reset` | boolean | optional | Clear the elements' overrides before merging. |
 
 ### `element_hide_in_view`
@@ -5147,7 +5164,7 @@ No parameters.
 |---|---|---|---|
 | `filter` | id or name | required | Filter id or name. |
 | `index` | integer | optional | Position in the view's filter list (0 = first). |
-| `overrides` | JSON | optional | Overrides of the matching elements (see `view_graphics_get`). |
+| `overrides` | JSON | optional | Overrides of the matching elements (see `view_graphics_get`): `projection_lines` and `cut_lines` (each `color` as `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone` and `transparency` (0 to 1); other names are refused. |
 | `template` | id or name | optional | Or a view template id or name. |
 | `view` | id or name | optional | View id or name. |
 | `visible` | boolean | optional | Show (default) or hide the matching elements. |
@@ -5160,7 +5177,7 @@ No parameters.
 |---|---|---|---|
 | `filter` | id or name | required | Filter id or name. |
 | `enabled` | boolean | optional | Apply the filter (`false` keeps it listed without effect). |
-| `overrides` | JSON | optional | Overrides to merge (see `view_graphics_get`). |
+| `overrides` | JSON | optional | Overrides to merge (see `view_graphics_get`): `projection_lines` and `cut_lines` (each `color` as `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone` and `transparency` (0 to 1); other names are refused. |
 | `reset` | boolean | optional | Clear the overrides before merging. |
 | `template` | id or name | optional | Or a view template id or name. |
 | `view` | id or name | optional | View id or name. |
@@ -5396,7 +5413,7 @@ No parameters.
 | Parameter | Type | | Description |
 |---|---|---|---|
 | `status` | string | required | `existing`, `demolished`, `new` or `temporary`. |
-| `overrides` | JSON | optional | Overrides to merge. |
+| `overrides` | JSON | optional | Overrides to merge: `projection_lines` and `cut_lines` (each `color` as `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone` and `transparency` (0 to 1); other names are refused. |
 | `reset` | boolean | optional | Clear the status overrides before merging. |
 
 ## Design options

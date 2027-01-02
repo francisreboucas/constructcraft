@@ -141,6 +141,8 @@ The engine's file commands (`project_open`, `project_save`, `ifc_import`, `ifc_e
 | Esc | Cancel the operation, leave the tool, clear the selection |
 | Backspace | While drawing a chain of walls, beams, pipes, conduits, cable trays or lightning conductors: take back the last segment and go on from its start (Ctrl+Z too; Ctrl+Y puts it back); a railing's last point |
 | Space | Rotate or flip the selection or the element being placed (components, columns, stairs and ramps turn 90° about their insertion point, the middle of the foot of a stair or ramp); with walls selected, flip them (swap their exterior and interior sides); while drawing a wall, flip the side of the walls drawn next |
+| Shift + Space | Tip the selected components, or the one being placed, over 90° about their own X axis; connectors turn with them |
+| Alt while dropping pipes | Move pipes, conduits and cable trays alone, without the ones joined to them |
 | Arrow keys | In 2D views, nudge the selection: a small move along the screen, shorter the closer the view is zoomed in (Shift: ten times as far). In 3D views they move the camera |
 
 **Create Similar** (CS, also *Modify → Clipboard*) starts the tool that draws the selected element, with its type: a wall's wall tool, a door's door tool, a floor's sketch, a dimension's tool in its mode (aligned, linear, angular…), a detail line's tool in its line style. Several elements selected work when they are all of one type; the selection is cleared.

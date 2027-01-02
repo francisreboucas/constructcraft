@@ -49,6 +49,39 @@ impl ScaleArg {
     }
 }
 
+/// A direction in space: `x`, `y` or `z` (with a `-` before it for the
+/// opposite), or a vector `[x, y, z]` of any length.
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum Axis {
+    Name(String),
+    Vector([f64; 3]),
+}
+
+impl Axis {
+    /// The unit vector it stands for.
+    pub fn unit(&self) -> Result<glam::DVec3> {
+        let v = match self {
+            Axis::Name(name) => {
+                let lower = name.trim().to_ascii_lowercase();
+                let (sign, letter) = match lower.strip_prefix('-') {
+                    Some(rest) => (-1.0, rest),
+                    None => (1.0, lower.strip_prefix('+').unwrap_or(&lower)),
+                };
+                let v = match letter {
+                    "x" => glam::DVec3::X,
+                    "y" => glam::DVec3::Y,
+                    "z" => glam::DVec3::Z,
+                    _ => return Err(EngineError::invalid(format!("unknown axis `{name}` (x, y, z or a vector)"))),
+                };
+                v * sign
+            }
+            Axis::Vector(v) => glam::DVec3::from_array(*v),
+        };
+        v.try_normalize().ok_or_else(|| EngineError::invalid("the axis must be a finite vector that is not zero"))
+    }
+}
+
 /// A point in plan, `[x, y]` in meters.
 pub type Point = [f64; 2];
 

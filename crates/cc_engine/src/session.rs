@@ -283,7 +283,9 @@ impl Session {
         if self.geom_revision == Some(rev) {
             return false;
         }
-        self.geom = ModelGeometry::build(&self.doc.project);
+        // Should the build fail halfway, there is no geometry left to trust.
+        self.geom_revision = None;
+        self.geom = ModelGeometry::rebuild(&self.doc.project, std::mem::take(&mut self.geom));
         self.geom.links = self.load_links();
         self.geom_revision = Some(rev);
         self.phase_geoms.retain(|_, (r, _)| *r == rev);

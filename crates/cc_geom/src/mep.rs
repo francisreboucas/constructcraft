@@ -406,7 +406,13 @@ pub fn pipe_pieces(
     let mut on: std::collections::BTreeMap<ElementId, Vec<(f64, f64, f64)>> = Default::default();
     for f in net.fittings.iter().filter(|f| f.category == cc_core::Category::Pipe) {
         let laying = f.catalog.as_ref().filter(|m| !m.is_missing()).map(|m| m.laying.as_slice()).unwrap_or_default();
+        // A saddle does not cut the pipe it is on, which is there twice.
+        let saddle = f.catalog.as_ref().is_some_and(|m| m.saddle);
+        let whole = |run: &ElementId| saddle && f.branch_runs.iter().filter(|r| *r == run).count() > 1;
         for (i, (run, (dir, _))) in f.branch_runs.iter().zip(&f.branches).enumerate() {
+            if whole(run) {
+                continue;
+            }
             let Some(g) = segments.get(run) else { continue };
             let Some(u) = (g.b - g.a).try_normalize() else { continue };
             let at = (f.point - g.a).dot(u);

@@ -4640,17 +4640,20 @@ fn plugin_settings_are_saved_and_used() {
         h.get_by_label(height).type_text(text);
         h.run();
     };
+    // The dialog's Save, after the quick access toolbar's; the details scroll to it.
+    let save = |h: &mut Harness<'static, AppState>| {
+        h.get_all_by_label(&t!("plug-settings-save")).last().unwrap().scroll_to_me();
+        h.run();
+        h.get_all_by_label(&t!("plug-settings-save")).last().unwrap().click();
+        h.run();
+    };
     retype(&mut harness, "3,5 m");
-    // The dialog's Save, after the quick access toolbar's.
-    harness.get_all_by_label(&t!("plug-settings-save")).last().unwrap().click();
-    harness.run();
+    save(&mut harness);
     let stored = |folder: &std::path::Path| cc_plugins::store::read_settings(folder, "quick_rooms");
     assert_eq!(serde_json::Value::Object(stored(&folder)), serde_json::json!({"default_height": 3.5}));
     // Below the minimum: shown as invalid, and the stored value stays.
     retype(&mut harness, "1 m");
-    // The dialog's Save, after the quick access toolbar's.
-    harness.get_all_by_label(&t!("plug-settings-save")).last().unwrap().click();
-    harness.run();
+    save(&mut harness);
     assert_eq!(serde_json::Value::Object(stored(&folder)), serde_json::json!({"default_height": 3.5}));
     // The plugin was loaded again with the setting: a room without a height uses it.
     let out = harness
@@ -4668,11 +4671,15 @@ fn plugin_settings_are_saved_and_used() {
         .execute("plugin_data_get", serde_json::json!({"plugin": "quick_rooms", "element": room}))
         .unwrap();
     assert_eq!(data, serde_json::json!({"width": 4, "depth": 3}), "the size kept on the room");
+    harness.get_by_role_and_label(Role::Button, &t!("plug-settings-reset")).scroll_to_me();
+    harness.run();
     harness.get_by_role_and_label(Role::Button, &t!("plug-settings-reset")).click();
     harness.run();
     assert!(stored(&folder).is_empty(), "back to the defaults");
     assert_eq!(harness.get_by_label(height).value().as_deref().map(|v| v.starts_with("2")), Some(true));
     // Turned off, it can still be set, and the window says when it applies.
+    harness.get_by_label(&t!("plug-enabled")).scroll_to_me();
+    harness.run();
     harness.get_by_label(&t!("plug-enabled")).click();
     harness.run();
     assert!(harness.query_by_label(height).is_some());
@@ -4863,6 +4870,146 @@ fn the_pipe_tool_joins_runs_at_other_elevations_with_vertical_runs() {
             && f.point.truncate().distance(glam::dvec2(34.0, 2.0)) < 0.02
     });
     assert!(tee, "{:?}", geom.mep.fittings);
+}
+
+/// The pipe tool takes the elevation and the system of the pipe it starts
+/// on, and ends on the axis of the pipe under the pointer, not on its
+/// outline (issues #839 and #840).
+#[test]
+fn the_pipe_tool_takes_the_system_elevation_and_axis_of_the_pipe_clicked() {
+    let mut state = sample_state();
+    let level = state.project().levels.first().map(|l| l.id).unwrap();
+    let plan = state.project().views.values().find(|v| v.is_plan() && v.level() == Some(level)).unwrap().id;
+    state.active_view = Some(plan);
+    let system = state.session.execute("system_create", serde_json::json!({"kind": "cold_water"})).unwrap()["id"]
+        .as_u64()
+        .unwrap();
+    let args = serde_json::json!({"series": "EU-PVCU-1452-PN10", "size": "d75"});
+    let type_id = state.session.execute("pipe_type_create", args).unwrap()["id"].as_u64().unwrap();
+    for y in [2.0, 6.0] {
+        let args = serde_json::json!({
+            "start": [32.0, y], "end": [36.0, y], "offset": 0.5, "system": system, "type": type_id,
+        });
+        state.session.execute("pipe_create", args).unwrap();
+    }
+    state.tool = crate::tools::Tool::Pipe { type_id: cc_core::ElementTypeId(type_id) };
+    state.mep.system = None;
+    state.mep.offset = Some(0.0);
+    let mut harness = pick_harness(state);
+    harness.run();
+    click_plan(&mut harness, [33.0, 2.0]);
+    assert_eq!(harness.state().mep.system, Some(cc_core::SystemId(system)));
+    assert_eq!(harness.state().mep.offset, Some(0.5), "the options bar shows it");
+    // The near side of the other pipe.
+    click_plan(&mut harness, [33.0, 5.965]);
+    let runs = pipe_runs(harness.state());
+    assert_eq!(runs.len(), 3, "{runs:?}");
+    assert!(runs.contains(&([3300, 200], [3300, 600], 50, 50)), "{runs:?}");
+    let tees = harness.state().session.geom().mep.fittings.iter();
+    let tees = tees.filter(|f| matches!(f.kind, cc_geom::mep_net::FittingKind::Tee)).count();
+    assert_eq!(tees, 2);
+}
+
+/// Shift+Space turns the next component on its side, and one with opposite
+/// connectors takes the direction of the pipe clicked (issue #830).
+#[test]
+fn a_component_is_placed_tilted_or_along_a_pipe() {
+    let mut state = sample_state();
+    let level = state.project().levels.first().map(|l| l.id).unwrap();
+    let plan = state.project().views.values().find(|v| v.is_plan() && v.level() == Some(level)).unwrap().id;
+    state.active_view = Some(plan);
+    let mut run = |name: &str, args: serde_json::Value| state.session.execute(name, args).unwrap();
+    let part = run("component_create", serde_json::json!({"name": "Union", "kind": "Plumbing"}));
+    let part = part["type"].as_u64().or(part["id"].as_u64()).unwrap();
+    for (x, direction) in [(-0.1, "left"), (0.1, "right")] {
+        let args = serde_json::json!({"type": part, "x": x, "z": 0.1, "direction": direction});
+        run("component_connector_add", args);
+    }
+    let pipe = run("pipe_type_create", serde_json::json!({"series": "EU-PVCU-1452-PN10", "size": "d75"}));
+    run("pipe_create", serde_json::json!({"start": [33, 2], "end": [33, 6], "offset": 0.5, "type": pipe["id"]}));
+    state.tool = crate::tools::Tool::Component { type_id: cc_core::ElementTypeId(part) };
+    let placed = |state: &AppState| -> Option<cc_core::Component> {
+        let last = state.project().elements.values().filter(|e| e.type_id.0 == part).max_by_key(|e| e.id)?;
+        match &last.kind {
+            cc_core::ElementKind::Component(c) => Some(c.clone()),
+            _ => None,
+        }
+    };
+    let mut harness = pick_harness(state);
+    harness.run();
+    click_plan(&mut harness, [33.0, 4.0]);
+    let c = placed(harness.state()).unwrap();
+    assert!((c.rotation_deg - 90.0).abs() < 1e-6 && c.axis.is_none(), "{c:?}");
+    assert!((c.base_offset - 0.4).abs() < 1e-9, "{c:?}");
+    harness.state_mut().interaction.tilt = 90.0;
+    click_plan(&mut harness, [35.0, 4.0]);
+    let c = placed(harness.state()).unwrap();
+    assert!(c.axis.is_some_and(|a| a.distance(glam::DVec3::NEG_Y) < 1e-9), "{c:?}");
+}
+
+/// Selecting a pipe with a long type name in a language with long button
+/// texts does not widen the side panel (issue #838).
+#[test]
+fn a_selection_does_not_widen_the_side_panel() {
+    let mut state = sample_state();
+    let args = serde_json::json!({"series": "EU-PVCU-1452-PN10", "size": "d75"});
+    let type_id = state.session.execute("pipe_type_create", args).unwrap()["id"].as_u64().unwrap();
+    let args = serde_json::json!({"start": [30.0, 2.0], "end": [36.0, 2.0], "offset": 0.5, "type": type_id});
+    let pipe = state.session.execute("pipe_create", args).unwrap()["id"].as_u64().unwrap();
+    crate::actions::set_language(&mut state, crate::i18n::Language::Fr);
+    let left = std::rc::Rc::new(std::cell::Cell::new(0.0));
+    let seen = left.clone();
+    let mut harness = themed_harness(state, egui::vec2(1200.0, 760.0), egui::Theme::Light, move |ui, state| {
+        crate::side_panels::show(ui, state);
+        seen.set(ui.available_rect_before_wrap().left());
+    });
+    harness.run();
+    let before = left.get();
+    assert!(before > 200.0, "{before}");
+    harness.state_mut().selection = [cc_core::ElementId(pipe)].into_iter().collect();
+    for _ in 0..12 {
+        harness.step();
+    }
+    assert_eq!(left.get(), before);
+    crate::actions::set_language(harness.state_mut(), crate::i18n::Language::PtBr);
+}
+
+/// The Plugins window fits the screen whatever the plugin holds: its details
+/// scroll, and the title and the footer stay in view (issue #842).
+#[test]
+fn the_plugins_window_scrolls_inside_the_screen() {
+    let root = plugins_folder("tall");
+    let commands: String = (0..12)
+        .map(|i| {
+            format!(
+                "ccad.command {{ name = 'c{i}', description = 'A command with a text that says what it does', \
+                 run = function() return 1 end }}\n"
+            )
+        })
+        .collect();
+    std::fs::write(root.join("room_tools").join("main.lua"), commands).unwrap();
+    std::fs::write(
+        root.join("room_tools").join("plugin.toml"),
+        "id = \"room_tools\"\nname = \"Room tools\"\nversion = \"0.3.0\"\napi = 2\n\
+         permissions = [\"files\", \"tools\"]\n\
+         [[tools]]\nid = \"solver\"\nname = \"Solver\"\nexecutables = [\"solver.exe\", \"solver\"]\n",
+    )
+    .unwrap();
+    let mut state = sample_state();
+    state.prefs.plugin_folder = Some(root.clone());
+    crate::plugins_ui::load(&mut state);
+    crate::plugins_ui::open(&mut state);
+    let mut harness = themed_harness(state, egui::vec2(1200.0, 620.0), egui::Theme::Light, |ui, state| {
+        crate::dialogs::show(ui.ctx(), state);
+    });
+    harness.get_by_label_contains("Room tools").click();
+    harness.run();
+    assert!(harness.query_by_label(&t!("plug-enabled")).is_some(), "the details of the plugin show");
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 620.0));
+    let closes: Vec<egui::Rect> = harness.get_all_by_label(&t!("action-close")).map(|n| n.rect()).collect();
+    assert_eq!(closes.len(), 2, "the cross of the title and the button of the footer");
+    assert!(closes.iter().all(|r| screen.contains_rect(*r)), "{closes:?}");
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

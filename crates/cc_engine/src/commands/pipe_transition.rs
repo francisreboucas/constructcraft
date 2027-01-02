@@ -30,7 +30,8 @@ fn other<'a>(p: &'a Project, r: &Ref) -> Result<&'a PipeSeries> {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SizePair {
-    /// The size of `series`: a row's label (`d32`, `25 mm`, `3/4"`…).
+    /// The size of `series`: a row's label (`d32`, `25 mm`, `3/4"`…), or the
+    /// outlet of one of its saddles.
     pub from: String,
     /// The size of `to` it is joined to.
     pub to: String,
@@ -69,6 +70,83 @@ fn known_size(series: &PipeSeries, size: &str) -> Result<String> {
     })
 }
 
+/// A size of `series`, or the outlet of one of its saddles (a thread).
+fn own_size(series: &PipeSeries, size: &str) -> Result<String> {
+    let outlets = series.fittings.iter().filter(|f| f.kind == cc_core::FittingRowKind::Saddle);
+    match outlets.filter_map(|f| f.size2.as_ref()).find(|o| *o == size.trim()) {
+        Some(outlet) => Ok(outlet.clone()),
+        None => known_size(series, size),
+    }
+}
+
+/// Which end of a pipe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PipeEnd {
+    Start,
+    End,
+}
+
+/// What joins a branch to the pipe it ends on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OutletArg {
+    Auto,
+    Tee,
+    Saddle,
+}
+
+/// Choose what joins branches to the middle of the pipe they end on: a tee,
+/// which cuts that pipe, or a saddle, a collar on the drilled pipe. By
+/// default (`auto`) the rule of the pipe's series decides (`saddle_percent`
+/// of `pipe_series_set`). A saddle is used where the series sells one (a
+/// fitting row of kind `saddle`) for a branch square to the pipe, else a tee;
+/// `mep_fittings` and `pipe_takeoff` list what is used.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PipeOutletSet {
+    /// The branches: pipe ids.
+    pub pipes: Vec<u64>,
+    /// `auto`, `tee` or `saddle`.
+    pub fitting: OutletArg,
+    /// Only at this end of the branches, `start` or `end` (default: both).
+    #[serde(default)]
+    pub end: Option<PipeEnd>,
+}
+
+impl Command for PipeOutletSet {
+    const NAME: &'static str = "pipe_outlet_set";
+    const KIND: CommandKind = CommandKind::Edit;
+    fn run(self, s: &mut Session) -> Result<Value> {
+        let ids = refs::elements(s.project(), &self.pipes)?;
+        for id in &ids {
+            if !matches!(s.project().element(*id).map(|e| &e.kind), Some(cc_core::ElementKind::Pipe(_))) {
+                return Err(EngineError::invalid(format!("element {} is not a pipe", id.0)));
+            }
+        }
+        let outlet = match self.fitting {
+            OutletArg::Auto => cc_core::Outlet::Auto,
+            OutletArg::Tee => cc_core::Outlet::Tee,
+            OutletArg::Saddle => cc_core::Outlet::Saddle,
+        };
+        edit(s, t!("tx-pipe-outlet-set"), |e| {
+            for id in &ids {
+                if let Some(run) = e.element_mut(*id).and_then(|x| x.as_segment_mut()) {
+                    let [start, end] = &mut run.outlets;
+                    if self.end != Some(PipeEnd::End) {
+                        *start = outlet;
+                    }
+                    if self.end != Some(PipeEnd::Start) {
+                        *end = outlet;
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        Ok(json!({ "changed": ids.iter().map(|id| id.0).collect::<Vec<_>>() }))
+    }
+}
+
 impl Command for PipeTransitionSet {
     const NAME: &'static str = "pipe_transition_set";
     const KIND: CommandKind = CommandKind::Edit;
@@ -82,7 +160,7 @@ impl Command for PipeTransitionSet {
         }
         let mut sizes = Vec::with_capacity(self.sizes.len());
         for pair in &self.sizes {
-            sizes.push((known_size(series, &pair.from)?, known_size(to, &pair.to)?));
+            sizes.push((own_size(series, &pair.from)?, known_size(to, &pair.to)?));
         }
         let transition = Transition {
             to: to.code.clone(),
