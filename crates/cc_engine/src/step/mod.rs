@@ -28,12 +28,16 @@ const MAX_CHAIN: usize = 12;
 
 /// A pipe port of the part: the center of a circular hole in a flat face
 /// that opens into a cylindrical bore of the same diameter, the face's
-/// outward normal, and the bore's diameter, in meters.
+/// outward normal, and the bore's diameter, in meters. A chamfer between the
+/// face and the bore is passed over.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Port {
     pub center: DVec3,
     pub normal: DVec3,
     pub diameter: f64,
+    /// Depth of the socket, when the bore narrows at a shoulder facing the
+    /// same way further in: how far a pipe goes in.
+    pub socket: Option<f64>,
 }
 
 /// What a STEP file becomes: one component type (in `converted`) and the
@@ -111,6 +115,26 @@ struct Gathered {
     placed: usize,
 }
 
+/// Of the openings around one axis that face the same way, the outermost:
+/// the others are shoulders inside it, as the bottom of a socket, where the
+/// bore narrows (#835). The nearest shoulder gives the socket's depth.
+fn outer_ports(ports: Vec<Port>) -> Vec<Port> {
+    // How far `q` is behind `p`, on its axis.
+    let behind = |p: &Port, q: &Port| {
+        let d = p.center - q.center;
+        let depth = d.dot(p.normal);
+        let coaxial = p.normal.dot(q.normal) > 0.999 && (d - p.normal * depth).length() <= 0.01 * p.diameter;
+        (coaxial && depth > 1e-6).then_some(depth)
+    };
+    let outer = ports.iter().filter(|p| !ports.iter().any(|q| behind(q, p).is_some()));
+    outer
+        .map(|p| {
+            let shoulders = ports.iter().filter(|q| q.diameter < p.diameter).filter_map(|q| behind(p, q));
+            Port { socket: shoulders.min_by(f64::total_cmp), ..*p }
+        })
+        .collect()
+}
+
 /// sRGB color and opacity (0 to 255).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct Color([u8; 4]);
@@ -142,11 +166,12 @@ fn finish(out: Gathered, name: &str, unit: f64, skipped: usize) -> StepModel {
     }
     let mut ports: Vec<Port> = Vec::new();
     for p in out.ports {
-        let p = Port { center: p.center * unit, normal: p.normal, diameter: p.diameter * unit };
+        let p = Port { center: p.center * unit, normal: p.normal, diameter: p.diameter * unit, socket: None };
         if !ports.iter().any(|q| q.center.distance(p.center) < 1e-6 && q.normal.dot(p.normal) > 0.999) {
             ports.push(p);
         }
     }
+    let ports = outer_ports(ports);
     StepModel { converted, ports, solids: out.placed, skipped, unit }
 }
 
@@ -884,24 +909,33 @@ impl Reader<'_> {
                 if !same || c.z.dot(plane.z).abs() < 0.999 {
                     continue;
                 }
-                // The face on the other side of the hole's edges: a bore around the same axis.
-                let bore = edges.iter().all(|e| {
-                    by_edge.get(e).into_iter().flatten().filter(|j| **j != i).any(|j| {
-                        let Some(other) = faces.get(*j) else { return false };
-                        match other.surface.as_deref() {
-                            Some(Surface::Cylinder(cf, cr)) => {
-                                let off = cf.local(c.o);
-                                !other.sense
-                                    && near(*cr, r)
-                                    && cf.z.dot(c.z).abs() > 0.999
-                                    && off.x.hypot(off.y) <= 1e-6 * (1.0 + r)
-                            }
-                            _ => false,
-                        }
-                    })
-                });
-                if bore {
-                    found.push(Port { center: c.o, normal, diameter: 2.0 * r });
+                // The face on the other side of the hole's edges: a bore around the same axis,
+                // or the chamfer or rounded edge that leads into one.
+                let across = |e: &u32| by_edge.get(e).into_iter().flatten().copied().filter(|j| *j != i);
+                let coaxial = |f: &Frame| {
+                    let off = f.local(c.o);
+                    f.z.dot(c.z).abs() > 0.999 && off.x.hypot(off.y) <= 1e-6 * (1.0 + r)
+                };
+                let bore = |j: usize| match faces.get(j).map(|o| (o.surface.as_deref(), o.sense)) {
+                    Some((Some(Surface::Cylinder(cf, cr)), false)) if coaxial(cf) => Some(*cr),
+                    _ => None,
+                };
+                let lead_in = |j: usize| {
+                    let other = faces.get(j)?;
+                    let round = match other.surface.as_deref()? {
+                        Surface::Cone(f, ..) | Surface::Torus(f, ..) => coaxial(f),
+                        _ => false,
+                    };
+                    let inner = other.loops.iter().flat_map(|l| &l.0).flat_map(across).filter(|k| *k != j);
+                    // Wider lead-ins are countersinks of screws.
+                    round.then(|| inner.filter_map(bore).find(|b| *b < r && *b >= 0.8 * r)).flatten()
+                };
+                let radii: Option<Vec<f64>> = edges
+                    .iter()
+                    .map(|e| across(e).find_map(|j| bore(j).filter(|b| near(*b, r)).or_else(|| lead_in(j))))
+                    .collect();
+                if let Some(&b) = radii.as_ref().and_then(|x| x.first()) {
+                    found.push(Port { center: c.o, normal, diameter: 2.0 * b, socket: None });
                 }
             }
             out.extend(pick_ports(found, f.middle));
@@ -921,7 +955,8 @@ impl Reader<'_> {
         let scale = at.transform_vector3(DVec3::X).length();
         for p in &solid.ports {
             let normal = at.transform_vector3(p.normal).try_normalize().unwrap_or(p.normal);
-            out.ports.push(Port { center: at.transform_point3(p.center), normal, diameter: p.diameter * scale });
+            let center = at.transform_point3(p.center);
+            out.ports.push(Port { center, normal, diameter: p.diameter * scale, socket: None });
         }
         Ok(())
     }
@@ -1058,4 +1093,31 @@ fn spread(points: &[DVec3]) -> f64 {
         .iter()
         .fold((DVec3::splat(f64::INFINITY), DVec3::splat(f64::NEG_INFINITY)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
     if lo.is_finite() && hi.is_finite() { (hi - lo).length() } else { 0.0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An elbow with two sockets: the mouths count, not the shoulders inside (#835).
+    #[test]
+    fn a_socket_has_one_port_at_its_mouth() {
+        let port = |center: DVec3, normal: DVec3, diameter: f64| Port { center, normal, diameter, socket: None };
+        let (x, y) = (DVec3::X, DVec3::Y);
+        let ports = outer_ports(vec![
+            port(x * 0.056, x, 0.067),
+            port(x * 0.1, x, 0.0753),
+            port(y * 0.1, y, 0.0753),
+            port(y * 0.056, y, 0.067),
+        ]);
+        assert_eq!(ports.len(), 2, "{ports:?}");
+        for p in &ports {
+            assert!((p.diameter - 0.0753).abs() < 1e-9, "{p:?}");
+            assert!(p.socket.is_some_and(|d| (d - 0.044).abs() < 1e-9), "{p:?}");
+        }
+        // The two ends of a straight pipe are not one inside the other.
+        let ends = outer_ports(vec![port(x, x, 0.05), port(-x, -x, 0.05)]);
+        assert_eq!(ends.len(), 2);
+        assert!(ends.iter().all(|p| p.socket.is_none()));
+    }
 }

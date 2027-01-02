@@ -941,8 +941,10 @@ impl Command for GltfComponentLoad {
 /// where a circular hole in a flat face opens into a cylindrical bore of
 /// the same diameter, and each gets a connector at its center, facing out
 /// of the face (the nearest of the six connector directions), with the
-/// bore's diameter; change or remove them with `component_connector_set`
-/// and `component_connector_remove`.
+/// bore's diameter. Of the openings of one axis facing the same way only the
+/// outer one counts: a socket gives its mouth, with `socket_depth` the
+/// distance to its bottom. Change or remove connectors with
+/// `component_connector_set` and `component_connector_remove`.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StepComponentLoad {
@@ -1032,6 +1034,7 @@ impl Command for StepComponentLoad {
                     "normal": [port.normal.x, port.normal.y, port.normal.z],
                     "direction": crate::commands::component_connector::direction_name(direction),
                     "diameter": port.diameter,
+                    "socket_depth": port.socket,
                 }));
             }
         }
