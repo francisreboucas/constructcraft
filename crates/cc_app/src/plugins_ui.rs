@@ -709,12 +709,19 @@ fn matches_search(search: &str, texts: &[&str]) -> bool {
     q.is_empty() || texts.iter().any(|t| t.to_lowercase().contains(&q))
 }
 
+/// The height of the list of names, less on a low screen.
+fn list_height(ui: &Ui) -> f32 {
+    (ui.ctx().content_rect().height() - 320.0).clamp(160.0, 340.0)
+}
+
 /// The left column: the names, one selectable row each.
 fn name_list(ui: &mut Ui, rows: &[(String, String, bool)], selected: &mut Option<String>, empty: &str) {
     egui::Frame::new().stroke(Stroke::new(1.0, PALETTE.border)).show(ui, |ui| {
-        egui::ScrollArea::vertical().id_salt("plugin-list").max_height(340.0).auto_shrink([false, false]).show(
-            ui,
-            |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("plugin-list")
+            .max_height(list_height(ui))
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
                 if rows.is_empty() {
                     ui.label(theme::muted(empty));
                 }
@@ -726,9 +733,16 @@ fn name_list(ui: &mut Ui, rows: &[(String, String, bool)], selected: &mut Option
                         *selected = Some(id.clone());
                     }
                 }
-            },
-        );
+            });
     });
+}
+
+/// The right column: it scrolls by itself, so the window never outgrows the
+/// screen and its title and footer stay in view (issue 842).
+fn details(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    // What the window has above and below the columns: title, tabs, notes and footer.
+    let height = (ui.ctx().content_rect().height() - 320.0).clamp(160.0, 560.0);
+    egui::ScrollArea::vertical().id_salt("plugin-details").max_height(height).auto_shrink([false, true]).show(ui, add);
 }
 
 fn installed_tab(ui: &mut Ui, ctx: &Context, state: &mut AppState) {
@@ -753,78 +767,81 @@ fn installed_tab(ui: &mut Ui, ctx: &Context, state: &mut AppState) {
             name_list(ui, &rows, &mut selected, &t!("plug-none-installed"));
             return;
         }
-        let Some(item) = selected.as_ref().and_then(|id| state.plugins.listed.iter().find(|l| &l.id == id)).cloned()
-        else {
-            ui.label(theme::muted(t!("plug-pick")));
-            return;
-        };
-        header(ui, &item.name, &item.version, &item.authors, &item.license, &item.homepage, &item.description);
-        if let Some(error) = &item.error {
-            ui.label(RichText::new(t!("plug-error", "message" => error)).color(PALETTE.danger));
-        }
-        if item.dev {
-            let text = t!("plug-dev-copy", "path" => item.dir.display().to_string());
-            ui.label(RichText::new(text).size(11.5).color(PALETTE.accent));
-        }
-        ui.add_space(4.0);
-        let mut on = !state.prefs.plugins_off.contains(&item.id);
-        if ui.checkbox(&mut on, t!("plug-enabled")).changed() {
-            if on {
-                state.prefs.plugins_off.remove(&item.id);
-            } else {
-                state.prefs.plugins_off.insert(item.id.clone());
+        details(ui, |ui| {
+            let Some(item) =
+                selected.as_ref().and_then(|id| state.plugins.listed.iter().find(|l| &l.id == id)).cloned()
+            else {
+                ui.label(theme::muted(t!("plug-pick")));
+                return;
+            };
+            header(ui, &item.name, &item.version, &item.authors, &item.license, &item.homepage, &item.description);
+            if let Some(error) = &item.error {
+                ui.label(RichText::new(t!("plug-error", "message" => error)).color(PALETTE.danger));
             }
-            changed = true;
-        }
-        if item.asks_files {
-            let mut files = state.prefs.plugins_files.contains(&item.id);
-            if ui.checkbox(&mut files, t!("plug-files")).changed() {
-                if files {
-                    state.prefs.plugins_files.insert(item.id.clone());
+            if item.dev {
+                let text = t!("plug-dev-copy", "path" => item.dir.display().to_string());
+                ui.label(RichText::new(text).size(11.5).color(PALETTE.accent));
+            }
+            ui.add_space(4.0);
+            let mut on = !state.prefs.plugins_off.contains(&item.id);
+            if ui.checkbox(&mut on, t!("plug-enabled")).changed() {
+                if on {
+                    state.prefs.plugins_off.remove(&item.id);
                 } else {
-                    state.prefs.plugins_files.remove(&item.id);
+                    state.prefs.plugins_off.insert(item.id.clone());
                 }
                 changed = true;
             }
-            ui.label(theme::muted(t!("plug-files-hint")).size(11.5));
-        }
-        if item.asks_tools {
-            let mut tools = state.prefs.plugins_tools.contains(&item.id);
-            if ui.checkbox(&mut tools, t!("plug-tools")).changed() {
-                if tools {
-                    state.prefs.plugins_tools.insert(item.id.clone());
-                } else {
-                    state.prefs.plugins_tools.remove(&item.id);
+            if item.asks_files {
+                let mut files = state.prefs.plugins_files.contains(&item.id);
+                if ui.checkbox(&mut files, t!("plug-files")).changed() {
+                    if files {
+                        state.prefs.plugins_files.insert(item.id.clone());
+                    } else {
+                        state.prefs.plugins_files.remove(&item.id);
+                    }
+                    changed = true;
                 }
-                changed = true;
+                ui.label(theme::muted(t!("plug-files-hint")).size(11.5));
             }
-            ui.label(RichText::new(t!("plug-tools-hint")).size(11.5).color(PALETTE.warning));
-        }
-        if item.asks_network {
-            let mut network = state.prefs.plugins_network.contains(&item.id);
-            if ui.checkbox(&mut network, t!("plug-network")).changed() {
-                if network {
-                    state.prefs.plugins_network.insert(item.id.clone());
-                } else {
-                    state.prefs.plugins_network.remove(&item.id);
+            if item.asks_tools {
+                let mut tools = state.prefs.plugins_tools.contains(&item.id);
+                if ui.checkbox(&mut tools, t!("plug-tools")).changed() {
+                    if tools {
+                        state.prefs.plugins_tools.insert(item.id.clone());
+                    } else {
+                        state.prefs.plugins_tools.remove(&item.id);
+                    }
+                    changed = true;
                 }
-                changed = true;
+                ui.label(RichText::new(t!("plug-tools-hint")).size(11.5).color(PALETTE.warning));
             }
-            let hosts = item.allowed_hosts.join(", ");
-            ui.label(theme::muted(t!("plug-network-hint", "hosts" => hosts)).size(11.5));
-        }
-        ui.add_space(6.0);
-        run = usage_section(ui, state, &item);
-        // A development copy is set up and removed in its own folder.
-        if item.dev {
-            return;
-        }
-        tool_action = tools_section(ui, ctx, state, &item);
-        settings_action = settings_section(ui, state, &item);
-        ui.add_space(6.0);
-        if crate::dialog::styled_button(ui, &t!("plug-remove"), crate::dialog::Style::Danger).clicked() {
-            remove = Some(item.clone());
-        }
+            if item.asks_network {
+                let mut network = state.prefs.plugins_network.contains(&item.id);
+                if ui.checkbox(&mut network, t!("plug-network")).changed() {
+                    if network {
+                        state.prefs.plugins_network.insert(item.id.clone());
+                    } else {
+                        state.prefs.plugins_network.remove(&item.id);
+                    }
+                    changed = true;
+                }
+                let hosts = item.allowed_hosts.join(", ");
+                ui.label(theme::muted(t!("plug-network-hint", "hosts" => hosts)).size(11.5));
+            }
+            ui.add_space(6.0);
+            run = usage_section(ui, state, &item);
+            // A development copy is set up and removed in its own folder.
+            if item.dev {
+                return;
+            }
+            tool_action = tools_section(ui, ctx, state, &item);
+            settings_action = settings_section(ui, state, &item);
+            ui.add_space(6.0);
+            if crate::dialog::styled_button(ui, &t!("plug-remove"), crate::dialog::Style::Danger).clicked() {
+                remove = Some(item.clone());
+            }
+        });
     });
     state.plugins.selected = selected;
     if changed {
@@ -1221,79 +1238,81 @@ fn available_tab(ui: &mut Ui, ctx: &Context, state: &mut AppState) {
             name_list(ui, &rows, &mut selected, &t!("plug-index-empty"));
             return;
         }
-        let Some(plugin) = selected.as_ref().and_then(|id| index.plugins.iter().find(|p| &p.id == id)) else {
-            ui.label(theme::muted(t!("plug-pick")));
-            return;
-        };
-        let best = plugin.best(app_version());
-        // An incompatible plugin shows its newest version and what it needs.
-        let shown = best.or_else(|| plugin.newest());
-        let version = shown.map_or_else(String::new, |v| v.version.clone());
-        let homepage = plugin.homepage.clone().or_else(|| plugin.repository.clone()).unwrap_or_default();
-        header(ui, &plugin.name, &version, &plugin.authors, &plugin.license, &homepage, &plugin.description);
-        if let Some(notes) = shown.and_then(|v| v.notes.as_ref()) {
-            ui.label(theme::muted(notes).size(11.5));
-        }
-        ui.add_space(6.0);
-        let Some(best) = best else {
-            let current = env!("CARGO_PKG_VERSION");
-            let why = match shown.and_then(|v| v.min_app.clone()) {
-                Some(min) if shown.is_some_and(|v| v.api <= cc_plugins::API_VERSION) => {
-                    t!("plug-needs-app", "version" => min, "current" => current)
-                }
-                _ => t!("plug-incompatible"),
+        details(ui, |ui| {
+            let Some(plugin) = selected.as_ref().and_then(|id| index.plugins.iter().find(|p| &p.id == id)) else {
+                ui.label(theme::muted(t!("plug-pick")));
+                return;
             };
-            ui.label(RichText::new(why).color(PALETTE.warning));
-            return;
-        };
-        let asks_files = best.permissions.iter().any(|p| p == "files");
-        if asks_files {
-            let mut allow = state.plugins.allow_files.contains(&plugin.id);
-            if ui.checkbox(&mut allow, t!("plug-files")).changed() {
-                if allow {
-                    state.plugins.allow_files.insert(plugin.id.clone());
-                } else {
-                    state.plugins.allow_files.remove(&plugin.id);
-                }
+            let best = plugin.best(app_version());
+            // An incompatible plugin shows its newest version and what it needs.
+            let shown = best.or_else(|| plugin.newest());
+            let version = shown.map_or_else(String::new, |v| v.version.clone());
+            let homepage = plugin.homepage.clone().or_else(|| plugin.repository.clone()).unwrap_or_default();
+            header(ui, &plugin.name, &version, &plugin.authors, &plugin.license, &homepage, &plugin.description);
+            if let Some(notes) = shown.and_then(|v| v.notes.as_ref()) {
+                ui.label(theme::muted(notes).size(11.5));
             }
-            ui.label(theme::muted(t!("plug-files-hint")).size(11.5));
-        }
-        let asks_tools = best.permissions.iter().any(|p| p == "tools");
-        if asks_tools {
-            let mut allow = state.plugins.allow_tools.contains(&plugin.id);
-            if ui.checkbox(&mut allow, t!("plug-tools")).changed() {
-                if allow {
-                    state.plugins.allow_tools.insert(plugin.id.clone());
-                } else {
-                    state.plugins.allow_tools.remove(&plugin.id);
+            ui.add_space(6.0);
+            let Some(best) = best else {
+                let current = env!("CARGO_PKG_VERSION");
+                let why = match shown.and_then(|v| v.min_app.clone()) {
+                    Some(min) if shown.is_some_and(|v| v.api <= cc_plugins::API_VERSION) => {
+                        t!("plug-needs-app", "version" => min, "current" => current)
+                    }
+                    _ => t!("plug-incompatible"),
+                };
+                ui.label(RichText::new(why).color(PALETTE.warning));
+                return;
+            };
+            let asks_files = best.permissions.iter().any(|p| p == "files");
+            if asks_files {
+                let mut allow = state.plugins.allow_files.contains(&plugin.id);
+                if ui.checkbox(&mut allow, t!("plug-files")).changed() {
+                    if allow {
+                        state.plugins.allow_files.insert(plugin.id.clone());
+                    } else {
+                        state.plugins.allow_files.remove(&plugin.id);
+                    }
                 }
+                ui.label(theme::muted(t!("plug-files-hint")).size(11.5));
             }
-            ui.label(RichText::new(t!("plug-tools-hint")).size(11.5).color(PALETTE.warning));
-        }
-        let installed = state.plugins.listed.iter().find(|l| l.id == plugin.id);
-        let newer = installed.is_none_or(|l| {
-            store::parse_version(&l.version)
-                .is_none_or(|have| store::parse_version(&best.version).is_some_and(|v| v > have))
-        });
-        if let Some(job) = &state.plugins.job {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(t!("plug-installing", "name" => job.name.clone()));
+            let asks_tools = best.permissions.iter().any(|p| p == "tools");
+            if asks_tools {
+                let mut allow = state.plugins.allow_tools.contains(&plugin.id);
+                if ui.checkbox(&mut allow, t!("plug-tools")).changed() {
+                    if allow {
+                        state.plugins.allow_tools.insert(plugin.id.clone());
+                    } else {
+                        state.plugins.allow_tools.remove(&plugin.id);
+                    }
+                }
+                ui.label(RichText::new(t!("plug-tools-hint")).size(11.5).color(PALETTE.warning));
+            }
+            let installed = state.plugins.listed.iter().find(|l| l.id == plugin.id);
+            let newer = installed.is_none_or(|l| {
+                store::parse_version(&l.version)
+                    .is_none_or(|have| store::parse_version(&best.version).is_some_and(|v| v > have))
             });
-        } else if !newer {
-            ui.label(theme::muted(
-                t!("plug-installed-version", "version" => installed.map(|l| l.version.clone()).unwrap_or_default()),
-            ));
-        } else {
-            let label = if installed.is_some() {
-                t!("plug-update", "version" => best.version.clone())
+            if let Some(job) = &state.plugins.job {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(t!("plug-installing", "name" => job.name.clone()));
+                });
+            } else if !newer {
+                ui.label(theme::muted(
+                    t!("plug-installed-version", "version" => installed.map(|l| l.version.clone()).unwrap_or_default()),
+                ));
             } else {
-                t!("plug-install")
-            };
-            if crate::dialog::styled_button(ui, &label, crate::dialog::Style::Primary).clicked() {
-                install = Some((plugin.clone(), best.clone(), asks_files, asks_tools));
+                let label = if installed.is_some() {
+                    t!("plug-update", "version" => best.version.clone())
+                } else {
+                    t!("plug-install")
+                };
+                if crate::dialog::styled_button(ui, &label, crate::dialog::Style::Primary).clicked() {
+                    install = Some((plugin.clone(), best.clone(), asks_files, asks_tools));
+                }
             }
-        }
+        });
     });
     state.plugins.selected = selected;
     if let Some((plugin, version, asks_files, asks_tools)) = install {
