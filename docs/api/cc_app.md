@@ -12,19 +12,21 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app`](#mod-cc_app) | 0 | ConstructCraft — open source BIM authoring. |
 | [`cc_app::actions`](#mod-cc_app-actions) | 93 | Document-level commands shared by the ribbon, browser and shortcuts. |
 | [`cc_app::app`](#mod-cc_app-app) | 7 | Top-level eframe application: layout, dock and keyboard shortcuts. |
-| [`cc_app::area_ui`](#mod-cc_app-area_ui) | 9 | Area plans in the application: the Area Plan command, the Area Boundary and Area tools (they work in the scheme of the active area plan), and the properties of areas and their lines. |
+| [`cc_app::area_ui`](#mod-cc_app-area_ui) | 13 | Area plans in the application: the Area Plan command, the Area Boundary and Area tools (they work in the scheme of the active area plan), and the properties of areas and their lines. |
 | [`cc_app::backstage`](#mod-cc_app-backstage) | 3 | The File tab as a page over the window (a backstage): the project commands down the left, and the recent projects or the export formats on the right. |
 | [`cc_app::bracing_ui`](#mod-cc_app-bracing_ui) | 5 | Bracing in the app: the Bracing command (the bay between two selected columns, else the two-click tool), the tool's options bar and the properties of a selected bracing (every parameter through `element_set`, which regenerates its braces in the same undo step). |
 | [`cc_app::browser`](#mod-cc_app-browser) | 5 | Project Browser: the tree of views, schedules and sheets, grouped as the project's browser organization says (`cc_core::browser`): by view type alone, or by the criteria of the scheme in use; then the project's groups of elements, by name (see `crate::group_ui`). |
 | [`cc_app::browser_org_dialog`](#mod-cc_app-browser_org_dialog) | 3 | The Browser Organization dialog (*View → Browser Organization*, also in the menu of the project browser's groups): the schemes that group the browser's views. |
-| [`cc_app::cad_ui`](#mod-cc_app-cad_ui) | 10 | Imported CAD drawings in the app: the Import CAD and Import Image commands (file dialog or files dropped on the window), and their properties and layers, and Explode. |
+| [`cc_app::cad_ui`](#mod-cc_app-cad_ui) | 15 | Imported CAD drawings in the app: the Import CAD and Import Image commands (file dialog or files dropped on the window), and their properties and layers, and Explode. |
 | [`cc_app::callout_ui`](#mod-cc_app-callout_ui) | 6 | Callouts in the app: the Callout tool draws a rectangle in a plan, ceiling plan, section or elevation and makes a detail view of that region (`callout_create`); the Select tool picks a callout's mark, moves it and resizes it by its corners (the detail view's crop, `view_set`) and opens its view on a double-click; the view's properties show the callout's parent and open the view. |
 | [`cc_app::canvas`](#mod-cc_app-canvas) | 8 | 2D view canvas: plans, ceilings, elevations, sections, legends and drafting views. |
 | [`cc_app::clash_ui`](#mod-cc_app-clash_ui) | 4 | Clash detection in the application: the Clash Detection dialog (*Insert → Coordination*). |
 | [`cc_app::clipboard`](#mod-cc_app-clipboard) | 9 | Clipboard: cut, copy and paste of elements within the open project, and match type (pick an element, then click others to give them its type). |
 | [`cc_app::commands`](#mod-cc_app-commands) | 8 | Interface commands: every ribbon, quick access and palette entry is a `UiCommand`, so its label, shortcut, description, the engine command it runs and whether it is available now (and why not) are defined once and read by every place that shows it. |
+| [`cc_app::component_edit`](#mod-cc_app-component_edit) | 7 | Editing finished pieces in the component environment (issue #716): a picked piece is dragged, its faces by their handles, and moved, copied or mirrored by tools; and each view's visual style and section. |
 | [`cc_app::component_env`](#mod-cc_app-component_env) | 34 | The component modeling environment: a workspace of its own where one component is shaped. |
-| [`cc_app::component_sketch`](#mod-cc_app-component_sketch) | 14 | Sketching pieces in the component modeling environment. |
+| [`cc_app::component_sketch`](#mod-cc_app-component_sketch) | 15 | Sketching pieces in the component modeling environment. |
+| [`cc_app::component_table`](#mod-cc_app-component_table) | 2 | The attributes of a component (issue #637): one table of all its pieces in the component environment, where each position, size, condition and material is an expression or a name typed in place, and a piece's click is tied to one of the component's actions. |
 | [`cc_app::connection_ui`](#mod-cc_app-connection_ui) | 3 | Connections in the app: the Structure tab's *Connections* buttons, which run `connections_create` on the selected members (else the active level's), and the rows of a selected connection, whose sizes change through `element_set`. |
 | [`cc_app::context_menu`](#mod-cc_app-context_menu) | 4 | The right-click menu over a 2D or 3D view (Select tool): the commands for the selection, its category's commands (the same list as the Modify tab's highlighted groups, `commands::contextual`), or, with nothing selected, the view's. |
 | [`cc_app::crafthouse`](#mod-cc_app-crafthouse) | 5 | 3D CraftHouse in the Component Library: the open library of components published at <https://3dcrafthouse.constructcraft.net>, browsed from its catalog and downloaded one component at a time into the app's data folder, from where the engine loads it like any component file. |
@@ -52,11 +54,13 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app::graph_ui`](#mod-cc_app-graph_ui) | 6 | Visual programming: the graph editor, a panel under the views. |
 | [`cc_app::graphics_dialog`](#mod-cc_app-graphics_dialog) | 19 | View graphics dialogs: Visibility/Graphics of a view or view template (categories and filters), graphic overrides of selected elements, the view filter editor and the view template manager. |
 | [`cc_app::grid_frame_ui`](#mod-cc_app-grid_frame_ui) | 4 | *Structure → Grid Frame*: the levels, the types (of the tab's material) and optional secondary beams for `grid_frame_create`. |
+| [`cc_app::grid_head_ui`](#mod-cc_app-grid_head_ui) | 5 | Grids in elevations and sections on the canvas and in the palette (issue #774), like the levels of `level_head_ui`: a bubble dragged up or down stretches its line's end, and the ends of the grids aligned with it go along (Shift moves the one end alone); dragged sideways, it leaves its line with an elbow (dropped near the line, it goes back onto it). |
 | [`cc_app::group_ui`](#mod-cc_app-group_ui) | 27 | Groups in the app (issue #568): the group commands act on the group being edited, else on the one group the selection touches (`target`). |
 | [`cc_app::home`](#mod-cc_app-home) | 4 | Home screen: open or create a project, recent projects, components and samples. |
+| [`cc_app::hydraulics_ui`](#mod-cc_app-hydraulics_ui) | 4 | The Pipe Hydraulics window (*Systems*, issue #689): the places of the selected pipe's network with what each takes, the pressures and limits asked for, and the flow, speed, loss and pressure the engine works out (`pipe_hydraulics`), with the pipe sizes it suggests (`pipe_hydraulics_apply`). |
 | [`cc_app::i18n`](#mod-cc_app-i18n) | 1 | Localization lives in the engine (`cc_engine::i18n`), so the GUI, the command line and the MCP server name things alike; this module re-exports it and defines the app's `t!` macro. |
 | [`cc_app::icons`](#mod-cc_app-icons) | 6 | Interface icons: SVG drawings in `assets/icons/ui` (24 x 24 grid, white strokes and fills), rasterized with resvg at the exact pixel size they are shown at and tinted with theme colors: strokes in one tone, soft fills in a second (see `Tones`), and an optional `Badge` marks what kind of action a command is. |
-| [`cc_app::interact`](#mod-cc_app-interact) | 4 | The Interact tool: a click on a placed component runs its default action (the engine's `component_interact`), so a door swings, a drawer slides or a light turns on where it stands, in a 2D view or a 3D view, without its properties being edited. |
+| [`cc_app::interact`](#mod-cc_app-interact) | 5 | The Interact tool: a click on a placed component runs its default action (the engine's `component_interact`), so a door swings, a drawer slides or a light turns on where it stands, in a 2D view or a 3D view, without its properties being edited. |
 | [`cc_app::interior_ui`](#mod-cc_app-interior_ui) | 9 | Interior elevations in the app (see `cc_core::interior`): the *Interior Elevation* tool (View tab), which places a marker with its views in the space clicked in a floor plan, four directions or a view per wall as the options bar says; *Interior Elevations* for the selected rooms (their Modify tab and right-click menu); the marker's properties (its mode, a checkbox per side or wall, its turn or distances, its labels and arrows, its room); a view's *Automatic extents* and *Cut surroundings*, and its crop region resized by its sides in the view (which turns the automatic extents off); and a double click on a marker's arrow, which opens its view. |
 | [`cc_app::jobs`](#mod-cc_app-jobs) | 11 | Long commands (opening a project, importing IFC, DWG/DXF, SketchUp, pictures, component files) run on a worker thread over a copy of the document, while a modal dialog shows what is being read and for how long. |
 | [`cc_app::key_sequence`](#mod-cc_app-key_sequence) | 7 | The keys typed in a view for a command (issue #715): one to three letters or digits in a row, or Shift with one of them. |
@@ -65,7 +69,7 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app::library`](#mod-cc_app-library) | 6 | Component library: browse the component files (`.ccomp`) of the folders the user adds (such as a copy of the ConstructCraft Components library), search them, see a component's types, parameters, connectors and plan, load it into the project, and save the project's components into a library folder. |
 | [`cc_app::line_styles_dialog`](#mod-cc_app-line_styles_dialog) | 3 | The Line Styles dialog (*Annotate → Line Styles*): the built-in line styles, read only, and the project's own, whose name, weight, color and dash pattern are edited in place; *New* adds one and *Delete* removes the selected one (what uses it moves to the thin style). |
 | [`cc_app::links_ui`](#mod-cc_app-links_ui) | 4 | Linked models in the application: the Linked Models dialog (*Insert → Coordination*): the project's links with their file and whether it was read, where each is placed (offset and rotation), and whether it is shown and halftone; links added from a file, removed, and read again. |
-| [`cc_app::live_link`](#mod-cc_app-live_link) | 3 | The app's end of the live link (`cc_engine::live`): while the preference is on, the app listens for `ccad mcp` (an AI agent's MCP server) and runs the commands it sends in the open project, between frames, so the user sees each change as it is made. |
+| [`cc_app::live_link`](#mod-cc_app-live_link) | 5 | The app's end of the live link (`cc_engine::live`): while the preference is on, the app listens for `ccad mcp` (an AI agent's MCP server) and runs the commands it sends in the open project, between frames, so the user sees each change as it is made. |
 | [`cc_app::lps_cabling_ui`](#mod-cc_app-lps_cabling_ui) | 4 | Lightning protection and structured cabling in the app: the tools that place air terminals, earth electrodes, racks and data outlets (their built-in types made on first use by `device_type_create`), the earth ring around the walls, the coverage check (`lps_check`) and the cabling per rack (`cabling_list`). |
 | [`cc_app::macro_ui`](#mod-cc_app-macro_ui) | 10 | The macro editor: a panel under the views (like the graph editor, and never at the same time) where a macro is written, checked and run step by step, so each step's change is seen in the views above. |
 | [`cc_app::material_browser`](#mod-cc_app-material_browser) | 4 | Material browser: the project's materials in a searchable list and the selected one's identity, graphics, appearance and physical properties in tabs. |
@@ -80,7 +84,7 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app::nudge`](#mod-cc_app-nudge) | 2 | The arrow keys in 2D views: each press moves what is selected a little way along the screen, ten times as far with Shift. |
 | [`cc_app::obj_ui`](#mod-cc_app-obj_ui) | 4 | Import OBJ and glTF (*Insert → Import OBJ…*, *Import glTF…*): after the file is picked, a dialog asks what the format does not say (for OBJ the units and which axis is up; for both one element or one per object), then `obj_import` or `gltf_import` runs as a background job. |
 | [`cc_app::opening_handles`](#mod-cc_app-opening_handles) | 8 | The handles of a selected wall opening (issue #627). |
-| [`cc_app::opening_place`](#mod-cc_app-opening_place) | 8 | Placing a door or window on a wall in a plan or a 3D view (see `crate::place3d`): where its center goes along the wall, from the cursor, a snap of its center or one of its edges to an imported drawing or the underlay (issue #251), or a distance typed from either end of the wall (issue #250), and the temporary dimensions from its edges to both ends (issue #713). |
+| [`cc_app::opening_place`](#mod-cc_app-opening_place) | 11 | Placing a door or window on a wall in a plan or a 3D view (see `crate::place3d`): where its center goes along the wall, from the cursor, a snap of its center or one of its edges to an imported drawing or the underlay (issue #251), or a distance typed from either end of the wall (issue #250), and the temporary dimensions from its edges to both ends (issue #713), or to the lines their ends were dragged to (issue #583). |
 | [`cc_app::paint`](#mod-cc_app-paint) | 18 | Painting `Drawing2D`s with egui. |
 | [`cc_app::paint_cache`](#mod-cc_app-paint_cache) | 1 | Painted drawings kept between frames. |
 | [`cc_app::paint_ui`](#mod-cc_app-paint_ui) | 3 | The Paint and Remove Paint tools: click a face of an element in a 3D view to paint it with the material chosen in the options bar (`paint`), or to take its paint off (`paint_remove`). |
@@ -96,11 +100,11 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app::plugin_job`](#mod-cc_app-plugin_job) | 3 | A plugin command waiting for an external program (`ccad.process.run`). |
 | [`cc_app::plugins_ui`](#mod-cc_app-plugins_ui) | 17 | Plugins in the app: loading the plugins of the plugins folder into the session (their commands join the engine's catalog, the palette and the ribbon's *Plugin Commands* menu, their buttons make the ribbon's Plugins tab, see `unavailable` for their `when`, and their exporters and importers join the ribbon's Export and Import groups, see `run_file_entry`) and the Plugins window, which turns them on and off, grants the `files` and `tools` permissions, chooses the external programs their tools run (`tools_section`), edits their settings, removes them, and installs and updates them from the community index. |
 | [`cc_app::preferences`](#mod-cc_app-preferences) | 16 | App preferences (not model data): what they hold, how they are kept in eframe's storage (every key lives here), how the interface follows them, and the Preferences window (File tab, Ctrl+,, home screen). |
-| [`cc_app::preselect`](#mod-cc_app-preselect) | 9 | Tab cycles the pre-selection in 2D views (issue #406). |
+| [`cc_app::preselect`](#mod-cc_app-preselect) | 13 | Tab cycles the pre-selection in 2D views (issue #406). |
 | [`cc_app::profile_sketch`](#mod-cc_app-profile_sketch) | 10 | *Edit Profile*: the profile of a sweep type drawn in a sketch, in the profile's own plane (x across the path, to its left; y up from the path's height), which takes the place of the views while it is open. |
 | [`cc_app::profiles_dialog`](#mod-cc_app-profiles_dialog) | 9 | The Profile Manager (*Structure → Profiles*, also *Manage → Profiles*): the project's structural profiles grouped by material, with a search; the selected one's outline drawn to fit, its name, material and dimensions (millimeters on screen, meters to the engine) and its section properties. |
 | [`cc_app::project_template_ui`](#mod-cc_app-project_template_ui) | 3 | Save as Template (*File → Save as Template…*, issue #633): asks whether the model's elements go along, then where to write the template (`project_template_save`). |
-| [`cc_app::properties`](#mod-cc_app-properties) | 19 | Properties palette: instance parameters of the selection, or of the active view. |
+| [`cc_app::properties`](#mod-cc_app-properties) | 20 | Properties palette: instance parameters of the selection, or of the active view. |
 | [`cc_app::property_line_ui`](#mod-cc_app-property_line_ui) | 5 | *Massing & Site → Site → Property Line by Table*: a property line entered as a table of courses (distance and bearing from true north, optionally a curve), with its misclosure and area shown live; the same dialog edits the table of a line already made (*Edit Table…* in its properties). |
 | [`cc_app::recovery`](#mod-cc_app-recovery) | 7 | Autosave and crash recovery of the open project (the files are written by `cc_core::recovery`): a copy of a project with unsaved changes is written in the background an interval (a preference: a minute by default, or off) after its last copy; a clean save, close or exit removes it; a panic writes a final copy and appends to a crash log; at start-up, copies left by earlier sessions are offered for restoring. |
 | [`cc_app::region_ui`](#mod-cc_app-region_ui) | 5 | Filled and masking regions in the app: *Annotate → Filled Region* and *Masking Region* open the sketch mode in the active view (a plan, ceiling plan, elevation, section, legend or drafting view; curves in the view's drawing coordinates), and *Finish* runs `filled_region_create` or `masking_region_create` with the curves. |
@@ -120,7 +124,7 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app::site_ui`](#mod-cc_app-site_ui) | 3 | Site Location (Manage → Project): a window with an OpenStreetMap map, an address search, a marker fixed at the center and the square of map data to bring in. |
 | [`cc_app::sketch_mode`](#mod-cc_app-sketch_mode) | 29 | Sketch mode: the outline of a floor, ceiling, roof, foundation slab or mass drawn with lines, rectangles, polygons, circles, arcs and ellipses (see `cc_core::sketch`), in the active plan. |
 | [`cc_app::snap_geom`](#mod-cc_app-snap_geom) | 3 | Snap points that come from two pieces of geometry, or from the point a segment is drawn from (issue #159): where lines and arcs cross, the foot of the perpendicular from the anchor, and the points where a line from the anchor touches an arc or circle. |
-| [`cc_app::snaps`](#mod-cc_app-snaps) | 3 | Object snaps (issue #317): which points the tools snap to (a preference), and the snap points of the elements a view draws, so that every element shown has them, not only those the tools know by their geometry. |
+| [`cc_app::snaps`](#mod-cc_app-snaps) | 6 | Object snaps (issue #317): which points the tools snap to (a preference), and the snap points of the elements a view draws, so that every element shown has them, not only those the tools know by their geometry. |
 | [`cc_app::stair_ui`](#mod-cc_app-stair_ui) | 13 | Stair and ramp controls: the plan layout (options bar and properties), the construction and step rules of stair types, the rules of ramp types, and their checks. |
 | [`cc_app::state`](#mod-cc_app-state) | 5 | Application state shared by all panels and views. |
 | [`cc_app::steel_building_ui`](#mod-cc_app-steel_building_ui) | 5 | *Structure → Steel Building*: the dialog that runs `steel_building_create` on the active level, and the properties of a selected building (every parameter, through `element_set`, which regenerates its members in the same undo step). |
@@ -135,7 +139,7 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app::thumbnails`](#mod-cc_app-thumbnails) | 7 | Thumbnails: a small render of a project's model, shown on the home screen, and of a component file, shown in the component library; stored in the application data folder. |
 | [`cc_app::title_bar`](#mod-cc_app-title_bar) | 6 | The window's own title bar (#564): the app has no system title bar, so the first row of the ribbon (or of the home screen) carries the app icon, the name of the open file, centered, and the window buttons at the right (minimize, maximize or restore, close). |
 | [`cc_app::title_block_env`](#mod-cc_app-title_block_env) | 38 | The title block editor: the component environment for a title block (`ComponentKind::TitleBlock`). |
-| [`cc_app::tools`](#mod-cc_app-tools) | 76 | Modeling tools: selection, walls, hosted openings, sketches, sections, rooms, grids and dimensions. |
+| [`cc_app::tools`](#mod-cc_app-tools) | 77 | Modeling tools: selection, walls, hosted openings, sketches, sections, rooms, grids and dimensions. |
 | [`cc_app::trench_ui`](#mod-cc_app-trench_ui) | 2 | Trenches in the properties panel and in their type's dialog: pipes and quantities of one, width, layers and sides of a type. |
 | [`cc_app::truss_ui`](#mod-cc_app-truss_ui) | 4 | Trusses in the app: the Truss tool's options bar and the properties of a selected truss (every parameter through `element_set`, which regenerates its members in the same undo step). |
 | [`cc_app::type_dialog`](#mod-cc_app-type_dialog) | 2 | Type Properties dialog: switch, duplicate and rename types, edit the compound structure (layers) and the type parameters in sections. |
@@ -147,6 +151,8 @@ ConstructCraft — open source BIM authoring.
 | [`cc_app::wall_draw_ui`](#mod-cc_app-wall_draw_ui) | 9 | The wall tool's shapes (issue #497): rectangles, inscribed and circumscribed polygons, circles, arcs by their center or tangent to a wall's free end, and ellipses are drawn with the sketch mode's curve tools (see `crate::sketch_mode::draw`) and become walls through `walls_create` as soon as each shape is done, with the options bar's offset, corner radius and join setting; *Fillet* rounds the corner of two straight walls (`wall_fillet`) and *Pick Lines* puts walls along detail lines and grids (with *Chain*, along the detail lines joined to the one picked). |
 | [`cc_app::wall_framing_ui`](#mod-cc_app-wall_framing_ui) | 8 | *Structure → Light Steel Frame / Wood Frame*: the dialog that runs `wall_framing_create` on the selected walls (or the active level's), the properties of a selected framing (through `element_set`, which regenerates its members in the same undo step), and the *Framing* row of its members. |
 | [`cc_app::wall_profile_ui`](#mod-cc_app-wall_profile_ui) | 16 | *Edit Profile* of a wall (issue #306): the outline of a straight wall's face in its own elevation frame (`u` meters along the wall from its start, at the left; `z` meters above its base), drawn in the profile sketch's canvas (see `crate::profile_sketch`) with the sketch's own tools, lines and arcs. |
+| [`cc_app::wall_sweep_ui`](#mod-cc_app-wall_sweep_ui) | 6 | *Modify \| Walls → Wall Sweep*: the dialog that runs `wall_sweep_create` on the selected walls (moldings and reveals, see `cc_core::wall_sweep`), and the rows of a sweep that runs along a wall. |
+| [`cc_app::watch_folder`](#mod-cc_app-watch_folder) | 1 | The watched folder of the preferences (issue #510): macros dropped there by other programs run in the open project between frames, each one undo step (see `cc_engine::watch`). |
 | [`cc_app::zones_ui`](#mod-cc_app-zones_ui) | 4 | Zones in the application: the Zones dialog (*Manage → Zones*: the project's zones with their color, name, number, description, rooms and area; the selected rooms put in a zone) and the zone row of a room's properties. |
 
 <a id="mod-cc_app"></a>
@@ -1217,7 +1223,7 @@ and Area tools (they work in the scheme of the active area plan), and the
 properties of areas and their lines. Every change goes through the
 engine's commands (see `cc_engine::commands::areas`).
 
-**Items:** [`active_scheme`](#cc_app-area_ui-active_scheme) · [`create_plan`](#cc_app-area_ui-create_plan) · [`boundary_tool`](#cc_app-area_ui-boundary_tool) · [`area_tool`](#cc_app-area_ui-area_tool) · [`boundary_props`](#cc_app-area_ui-boundary_props) · [`area_props`](#cc_app-area_ui-area_props) · [`SchemesDialog`](#cc_app-area_ui-schemesdialog) · [`open_schemes`](#cc_app-area_ui-open_schemes) · [`show_schemes`](#cc_app-area_ui-show_schemes)
+**Items:** [`active_scheme`](#cc_app-area_ui-active_scheme) · [`create_plan`](#cc_app-area_ui-create_plan) · [`boundary_tool`](#cc_app-area_ui-boundary_tool) · [`area_tool`](#cc_app-area_ui-area_tool) · [`legend_at`](#cc_app-area_ui-legend_at) · [`place_legend`](#cc_app-area_ui-place_legend) · [`legend_menu`](#cc_app-area_ui-legend_menu) · [`legend_rows`](#cc_app-area_ui-legend_rows) · [`boundary_props`](#cc_app-area_ui-boundary_props) · [`area_props`](#cc_app-area_ui-area_props) · [`SchemesDialog`](#cc_app-area_ui-schemesdialog) · [`open_schemes`](#cc_app-area_ui-open_schemes) · [`show_schemes`](#cc_app-area_ui-show_schemes)
 
 <a id="cc_app-area_ui-active_scheme"></a>
 
@@ -1259,6 +1265,48 @@ pub fn area_tool(resp: &Response, painter: &Painter, state: &mut AppState, level
 ```
 
 A click inside the lines of the active area plan's scheme places an area.
+
+<a id="cc_app-area_ui-legend_at"></a>
+
+### fn `legend_at`
+
+```rust
+pub fn legend_at(drawing: &cc_views::Drawing2D, w: DVec2) -> Option<(DVec2, DVec2)>
+```
+
+The corners of the area legend of `drawing` when `w` is on it.
+
+<a id="cc_app-area_ui-place_legend"></a>
+
+### fn `place_legend`
+
+```rust
+pub fn place_legend(state: &mut AppState, view: ViewId, at: Option<DVec2>)
+```
+
+Put the legend's top left corner at `at`, or back beside the areas.
+
+<a id="cc_app-area_ui-legend_menu"></a>
+
+### fn `legend_menu`
+
+```rust
+pub fn legend_menu(resp: &Response, state: &mut AppState)
+```
+
+The context menu of the legend a right click picked
+(`Interaction::legend_menu`), on the canvas's response.
+
+<a id="cc_app-area_ui-legend_rows"></a>
+
+### fn `legend_rows`
+
+```rust
+pub fn legend_rows(ui: &mut Ui, state: &mut AppState, id: ViewId)
+```
+
+The rows of an area plan's properties about its legend: shown or not,
+its title, and the button that puts a moved one back beside the areas.
 
 <a id="cc_app-area_ui-boundary_props"></a>
 
@@ -1551,10 +1599,10 @@ pub fn show(ctx: &Context, state: &mut AppState)
 Imported CAD drawings in the app: the Import CAD and Import Image
 commands (file dialog or files dropped on the window), and their
 properties and layers, and Explode. Every change runs an engine command
-(`cad_import`, `image_import`, `element_set`, `cad_layers_set`,
+(`cad_import`, `cad_reload`, `image_import`, `element_set`, `cad_layers_set`,
 `cad_explode`).
 
-**Items:** [`EXTENSIONS`](#cc_app-cad_ui-extensions) · [`cad_view`](#cc_app-cad_ui-cad_view) · [`selected_import`](#cc_app-cad_ui-selected_import) · [`explode_selected`](#cc_app-cad_ui-explode_selected) · [`import_cad`](#cc_app-cad_ui-import_cad) · [`import_cad_path`](#cc_app-cad_ui-import_cad_path) · [`import_image`](#cc_app-cad_ui-import_image) · [`import_image_path`](#cc_app-cad_ui-import_image_path) · [`dropped_files`](#cc_app-cad_ui-dropped_files) · [`props`](#cc_app-cad_ui-props)
+**Items:** [`EXTENSIONS`](#cc_app-cad_ui-extensions) · [`cad_view`](#cc_app-cad_ui-cad_view) · [`selected_import`](#cc_app-cad_ui-selected_import) · [`explode_selected`](#cc_app-cad_ui-explode_selected) · [`import_cad`](#cc_app-cad_ui-import_cad) · [`link_cad`](#cc_app-cad_ui-link_cad) · [`reload`](#cc_app-cad_ui-reload) · [`change_file`](#cc_app-cad_ui-change_file) · [`unlink`](#cc_app-cad_ui-unlink) · [`import_cad_path`](#cc_app-cad_ui-import_cad_path) · [`place_cad`](#cc_app-cad_ui-place_cad) · [`import_image`](#cc_app-cad_ui-import_image) · [`import_image_path`](#cc_app-cad_ui-import_image_path) · [`dropped_files`](#cc_app-cad_ui-dropped_files) · [`props`](#cc_app-cad_ui-props)
 
 <a id="cc_app-cad_ui-extensions"></a>
 
@@ -1607,6 +1655,48 @@ pub fn import_cad(state: &mut AppState)
 
 Pick a DWG or DXF file and import it into the active view.
 
+<a id="cc_app-cad_ui-link_cad"></a>
+
+### fn `link_cad`
+
+```rust
+pub fn link_cad(state: &mut AppState)
+```
+
+Pick a DWG or DXF file and link it into the active view: imported, and
+read again when asked (`reload`).
+
+<a id="cc_app-cad_ui-reload"></a>
+
+### fn `reload`
+
+```rust
+pub fn reload(state: &mut AppState, id: Option<ElementId>, path: Option<PathBuf>)
+```
+
+Read linked drawings again (`cad_reload`): `id`, or every one; with
+`path`, `id` is linked to that file.
+
+<a id="cc_app-cad_ui-change_file"></a>
+
+### fn `change_file`
+
+```rust
+pub fn change_file(state: &mut AppState, id: ElementId)
+```
+
+Pick another file for the drawing `id` and link it to that one.
+
+<a id="cc_app-cad_ui-unlink"></a>
+
+### fn `unlink`
+
+```rust
+pub fn unlink(state: &mut AppState, id: ElementId)
+```
+
+Keep the linked drawing `id` as it is, no longer tied to its file.
+
 <a id="cc_app-cad_ui-import_cad_path"></a>
 
 ### fn `import_cad_path`
@@ -1617,6 +1707,16 @@ pub fn import_cad_path(state: &mut AppState, path: PathBuf)
 
 Import the drawing at `path` into the active view, select it and report
 what was read.
+
+<a id="cc_app-cad_ui-place_cad"></a>
+
+### fn `place_cad`
+
+```rust
+pub(crate) fn place_cad(state: &mut AppState, path: PathBuf, link: bool)
+```
+
+Import the drawing at `path` into the active view, or `link` it.
 
 <a id="cc_app-cad_ui-import_image"></a>
 
@@ -2283,7 +2383,11 @@ pub enum UiCommand
 - `CompRefPlane`
 - `CompDimension`
 - `CompEqual`
+- `CompMove`
+- `CompCopy`
+- `CompMirror`
 - `CompConnector`
+- `CompAttributes`
 - `CompSaveFile`
 - `CompFinish`
 - `CompCancel`
@@ -2322,6 +2426,10 @@ pub enum UiCommand
 - `EditBoundary`
 
   Open the sketch of the selected floor, ceiling, roof or mass.
+
+- `WallSweep`
+
+  Moldings and reveals along the selected walls.
 
 - `EditProfile`
 
@@ -2420,6 +2528,7 @@ pub enum UiCommand
   Supports along the selected pipes.
 
 - `MepSizing`
+- `PipeHydraulics`
 - `PanelDiagram`
 - `PlaceDeviceOf(cc_core::DeviceKind)`
 
@@ -2623,10 +2732,11 @@ pub enum UiCommand
 
   The Clash Detection dialog.
 
-- `LinkedModels`
+- `LinkCad`
 
   The Linked Models dialog.
 
+- `LinkedModels`
 - `Zones`
 - `DesignOptions`
 - `ActiveOption`
@@ -2826,6 +2936,124 @@ the ribbon.
 pub fn run(state: &mut AppState, ctx: &egui::Context, command: UiCommand)
 ```
 
+<a id="mod-cc_app-component_edit"></a>
+
+## `cc_app::component_edit`
+
+<sub>`crates/cc_app/src/component_edit.rs`</sub>
+
+Editing finished pieces in the component environment (issue #716): a
+picked piece is dragged, its faces by their handles, and moved, copied or
+mirrored by tools; and each view's visual style and section. The model is
+changed by the engine's `component_piece_*` commands.
+
+**Items:** [`ViewLook`](#cc_app-component_edit-viewlook) · [`Drag`](#cc_app-component_edit-drag) · [`Handle`](#cc_app-component_edit-handle) · [`handles`](#cc_app-component_edit-handles) · [`picked`](#cc_app-component_edit-picked) · [`canvas`](#cc_app-component_edit-canvas) · [`view_controls`](#cc_app-component_edit-view_controls)
+
+<a id="cc_app-component_edit-viewlook"></a>
+
+### struct `ViewLook`
+
+```rust
+pub struct ViewLook
+```
+
+How one view shows the pieces.
+
+**Traits:** `Debug`, `Clone`, `Default`, `PartialEq`
+
+**Fields**
+
+- `style: Option<VisualStyle>`
+
+  `None`: shaded in 3D, the wireframe elsewhere.
+
+- `cut: Option<String>`
+
+  The reference plane the view is a section at.
+
+
+**Methods**
+
+- `pub fn resolved(&self, def: &ComponentDef, kind: ComponentViewKind) -> ComponentLook`
+
+  As the view draws it: the plane where `def` has it now (a plane
+  deleted since cuts nothing).
+
+
+<a id="cc_app-component_edit-drag"></a>
+
+### struct `Drag`
+
+```rust
+pub struct Drag
+```
+
+What is being dragged in a view.
+
+**Traits:** `Debug`, `Clone`, `PartialEq`
+
+*Some fields are private.*
+
+<a id="cc_app-component_edit-handle"></a>
+
+### struct `Handle`
+
+```rust
+pub struct Handle
+```
+
+A handle of the picked piece: the face it drags, its place in the view
+and the way out of the piece.
+
+**Traits:** `Debug`, `Clone`, `PartialEq`
+
+**Fields**
+
+- `face: (PlaneAxis, f64)`
+- `at: DVec2`
+- `out: DVec2`
+
+<a id="cc_app-component_edit-handles"></a>
+
+### fn `handles`
+
+```rust
+pub fn handles(def: &ComponentDef, view: &ComponentView, kind: ComponentViewKind, index: usize) -> Vec<Handle>
+```
+
+The handles of piece `index` in a view: one on each face seen edge-on.
+
+<a id="cc_app-component_edit-picked"></a>
+
+### fn `picked`
+
+```rust
+pub fn picked(state: &AppState) -> Option<usize>
+```
+
+The piece picked, if it is one.
+
+<a id="cc_app-component_edit-canvas"></a>
+
+### fn `canvas`
+
+```rust
+pub fn canvas(ui: &Ui, resp: &egui::Response, painter: &egui::Painter, state: &mut AppState, view: &ComponentView, kind: ComponentViewKind, xf: &Xf, tol: f64) -> bool
+```
+
+The dragging of the picked piece and the tools that change it in one
+view. `true` when the view's pointer is theirs.
+
+<a id="cc_app-component_edit-view_controls"></a>
+
+### fn `view_controls`
+
+```rust
+pub fn view_controls(ui: &mut Ui, state: &mut AppState, kind: ComponentViewKind, rect: egui::Rect)
+```
+
+The visual style of a view and the plane it is a section at, over its corner.
+
 <a id="mod-cc_app-component_env"></a>
 
 ## `cc_app::component_env`
@@ -2914,6 +3142,14 @@ The tool of the environment.
 
   Three parallel planes: an outer one, the one kept halfway, the other.
 
+- `MovePiece { copy: bool, first: Option<(ComponentViewKind, DVec2)> }`
+
+  Two clicks move the picked piece, or a copy of it.
+
+- `MirrorPiece { copy: bool }`
+
+  A click on a plane mirrors the picked piece about it, or a copy of it.
+
 - `Connector`
 
   A click in the plan, front or side view places a connector.
@@ -2952,6 +3188,14 @@ pub struct Env
 
   The component was made as the environment opened (*New Component*):
   *Finish* picks the tool that places it.
+
+- `drag: Option<crate::component_edit::Drag>`
+
+  The picked piece, or one of its faces, being dragged.
+
+- `looks: BTreeMap<u8, crate::component_edit::ViewLook>`
+
+  Each view's visual style and section.
 
 - `scale: u32`
 
@@ -3295,7 +3539,7 @@ it; a point on a circle or an ellipse is written from its center. Other
 numbers are rounded to the micrometer. Editing keeps the expressions of
 the points that did not move.
 
-**Items:** [`PieceKind`](#cc_app-component_sketch-piecekind) · [`PieceSketch`](#cc_app-component_sketch-piecesketch) · [`section_points`](#cc_app-component_sketch-section_points) · [`um`](#cc_app-component_sketch-um) · [`offset`](#cc_app-component_sketch-offset) · [`snap`](#cc_app-component_sketch-snap) · [`same`](#cc_app-component_sketch-same) · [`written`](#cc_app-component_sketch-written) · [`piece`](#cc_app-component_sketch-piece) · [`start`](#cc_app-component_sketch-start) · [`edit`](#cc_app-component_sketch-edit) · [`finish`](#cc_app-component_sketch-finish) · [`canvas`](#cc_app-component_sketch-canvas) · [`options`](#cc_app-component_sketch-options)
+**Items:** [`PieceKind`](#cc_app-component_sketch-piecekind) · [`PieceSketch`](#cc_app-component_sketch-piecesketch) · [`section_points`](#cc_app-component_sketch-section_points) · [`um`](#cc_app-component_sketch-um) · [`offset`](#cc_app-component_sketch-offset) · [`snap`](#cc_app-component_sketch-snap) · [`coordinate`](#cc_app-component_sketch-coordinate) · [`same`](#cc_app-component_sketch-same) · [`written`](#cc_app-component_sketch-written) · [`piece`](#cc_app-component_sketch-piece) · [`start`](#cc_app-component_sketch-start) · [`edit`](#cc_app-component_sketch-edit) · [`finish`](#cc_app-component_sketch-finish) · [`canvas`](#cc_app-component_sketch-canvas) · [`options`](#cc_app-component_sketch-options)
 
 <a id="cc_app-component_sketch-piecekind"></a>
 
@@ -3416,6 +3660,16 @@ The point at `p` in `view`: on the planes whose lines pass within `tol`
 (a vertical line fixes u, a horizontal one v), elsewhere rounded to the
 millimeter; and whether it lies on a plane.
 
+<a id="cc_app-component_sketch-coordinate"></a>
+
+### fn `coordinate`
+
+```rust
+pub(crate) fn coordinate(view: &ComponentView, value: f64, along_u: bool) -> String
+```
+
+The expression of a coordinate: a plane's name, or a number.
+
 <a id="cc_app-component_sketch-same"></a>
 
 ### fn `same`
@@ -3500,6 +3754,35 @@ pub fn options(ui: &mut Ui, state: &mut AppState)
 
 The piece's options in the options bar: solid or void, a sweep's
 section, and what the sketch is waiting for.
+
+<a id="mod-cc_app-component_table"></a>
+
+## `cc_app::component_table`
+
+<sub>`crates/cc_app/src/component_table.rs`</sub>
+
+The attributes of a component (issue #637): one table of all its pieces
+in the component environment, where each position, size, condition and
+material is an expression or a name typed in place, and a piece's click
+is tied to one of the component's actions.
+
+**Items:** [`open`](#cc_app-component_table-open) · [`show`](#cc_app-component_table-show)
+
+<a id="cc_app-component_table-open"></a>
+
+### fn `open`
+
+```rust
+pub fn open(state: &mut AppState)
+```
+
+<a id="cc_app-component_table-show"></a>
+
+### fn `show`
+
+```rust
+pub fn show(ctx: &Context, state: &mut AppState)
+```
 
 <a id="mod-cc_app-connection_ui"></a>
 
@@ -5115,9 +5398,10 @@ the nearest reference linework, editable to move the element.
 pub fn temps(state: &AppState, drawing: &Drawing2D) -> Vec<Temp>
 ```
 
-Temporary dimensions of the single selected element in a plan: walls,
-beams and grids to the nearest parallel linework on each side; columns
-and components along X and Y; doors and windows along their wall, from
+Temporary dimensions of the single selected element in a plan, from its
+faces to the faces beside it (#791): walls, beams and grids (from their
+line) to the nearest parallel linework on each side; columns and
+components along X and Y; doors and windows along their wall, from
 their edges.
 
 <a id="mod-cc_app-dim_type_ui"></a>
@@ -6455,6 +6739,75 @@ pub(crate) fn combo<T: PartialEq + Copy>(ui: &mut egui::Ui, id: &str, value: &mu
 pub fn show(ctx: &Context, state: &mut AppState)
 ```
 
+<a id="mod-cc_app-grid_head_ui"></a>
+
+## `cc_app::grid_head_ui`
+
+<sub>`crates/cc_app/src/grid_head_ui.rs`</sub>
+
+Grids in elevations and sections on the canvas and in the palette (issue
+#774), like the levels of `level_head_ui`: a bubble dragged up or down
+stretches its line's end, and the ends of the grids aligned with it go
+along (Shift moves the one end alone); dragged sideways, it leaves its
+line with an elbow (dropped near the line, it goes back onto it). The
+palette types the line's ends and picks the ends with a bubble. Every
+change is one `grid_head_set`.
+
+**Items:** [`applies`](#cc_app-grid_head_ui-applies) · [`reset`](#cc_app-grid_head_ui-reset) · [`hide`](#cc_app-grid_head_ui-hide) · [`drag`](#cc_app-grid_head_ui-drag) · [`rows`](#cc_app-grid_head_ui-rows)
+
+<a id="cc_app-grid_head_ui-applies"></a>
+
+### fn `applies`
+
+```rust
+pub fn applies(state: &AppState, view: ViewId) -> bool
+```
+
+Whether `view` shows its grids as vertical lines `grid_head_set` adjusts.
+
+<a id="cc_app-grid_head_ui-reset"></a>
+
+### fn `reset`
+
+```rust
+pub fn reset(state: &mut AppState, view: ViewId, grid: ElementId)
+```
+
+Put the grid back in `view` as it draws it by default.
+
+<a id="cc_app-grid_head_ui-hide"></a>
+
+### fn `hide`
+
+```rust
+pub fn hide(state: &mut AppState, view: ViewId, grid: ElementId)
+```
+
+Hide the grid in `view`.
+
+<a id="cc_app-grid_head_ui-drag"></a>
+
+### fn `drag`
+
+```rust
+pub fn drag(painter: &Painter, xf: &Xf, state: &mut AppState, drawing: &Drawing2D, (view, bubble): (ViewId, BubbleHandle), start: DVec2, (raw, end): (Option<DVec2>, Option<DVec2>), (stopped, alone): (bool, bool))
+```
+
+A bubble being dragged from `start`: its preview while `raw` is under
+the pointer, and the line's new end or the elbow once the drag `stopped`
+at `end` (`alone`: Shift, the aligned ends stay).
+
+<a id="cc_app-grid_head_ui-rows"></a>
+
+### fn `rows`
+
+```rust
+pub fn rows(ui: &mut Ui, state: &mut AppState, view: ViewId, grid: ElementId)
+```
+
+The rows of a selected grid in an elevation or a section: the ends with
+a bubble there and where its line ends.
+
 <a id="mod-cc_app-group_ui"></a>
 
 ## `cc_app::group_ui`
@@ -6819,6 +7172,62 @@ pub fn push_recent(recent: &mut Vec<PathBuf>, path: &Path, max: usize)
 ```
 
 Remember `path` at the top of the recent projects list, which keeps at most `max` (at least one).
+
+<a id="mod-cc_app-hydraulics_ui"></a>
+
+## `cc_app::hydraulics_ui`
+
+<sub>`crates/cc_app/src/hydraulics_ui.rs`</sub>
+
+The Pipe Hydraulics window (*Systems*, issue #689): the places of the
+selected pipe's network with what each takes, the pressures and limits
+asked for, and the flow, speed, loss and pressure the engine works out
+(`pipe_hydraulics`), with the pipe sizes it suggests
+(`pipe_hydraulics_apply`). What is typed is kept while the app runs.
+
+**Items:** [`Inputs`](#cc_app-hydraulics_ui-inputs) · [`HydraulicsDialog`](#cc_app-hydraulics_ui-hydraulicsdialog) · [`open`](#cc_app-hydraulics_ui-open) · [`show`](#cc_app-hydraulics_ui-show)
+
+<a id="cc_app-hydraulics_ui-inputs"></a>
+
+### struct `Inputs`
+
+```rust
+pub struct Inputs
+```
+
+What the window asks the engine.
+
+**Traits:** `Clone`, `PartialEq`
+
+*Some fields are private.*
+
+<a id="cc_app-hydraulics_ui-hydraulicsdialog"></a>
+
+### struct `HydraulicsDialog`
+
+```rust
+pub struct HydraulicsDialog
+```
+
+The open Pipe Hydraulics window.
+
+*Some fields are private.*
+
+<a id="cc_app-hydraulics_ui-open"></a>
+
+### fn `open`
+
+```rust
+pub fn open(state: &mut AppState)
+```
+
+<a id="cc_app-hydraulics_ui-show"></a>
+
+### fn `show`
+
+```rust
+pub fn show(ctx: &Context, state: &mut AppState)
+```
 
 <a id="mod-cc_app-i18n"></a>
 
@@ -7234,7 +7643,7 @@ a light turns on where it stands, in a 2D view or a 3D view, without its
 properties being edited. A component's actions are made in its editor
 (see `crate::component_env`) and are also buttons in its properties.
 
-**Items:** [`start`](#cc_app-interact-start) · [`actions_of`](#cc_app-interact-actions_of) · [`click`](#cc_app-interact-click) · [`tool`](#cc_app-interact-tool)
+**Items:** [`start`](#cc_app-interact-start) · [`actions_of`](#cc_app-interact-actions_of) · [`click`](#cc_app-interact-click) · [`piece_of`](#cc_app-interact-piece_of) · [`tool`](#cc_app-interact-tool)
 
 <a id="cc_app-interact-start"></a>
 
@@ -7261,18 +7670,30 @@ How many actions the placed component `id` has (`None`: not a component).
 ### fn `click`
 
 ```rust
-pub fn click(state: &mut AppState, picked: Option<ElementId>)
+pub fn click(state: &mut AppState, picked: Option<ElementId>, piece: Option<String>)
 ```
 
-A click on `picked` (what was under the pointer): a component with an
-action runs its first one; anything else says why nothing happened.
+A click on `picked` (what was under the pointer) and, when it is known,
+its `piece`: a component runs the action of that piece (see
+`cc_core::ComponentDef::action_for`); anything else says why nothing
+happened.
+
+<a id="cc_app-interact-piece_of"></a>
+
+### fn `piece_of`
+
+```rust
+pub fn piece_of(state: &AppState, id: ElementId, ray: cc_geom::Ray, reach: f64) -> Option<String>
+```
+
+The name of the piece of component `id` that `ray` meets (or passes within `reach` of).
 
 <a id="cc_app-interact-tool"></a>
 
 ### fn `tool`
 
 ```rust
-pub fn tool(ui: &Ui, resp: &Response, painter: &Painter, state: &mut AppState, xf: &Xf, drawing: &Drawing2D)
+pub fn tool(ui: &Ui, resp: &Response, painter: &Painter, state: &mut AppState, view: &cc_core::View, xf: &Xf, drawing: &Drawing2D)
 ```
 
 The tool in a 2D view: the component under the pointer that has an
@@ -8110,7 +8531,7 @@ and is dropped if its client goes or another project is opened meanwhile
 (`Queue`). Commands that replace the
 project (new, open, import) are refused while it has unsaved changes.
 
-**Items:** [`Link`](#cc_app-live_link-link) · [`answer`](#cc_app-live_link-answer) · [`context`](#cc_app-live_link-context)
+**Items:** [`Link`](#cc_app-live_link-link) · [`answer`](#cc_app-live_link-answer) · [`busy`](#cc_app-live_link-busy) · [`execute`](#cc_app-live_link-execute) · [`context`](#cc_app-live_link-context)
 
 <a id="cc_app-live_link-link"></a>
 
@@ -8147,6 +8568,26 @@ pub fn answer(state: &mut AppState, method: &str, params: Value) -> Result<Value
 ```
 
 The answer to one request.
+
+<a id="cc_app-live_link-busy"></a>
+
+### fn `busy`
+
+```rust
+pub(crate) fn busy(state: &AppState) -> Option<&'static str>
+```
+
+Why an edit cannot run now, if it cannot.
+
+<a id="cc_app-live_link-execute"></a>
+
+### fn `execute`
+
+```rust
+pub(crate) fn execute(state: &mut AppState, name: &str, args: Value) -> Result<Value, EngineError>
+```
+
+Run `name` in the app's session, as the command palette does.
 
 <a id="cc_app-live_link-context"></a>
 
@@ -9586,9 +10027,9 @@ Placing a door or window on a wall in a plan or a 3D view (see
 cursor, a snap of its center or one of its edges to an imported drawing
 or the underlay (issue #251), or a distance typed from either end of the
 wall (issue #250), and the temporary dimensions from its edges to both
-ends (issue #713).
+ends (issue #713), or to the lines their ends were dragged to (issue #583).
 
-**Items:** [`Part`](#cc_app-opening_place-part) · [`Snapped`](#cc_app-opening_place-snapped) · [`Placement`](#cc_app-opening_place-placement) · [`center_range`](#cc_app-opening_place-center_range) · [`face_ends`](#cc_app-opening_place-face_ends) · [`side_of`](#cc_app-opening_place-side_of) · [`place`](#cc_app-opening_place-place) · [`paint_dimensions`](#cc_app-opening_place-paint_dimensions)
+**Items:** [`Part`](#cc_app-opening_place-part) · [`Snapped`](#cc_app-opening_place-snapped) · [`Placement`](#cc_app-opening_place-placement) · [`center_range`](#cc_app-opening_place-center_range) · [`face_ends`](#cc_app-opening_place-face_ends) · [`References`](#cc_app-opening_place-references) · [`grips`](#cc_app-opening_place-grips) · [`reference_at`](#cc_app-opening_place-reference_at) · [`side_of`](#cc_app-opening_place-side_of) · [`place`](#cc_app-opening_place-place) · [`paint_dimensions`](#cc_app-opening_place-paint_dimensions)
 
 <a id="cc_app-opening_place-part"></a>
 
@@ -9679,6 +10120,72 @@ Where the face of `g` on side `side` (1 left, -1 right) starts and ends
 along the wall, after its joins: at a corner the inner face starts past
 the centerline's end and the outer one before it (issue #733).
 
+<a id="cc_app-opening_place-references"></a>
+
+### struct `References`
+
+```rust
+pub struct References
+```
+
+What the placement dimensions of an opening measure to, where the user
+dragged their ends off the wall's ends (issue #583): places along the
+wall, kept while openings go on the same wall.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Default`
+
+**Fields**
+
+- `wall: Option<(cc_core::ElementId, f64)>`
+
+  The wall last aimed at and the side of it the cursor was on.
+
+- `start: Option<f64>`
+- `end: Option<f64>`
+- `drag: Option<(bool, Option<f64>)>`
+
+  The end being dragged (`true`: the one toward the wall's end) and
+  where it is, once over something to measure to.
+
+
+**Methods**
+
+- `pub fn aim(&mut self, wall: cc_core::ElementId, side: f64)`
+
+  Follow the cursor to `wall`; another wall starts over from its ends.
+
+- `pub fn ends(&self, g: &WallGeom, side: f64) -> (f64, f64)`
+
+  Where the dimensions beside the face on side `side` measure to.
+
+- `pub fn release(&mut self)`
+
+  Drop the dragged end where it is; over nothing it goes back to the wall's end.
+
+
+<a id="cc_app-opening_place-grips"></a>
+
+### fn `grips`
+
+```rust
+pub fn grips(g: &WallGeom, side: f64, refs: &References, ppm: f64) -> [DVec2; 2]
+```
+
+The grips of the dimensions, at the two places they measure to.
+
+<a id="cc_app-opening_place-reference_at"></a>
+
+### fn `reference_at`
+
+```rust
+pub fn reference_at(g: &WallGeom, side: f64, u: f64, lines: &[(DVec2, DVec2)], features: &CadSnap, r: f64) -> Option<f64>
+```
+
+The place along `g` a dimension dragged to `u` measures to: the nearest
+within `r` of its face's ends on side `side`, the edges and centers of
+its openings, and the `lines` and points of `features` across it (see
+`crossing`).
+
 <a id="cc_app-opening_place-side_of"></a>
 
 ### fn `side_of`
@@ -9694,14 +10201,15 @@ The side of the wall the cursor at wall-local `v` is on: 1 left, -1 right.
 ### fn `place`
 
 ```rust
-pub fn place(g: &WallGeom, width: f64, (u, v): (f64, f64), features: &CadSnap, r: f64, typed: &TypedInput) -> Option<Placement>
+pub fn place(g: &WallGeom, width: f64, (u, v): (f64, f64), features: &CadSnap, r: f64, typed: &TypedInput, refs: &References) -> Option<Placement>
 ```
 
 The center of an opening `width` wide on `g` for the cursor at wall-local
 `(u, v)`: a typed distance first (the first field from the start of the
 face the cursor is beside to the opening's near edge, the second, after
-Tab, from its other edge to the end of that face; the active one wins when
-both are typed), else a snap of its center or an edge to `features` within `r`,
+Tab, from its other edge to the end of that face, or from where `refs`
+has their dimensions measure to; the active one wins when both are
+typed), else a snap of its center or an edge to `features` within `r`,
 else the cursor; always kept inside the wall. `None` when the wall is too short.
 
 <a id="cc_app-opening_place-paint_dimensions"></a>
@@ -9709,12 +10217,13 @@ else the cursor; always kept inside the wall. `None` when the wall is too short.
 ### fn `paint_dimensions`
 
 ```rust
-pub fn paint_dimensions(painter: &Painter, xf: &impl PlanScreen, g: &WallGeom, (u0, u1): (f64, f64), side: f64, typed: &TypedInput)
+pub fn paint_dimensions(painter: &Painter, xf: &impl PlanScreen, g: &WallGeom, (u0, u1): (f64, f64), side: f64, typed: &TypedInput, refs: &References)
 ```
 
 Draw the temporary dimensions from the edges of the opening, from `u0` to
 `u1` along the wall, to the ends of its face on side `side` (1 left, -1
-right), beside that face, with the typed values in place of the measures being typed.
+right) or to what `refs` has them measure to, beside that face, with the
+typed values in place of the measures being typed.
 
 <a id="mod-cc_app-paint"></a>
 
@@ -12263,6 +12772,10 @@ elsewhere (`i18n`, `Updates`), but stored and restored here too.
   Import CAD brings a drawing's blocks in as detail components instead
   of exploding them into the imported drawing.
 
+- `modern_dxf: bool`
+
+  DXF files are written in the 2004 format instead of R12.
+
 - `snaps: crate::snaps::SnapSettings`
 
   Which points the tools snap to.
@@ -12334,6 +12847,11 @@ elsewhere (`i18n`, `Updates`), but stored and restored here too.
 
   AI agents (`ccad mcp`) may work on the open project over the live
   link (see `crate::live_link`).
+
+- `watch_folder: Option<PathBuf>`
+
+  Macros dropped in this folder run in the open project (see
+  `crate::watch_folder`); none: nothing is watched.
 
 - `panels: crate::side_panels::PanelLayout`
 
@@ -12558,13 +13076,14 @@ pub fn show(ctx: &Context, state: &mut AppState)
 Tab cycles the pre-selection in 2D views (issue #406). With the Select
 tool, the elements under the pointer are candidates in pick order (what a
 click takes first, then the others), plus the chain of walls joined to the
-first wall among them; Tab and Shift+Tab step through them, the highlight
+first wall among them, and a wall framing before its own studs and tracks
+(#540); Tab and Shift+Tab step through them, the highlight
 and the status bar show the current one, and a click selects it.
 The raw input hook takes Tab over the canvas (`take_tab`), before egui
 moves the keyboard focus with it; the canvas applies the steps in
 `frame` the same frame.
 
-**Items:** [`ANCHOR_SLACK`](#cc_app-preselect-anchor_slack) · [`Candidate`](#cc_app-preselect-candidate) · [`candidates`](#cc_app-preselect-candidates) · [`step`](#cc_app-preselect-step) · [`Cycle`](#cc_app-preselect-cycle) · [`TabCycle`](#cc_app-preselect-tabcycle) · [`take_tab`](#cc_app-preselect-take_tab) · [`frame`](#cc_app-preselect-frame) · [`label`](#cc_app-preselect-label)
+**Items:** [`ANCHOR_SLACK`](#cc_app-preselect-anchor_slack) · [`Candidate`](#cc_app-preselect-candidate) · [`candidates`](#cc_app-preselect-candidates) · [`whole_framing`](#cc_app-preselect-whole_framing) · [`framing_of`](#cc_app-preselect-framing_of) · [`selected_framing`](#cc_app-preselect-selected_framing) · [`with_framing_members`](#cc_app-preselect-with_framing_members) · [`step`](#cc_app-preselect-step) · [`Cycle`](#cc_app-preselect-cycle) · [`TabCycle`](#cc_app-preselect-tabcycle) · [`take_tab`](#cc_app-preselect-take_tab) · [`frame`](#cc_app-preselect-frame) · [`label`](#cc_app-preselect-label)
 
 <a id="cc_app-preselect-anchor_slack"></a>
 
@@ -12613,6 +13132,50 @@ The candidates from the elements under the pointer in pick order
 (`Drawing2D::hits_at`): each of them, and right after the first one
 that `chain_of` gives a chain for (a wall), that chain when it has more
 than one wall.
+
+<a id="cc_app-preselect-whole_framing"></a>
+
+### fn `whole_framing`
+
+```rust
+pub fn whole_framing(project: &Project, selection: &BTreeSet<ElementId>, hit: ElementId) -> Option<ElementId>
+```
+
+The wall framing a click on `hit` takes instead of it: the framing `hit`
+is a stud, track or other member of. `None` once the framing or one of
+its members is selected, when a click takes the member itself (#540).
+
+<a id="cc_app-preselect-framing_of"></a>
+
+### fn `framing_of`
+
+```rust
+pub fn framing_of(project: &Project, id: ElementId) -> Option<ElementId>
+```
+
+The wall framing `id` is a member of.
+
+<a id="cc_app-preselect-selected_framing"></a>
+
+### fn `selected_framing`
+
+```rust
+pub fn selected_framing(project: &Project, selection: &BTreeSet<ElementId>, id: ElementId) -> Option<ElementId>
+```
+
+The selected wall framing that `id`, not selected itself, is a member of:
+what Ctrl+click and the context menu act on.
+
+<a id="cc_app-preselect-with_framing_members"></a>
+
+### fn `with_framing_members`
+
+```rust
+pub fn with_framing_members(project: &Project, ids: &BTreeSet<ElementId>) -> BTreeSet<ElementId>
+```
+
+`ids` and the members of the wall framings among them, which draw
+nothing of their own: what a selection highlights.
 
 <a id="cc_app-preselect-step"></a>
 
@@ -13034,7 +13597,7 @@ Properties palette: instance parameters of the selection, or of the active view.
 A header block names what is shown (and its type, with "Edit Type"); below
 it, parameters are listed in collapsible sections of a two-column table.
 
-**Items:** [`key`](#cc_app-properties-key) · [`body`](#cc_app-properties-body) · [`MultiSummary`](#cc_app-properties-multisummary) · [`underlay_rows`](#cc_app-properties-underlay_rows) · [`underlay_patch`](#cc_app-properties-underlay_patch) · [`length_drag`](#cc_app-properties-length_drag) · [`size_drag`](#cc_app-properties-size_drag) · [`field_label`](#cc_app-properties-field_label) · [`field_name`](#cc_app-properties-field_name) · [`slope_drag`](#cc_app-properties-slope_drag) · [`paper_drag`](#cc_app-properties-paper_drag) · [`weight_drag`](#cc_app-properties-weight_drag) · [`decimal_paper_drag`](#cc_app-properties-decimal_paper_drag) · [`ParamEdit`](#cc_app-properties-paramedit) · [`param_editor`](#cc_app-properties-param_editor) · [`area_drag`](#cc_app-properties-area_drag) · [`volume_drag`](#cc_app-properties-volume_drag) · [`number_drag`](#cc_app-properties-number_drag) · [`param_value`](#cc_app-properties-param_value)
+**Items:** [`key`](#cc_app-properties-key) · [`body`](#cc_app-properties-body) · [`MultiSummary`](#cc_app-properties-multisummary) · [`underlay_rows`](#cc_app-properties-underlay_rows) · [`underlay_patch`](#cc_app-properties-underlay_patch) · [`length_drag`](#cc_app-properties-length_drag) · [`size_drag`](#cc_app-properties-size_drag) · [`field_label`](#cc_app-properties-field_label) · [`field_name`](#cc_app-properties-field_name) · [`slope_drag`](#cc_app-properties-slope_drag) · [`paper_drag`](#cc_app-properties-paper_drag) · [`weight_drag`](#cc_app-properties-weight_drag) · [`decimal_paper_drag`](#cc_app-properties-decimal_paper_drag) · [`ParamEdit`](#cc_app-properties-paramedit) · [`param_editor`](#cc_app-properties-param_editor) · [`area_drag`](#cc_app-properties-area_drag) · [`volume_drag`](#cc_app-properties-volume_drag) · [`number_drag`](#cc_app-properties-number_drag) · [`param_text`](#cc_app-properties-param_text) · [`param_value`](#cc_app-properties-param_value)
 
 <a id="cc_app-properties-key"></a>
 
@@ -13251,6 +13814,16 @@ project's volume unit (see `area_drag`).
 ```rust
 pub fn number_drag(value: &mut f64) -> DragValue<'_>
 ```
+
+<a id="cc_app-properties-param_text"></a>
+
+### fn `param_text`
+
+```rust
+pub fn param_text(kind: cc_core::ParamKind, value: f64) -> String
+```
+
+A numeric or yes/no parameter's value, as read.
 
 <a id="cc_app-properties-param_value"></a>
 
@@ -15652,7 +16225,7 @@ Object snaps (issue #317): which points the tools snap to (a preference),
 and the snap points of the elements a view draws, so that every element
 shown has them, not only those the tools know by their geometry.
 
-**Items:** [`SnapSettings`](#cc_app-snaps-snapsettings) · [`SnapOption`](#cc_app-snaps-snapoption) · [`drawing_snap`](#cc_app-snaps-drawing_snap)
+**Items:** [`SnapSettings`](#cc_app-snaps-snapsettings) · [`SnapOption`](#cc_app-snaps-snapoption) · [`Keep`](#cc_app-snaps-keep) · [`drawing_snap`](#cc_app-snaps-drawing_snap) · [`drawing_snap_where`](#cc_app-snaps-drawing_snap_where) · [`short_side_point`](#cc_app-snaps-short_side_point)
 
 <a id="cc_app-snaps-snapsettings"></a>
 
@@ -15749,6 +16322,16 @@ A snap setting: its storage code and the key of its name.
   The i18n key of its name.
 
 
+<a id="cc_app-snaps-keep"></a>
+
+### type alias `Keep`
+
+```rust
+pub type Keep<'a> = &'a dyn Fn(LineStyle, ElementId) -> bool
+```
+
+Which lines of a drawing to snap to, by their style and element.
+
 <a id="cc_app-snaps-drawing_snap"></a>
 
 ### fn `drawing_snap`
@@ -15760,6 +16343,30 @@ pub fn drawing_snap(drawing: &Drawing2D, raw: DVec2, r: f64, out: &mut CadSnap)
 Snap features of the elements `drawing` shows near `raw`: the lines
 passing within `r`, their ends where they are corners and their
 midpoints. See `Drawing2D::lines_near` for what is left out.
+
+<a id="cc_app-snaps-drawing_snap_where"></a>
+
+### fn `drawing_snap_where`
+
+```rust
+pub fn drawing_snap_where(drawing: &Drawing2D, raw: DVec2, r: f64, keep: Keep, out: &mut CadSnap)
+```
+
+`drawing_snap` of the lines `keep` accepts.
+
+<a id="cc_app-snaps-short_side_point"></a>
+
+### fn `short_side_point`
+
+```rust
+pub fn short_side_point(drawing: &Drawing2D, p: DVec2, raw: DVec2, anchor: Option<DVec2>, short: f64, keep: Keep) -> Option<DVec2>
+```
+
+The point to measure to on a side shorter than `short` through `p`, in
+place of its middle or any other point of it (issue #791): that side is
+the thickness of a board or a wall, and its middle the axis, which is no
+face. Square to the side from `anchor` when that falls on it (the length
+of a board from end to end), else the corner nearest to `raw`.
 
 <a id="mod-cc_app-stair_ui"></a>
 
@@ -16073,6 +16680,15 @@ pub struct Dialogs
 
   Plumbing systems and electrical circuits.
 
+- `hydraulics: Option<crate::hydraulics_ui::HydraulicsDialog>`
+
+  The Pipe Hydraulics window, and what was typed in it last.
+
+- `component_table: bool`
+
+  The table of the component's pieces is open (`crate::component_table`).
+
+- `hydraulics_last: Option<crate::hydraulics_ui::Inputs>`
 - `sizing: bool`
 
   Sizing of the pipes and circuits.
@@ -16196,6 +16812,7 @@ pub struct Dialogs
 
   *Structure → Light Steel Frame / Wood Frame*.
 
+- `wall_sweep: Option<crate::wall_sweep_ui::WallSweepDialog>`
 - `profiles_resume: Option<crate::graphics_dialog::Edits>`
 
   The Profile Manager's edits while one of its profiles is in a
@@ -17387,8 +18004,7 @@ pub fn element_section(ui: &mut Ui, state: &mut AppState, el: &Element)
 ```
 
 The *Tag* section of a selected element that has a tag in the active
-view (a tagged element in a plan, a grid in a plan, an elevation or a
-section).
+view (in a plan, an elevation or a section).
 
 <a id="cc_app-tag_type_ui-view_rows"></a>
 
@@ -17398,8 +18014,8 @@ section).
 pub fn view_rows(ui: &mut Ui, state: &mut AppState, id: ViewId)
 ```
 
-A view's tag rows: the tag type per target of a floor or ceiling plan,
-the mark type of a section or an elevation.
+A view's tag rows: what it tags on demand, the tag type per target it
+tags, and the mark type of a section or an elevation.
 
 <a id="mod-cc_app-text_tool"></a>
 
@@ -18609,7 +19225,7 @@ picked piece or plane.
 Modeling tools: selection, walls, hosted openings, sketches, sections,
 rooms, grids and dimensions.
 
-**Items:** [`Tool`](#cc_app-tools-tool) · [`DimensionMode`](#cc_app-tools-dimensionmode) · [`Drag`](#cc_app-tools-drag) · [`Interaction`](#cc_app-tools-interaction) · [`ChainAt`](#cc_app-tools-chainat) · [`ChainStep`](#cc_app-tools-chainstep) · [`chain_back`](#cc_app-tools-chain_back) · [`chain_forward`](#cc_app-tools-chain_forward) · [`DimChain`](#cc_app-tools-dimchain) · [`Snap`](#cc_app-tools-snap) · [`snap_at`](#cc_app-tools-snap_at) · [`snap_on_level`](#cc_app-tools-snap_on_level) · [`along_line`](#cc_app-tools-along_line) · [`SNAP_PX`](#cc_app-tools-snap_px) · [`cad_snap`](#cc_app-tools-cad_snap) · [`CadIndexEntry`](#cc_app-tools-cadindexentry) · [`underlay_snap`](#cc_app-tools-underlay_snap) · [`round_step`](#cc_app-tools-round_step) · [`round_fine`](#cc_app-tools-round_fine) · [`select_box`](#cc_app-tools-select_box) · [`ModelSnaps`](#cc_app-tools-modelsnaps) · [`draw_snap`](#cc_app-tools-draw_snap) · [`label`](#cc_app-tools-label) · [`TEMP_DIM`](#cc_app-tools-temp_dim) · [`dim_text`](#cc_app-tools-dim_text) · [`temp_measure`](#cc_app-tools-temp_measure) · [`temp_dimension`](#cc_app-tools-temp_dimension) · [`dimension_line`](#cc_app-tools-dimension_line) · [`TypedInput`](#cc_app-tools-typedinput) · [`handle`](#cc_app-tools-handle) · [`run_create`](#cc_app-tools-run_create) · [`MepOptions`](#cc_app-tools-mepoptions) · [`device_type`](#cc_app-tools-device_type) · [`ComponentGroup`](#cc_app-tools-componentgroup) · [`component_group`](#cc_app-tools-component_group) · [`tool_types`](#cc_app-tools-tool_types) · [`mep_component_type`](#cc_app-tools-mep_component_type) · [`Run`](#cc_app-tools-run) · [`default_run_offset`](#cc_app-tools-default_run_offset) · [`TrussOptions`](#cc_app-tools-trussoptions) · [`truss_command`](#cc_app-tools-truss_command) · [`BracingOptions`](#cc_app-tools-bracingoptions) · [`bracing_command`](#cc_app-tools-bracing_command) · [`foundation_type`](#cc_app-tools-foundation_type) · [`is_strip`](#cc_app-tools-is_strip) · [`grid_crossings`](#cc_app-tools-grid_crossings) · [`beam_command`](#cc_app-tools-beam_command) · [`RailingHostOptions`](#cc_app-tools-railinghostoptions) · [`railing_host`](#cc_app-tools-railing_host) · [`SweepOptions`](#cc_app-tools-sweepoptions) · [`finish_sweep`](#cc_app-tools-finish_sweep) · [`finish_railing`](#cc_app-tools-finish_railing) · [`chained_segment`](#cc_app-tools-chained_segment) · [`linear_direction`](#cc_app-tools-linear_direction) · [`draw_line_guide`](#cc_app-tools-draw_line_guide) · [`paint_dimension`](#cc_app-tools-paint_dimension) · [`line_at`](#cc_app-tools-line_at) · [`point_on_segment`](#cc_app-tools-point_on_segment) · [`arc_at`](#cc_app-tools-arc_at) · [`place_wall_segment`](#cc_app-tools-place_wall_segment) · [`wall_body`](#cc_app-tools-wall_body) · [`WallMode`](#cc_app-tools-wallmode) · [`spline_wall_escape`](#cc_app-tools-spline_wall_escape) · [`arc_preview`](#cc_app-tools-arc_preview) · [`takes_sill`](#cc_app-tools-takes_sill) · [`SILL_RANGE`](#cc_app-tools-sill_range) · [`hosted_sill`](#cc_app-tools-hosted_sill) · [`create_opening`](#cc_app-tools-create_opening) · [`add_opening`](#cc_app-tools-add_opening) · [`resize_cursor`](#cc_app-tools-resize_cursor) · [`move_elements`](#cc_app-tools-move_elements) · [`copy_elements`](#cc_app-tools-copy_elements) · [`duplicate`](#cc_app-tools-duplicate) · [`rotate_elements`](#cc_app-tools-rotate_elements) · [`mirror_elements`](#cc_app-tools-mirror_elements) · [`rotate_selection`](#cc_app-tools-rotate_selection)
+**Items:** [`Tool`](#cc_app-tools-tool) · [`DimensionMode`](#cc_app-tools-dimensionmode) · [`Drag`](#cc_app-tools-drag) · [`Interaction`](#cc_app-tools-interaction) · [`ChainAt`](#cc_app-tools-chainat) · [`ChainStep`](#cc_app-tools-chainstep) · [`chain_back`](#cc_app-tools-chain_back) · [`chain_forward`](#cc_app-tools-chain_forward) · [`DimChain`](#cc_app-tools-dimchain) · [`Snap`](#cc_app-tools-snap) · [`snap_at`](#cc_app-tools-snap_at) · [`snap_on_level`](#cc_app-tools-snap_on_level) · [`along_line`](#cc_app-tools-along_line) · [`SNAP_PX`](#cc_app-tools-snap_px) · [`cad_snap`](#cc_app-tools-cad_snap) · [`CadIndexEntry`](#cc_app-tools-cadindexentry) · [`underlay_snap`](#cc_app-tools-underlay_snap) · [`round_step`](#cc_app-tools-round_step) · [`round_fine`](#cc_app-tools-round_fine) · [`select_box`](#cc_app-tools-select_box) · [`ModelSnaps`](#cc_app-tools-modelsnaps) · [`draw_snap`](#cc_app-tools-draw_snap) · [`label`](#cc_app-tools-label) · [`TEMP_DIM`](#cc_app-tools-temp_dim) · [`dim_text`](#cc_app-tools-dim_text) · [`temp_measure`](#cc_app-tools-temp_measure) · [`temp_dimension`](#cc_app-tools-temp_dimension) · [`dimension_line`](#cc_app-tools-dimension_line) · [`TypedInput`](#cc_app-tools-typedinput) · [`handle`](#cc_app-tools-handle) · [`run_create`](#cc_app-tools-run_create) · [`MepOptions`](#cc_app-tools-mepoptions) · [`device_type`](#cc_app-tools-device_type) · [`ComponentGroup`](#cc_app-tools-componentgroup) · [`component_group`](#cc_app-tools-component_group) · [`tool_types`](#cc_app-tools-tool_types) · [`mep_component_type`](#cc_app-tools-mep_component_type) · [`Run`](#cc_app-tools-run) · [`default_run_offset`](#cc_app-tools-default_run_offset) · [`TrussOptions`](#cc_app-tools-trussoptions) · [`truss_command`](#cc_app-tools-truss_command) · [`BracingOptions`](#cc_app-tools-bracingoptions) · [`bracing_command`](#cc_app-tools-bracing_command) · [`foundation_type`](#cc_app-tools-foundation_type) · [`is_strip`](#cc_app-tools-is_strip) · [`grid_crossings`](#cc_app-tools-grid_crossings) · [`beam_command`](#cc_app-tools-beam_command) · [`RailingHostOptions`](#cc_app-tools-railinghostoptions) · [`railing_host`](#cc_app-tools-railing_host) · [`SweepOptions`](#cc_app-tools-sweepoptions) · [`finish_sweep`](#cc_app-tools-finish_sweep) · [`finish_railing`](#cc_app-tools-finish_railing) · [`chained_segment`](#cc_app-tools-chained_segment) · [`linear_direction`](#cc_app-tools-linear_direction) · [`draw_line_guide`](#cc_app-tools-draw_line_guide) · [`paint_dimension`](#cc_app-tools-paint_dimension) · [`line_at`](#cc_app-tools-line_at) · [`point_on_segment`](#cc_app-tools-point_on_segment) · [`arc_at`](#cc_app-tools-arc_at) · [`place_wall_segment`](#cc_app-tools-place_wall_segment) · [`wall_body`](#cc_app-tools-wall_body) · [`WallMode`](#cc_app-tools-wallmode) · [`spline_wall_escape`](#cc_app-tools-spline_wall_escape) · [`arc_preview`](#cc_app-tools-arc_preview) · [`takes_sill`](#cc_app-tools-takes_sill) · [`SILL_RANGE`](#cc_app-tools-sill_range) · [`hosted_sill`](#cc_app-tools-hosted_sill) · [`create_opening`](#cc_app-tools-create_opening) · [`add_opening`](#cc_app-tools-add_opening) · [`resize_cursor`](#cc_app-tools-resize_cursor) · [`move_elements`](#cc_app-tools-move_elements) · [`copy_elements`](#cc_app-tools-copy_elements) · [`duplicate`](#cc_app-tools-duplicate) · [`rotate_elements`](#cc_app-tools-rotate_elements) · [`mirror_elements`](#cc_app-tools-mirror_elements) · [`rotate_selection`](#cc_app-tools-rotate_selection) · [`tilt_selection`](#cc_app-tools-tilt_selection)
 
 <a id="cc_app-tools-tool"></a>
 
@@ -18925,6 +19541,10 @@ pub enum Drag
 
   The room colors legend of a floor plan: its corners when the drag started.
 
+- `AreaLegend { lo: DVec2, hi: DVec2, start: DVec2, }`
+
+  The legend of an area plan: its corners when the drag started.
+
 - `Section { view: ViewId, part: crate::section_mark::Part, start: DVec2, }`
 
   A section's mark in a plan: the whole mark, an end or a piece of
@@ -19021,6 +19641,10 @@ Transient state of the active tool.
 
   Rotation of the next component, degrees.
 
+- `tilt: f64`
+
+  Tilt of the next component about its own X axis, before its rotation, degrees.
+
 - `plane_z: Option<f64>`
 
   Height of the working plane of a tool in the 3D view (the first point picked).
@@ -19053,6 +19677,10 @@ Transient state of the active tool.
 
   The level a context menu was opened on in an elevation or a section: the view and the level.
 
+- `legend_menu: Option<ViewId>`
+
+  The area plan a context menu was opened on the legend of.
+
 - `element_menu: Option<ViewId>`
 
   The view whose right-click menu of the selection (or of the view) is open (see `crate::context_menu`).
@@ -19064,6 +19692,10 @@ Transient state of the active tool.
 - `tab: crate::preselect::TabCycle`
 
   Tab cycling the Select tool's pre-selection (issue #406).
+
+- `opening_refs: crate::opening_place::References`
+
+  What the dimensions of the opening being placed measure to (issue #583).
 
 
 **Methods**
@@ -20071,6 +20703,7 @@ pub fn move_elements(state: &mut AppState, ids: &[ElementId], delta: DVec2)
 ```
 
 Translate elements; hosted elements slide along their host unless it moves too.
+The pipes and other runs joined to them follow.
 
 <a id="cc_app-tools-copy_elements"></a>
 
@@ -20122,11 +20755,22 @@ elements mirrored or created (copies are selected).
 pub fn rotate_selection(state: &mut AppState) -> bool
 ```
 
-Space on a selection: components and columns turn 90° about their
+Space on a selection: components, columns, stairs and ramps turn 90° about their
 insertion point, doors and windows flip to the other side of the wall,
 walls swap their exterior and interior sides (their doors and windows
 going with them). Returns whether anything changed (one undo step), and
 says so in the status bar; walls that cannot be flipped say why there.
+
+<a id="cc_app-tools-tilt_selection"></a>
+
+### fn `tilt_selection`
+
+```rust
+pub fn tilt_selection(state: &mut AppState) -> bool
+```
+
+Shift and Space on a selection: components tip over 90° about their own
+X axis as seen in plan (one undo step), their connectors with them.
 
 <a id="mod-cc_app-trench_ui"></a>
 
@@ -21658,6 +22302,133 @@ pub fn palette_rows(ui: &mut Ui, state: &mut AppState, el: &Element, w: &Wall)
 
 The *Profile* section of a straight wall's properties: whether it has a
 profile, and the buttons that edit and remove it.
+
+<a id="mod-cc_app-wall_sweep_ui"></a>
+
+## `cc_app::wall_sweep_ui`
+
+<sub>`crates/cc_app/src/wall_sweep_ui.rs`</sub>
+
+*Modify | Walls → Wall Sweep*: the dialog that runs `wall_sweep_create`
+on the selected walls (moldings and reveals, see
+`cc_core::wall_sweep`), and the rows of a sweep that runs along a wall.
+
+**Items:** [`Faces`](#cc_app-wall_sweep_ui-faces) · [`WallSweepDialog`](#cc_app-wall_sweep_ui-wallsweepdialog) · [`open`](#cc_app-wall_sweep_ui-open) · [`command`](#cc_app-wall_sweep_ui-command) · [`show`](#cc_app-wall_sweep_ui-show) · [`rows`](#cc_app-wall_sweep_ui-rows)
+
+<a id="cc_app-wall_sweep_ui-faces"></a>
+
+### enum `Faces`
+
+```rust
+pub enum Faces
+```
+
+The faces a new sweep goes on: the codes of `wall_sweep_create`.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`
+
+**Variants**
+
+- `Interior`
+- `Exterior`
+- `Both`
+
+<a id="cc_app-wall_sweep_ui-wallsweepdialog"></a>
+
+### struct `WallSweepDialog`
+
+```rust
+pub struct WallSweepDialog
+```
+
+**Traits:** `Debug`, `Clone`
+
+**Fields**
+
+- `reveal: bool`
+
+  Cut into the wall instead of standing off it.
+
+- `type_id: Option<ElementTypeId>`
+
+  `None`: the project has no sweep type yet and gets a baseboard.
+
+- `faces: Faces`
+- `from_top: bool`
+- `height: f64`
+- `error: Option<String>`
+
+<a id="cc_app-wall_sweep_ui-open"></a>
+
+### fn `open`
+
+```rust
+pub fn open(state: &mut AppState)
+```
+
+<a id="cc_app-wall_sweep_ui-command"></a>
+
+### fn `command`
+
+```rust
+pub fn command(d: &WallSweepDialog, walls: &[ElementId]) -> WallSweepCreate
+```
+
+The command OK runs for `walls`.
+
+<a id="cc_app-wall_sweep_ui-show"></a>
+
+### fn `show`
+
+```rust
+pub fn show(ctx: &Context, state: &mut AppState)
+```
+
+<a id="cc_app-wall_sweep_ui-rows"></a>
+
+### fn `rows`
+
+```rust
+pub fn rows(ui: &mut Ui, state: &mut AppState, id: ElementId, host: SweepHost)
+```
+
+The constraints of sweep `id`, which runs along a wall: the wall, the
+face, and the height from the wall's base or top.
+
+<a id="mod-cc_app-watch_folder"></a>
+
+## `cc_app::watch_folder`
+
+<sub>`crates/cc_app/src/watch_folder.rs`</sub>
+
+The watched folder of the preferences (issue #510): macros dropped there
+by other programs run in the open project between frames, each one undo
+step (see `cc_engine::watch`). They wait while the app is busy, as the
+edits of the live link do, and while no project is open.
+
+**Items:** [`Watch`](#cc_app-watch_folder-watch)
+
+<a id="cc_app-watch_folder-watch"></a>
+
+### struct `Watch`
+
+```rust
+pub struct Watch
+```
+
+The folder being watched, kept by the app across documents.
+
+**Traits:** `Default`
+
+*Some fields are private.*
+
+**Methods**
+
+- `pub fn poll(&mut self, ctx: &egui::Context, state: &mut AppState, dir: Option<PathBuf>, now: Instant)`
+
+  Watch `dir` (the preference; `None`: nothing) and run what is ready,
+  every `INTERVAL`.
+
 
 <a id="mod-cc_app-zones_ui"></a>
 

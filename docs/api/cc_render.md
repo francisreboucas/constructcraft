@@ -348,6 +348,11 @@ new selection or view graphics only repaint it.
 **Methods**
 
 - `pub fn new(geom: &ModelGeometry) -> Self`
+- `pub fn update(geom: &ModelGeometry, previous: Option<&Self>) -> Self`
+
+  `Tessellation::new` taking the placed components that did not
+  change from `previous`, the one before an edit.
+
 
 <a id="cc_render-mesh-solidstyle"></a>
 
