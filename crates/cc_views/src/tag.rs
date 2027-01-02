@@ -333,6 +333,25 @@ fn direction(tag: &Tag, spot: &TagSpot) -> DVec2 {
     }
 }
 
+/// The box `tag` takes at `spot` (its placement's offset left out): center,
+/// half size and angle.
+pub(crate) fn box_at(tag: &Tag, mm: f64, spot: &TagSpot) -> (DVec2, DVec2, f64) {
+    let along = direction(tag, spot);
+    let l = tag.layout(spot.align, mm);
+    let c = (l.lo + l.hi) / 2.0;
+    (spot.point + along * c.x + along.perp() * c.y, (l.hi - l.lo) / 2.0, along.y.atan2(along.x))
+}
+
+/// Whether two turned boxes (center, half size, angle) overlap.
+pub(crate) fn boxes_meet(a: (DVec2, DVec2, f64), b: (DVec2, DVec2, f64)) -> bool {
+    let axes = [a.2, b.2].map(DVec2::from_angle).map(|u| [u, u.perp()]);
+    let reach = |(_, half, _): (DVec2, DVec2, f64), [u, v]: [DVec2; 2], n: DVec2| {
+        half.x * u.dot(n).abs() + half.y * v.dot(n).abs()
+    };
+    // Apart when some axis of either box has a gap between them.
+    axes.iter().flatten().all(|n| (b.0 - a.0).dot(*n).abs() < reach(a, axes[0], *n) + reach(b, axes[1], *n) - 1e-9)
+}
+
 /// Make `dir` read left to right or bottom to top.
 pub fn readable(mut dir: DVec2) -> DVec2 {
     if dir.x < -1e-9 || (dir.x.abs() <= 1e-9 && dir.y < 0.0) {

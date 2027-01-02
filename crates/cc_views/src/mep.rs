@@ -14,6 +14,9 @@ use cc_core::{ConductorRole, DeviceKind, Element, ElementKind, LevelId, MepData,
 use cc_geom::ModelGeometry;
 use glam::DVec2;
 
+/// Most places tried on each side of the middle for a run's tag.
+const MAX_SLIDES: usize = 200;
+
 /// Ink of filled symbols.
 const INK: [u8; 4] = [40, 40, 40, 255];
 /// Outlets below this height are low, below [`MEDIUM`] medium, else high.
@@ -340,6 +343,47 @@ fn run_tag(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, spot: TagSpot) {
     }
 }
 
+/// The tag of the run `e` from `a` to `b`, `gap` meters off it: at its
+/// middle or, where it would cover another tag (pipes side by side), slid
+/// along the run to the nearest free place (#836). A run shorter than its
+/// text has none, unless the view places or turns it.
+fn tag_along(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, (a, b): (DVec2, DVec2), gap: f64) {
+    let Some(spot) = along(a, b, gap) else { return };
+    let Some(target) = cc_core::tag::TagTarget::of(e, ctx.project) else { return };
+    let Some(tag) = crate::tag::prepare(ctx, e, target) else { return };
+    if !(spot.point.is_finite() && spot.anchor.is_finite()) {
+        return;
+    }
+    let free = tag.placement == cc_core::tag::TagPlacement::default();
+    let (length, dir) = (a.distance(b), spot.host_dir.unwrap_or(DVec2::X));
+    let width = tag.half(spot.align, ctx.mm()).x * 2.0;
+    let lies_along = tag.style.orientation == cc_core::tag::TagOrientation::AlongHost;
+    if free && lies_along && width > length {
+        return;
+    }
+    let mut slide = DVec2::ZERO;
+    if free && lies_along && width > 0.0 {
+        let clear = |at: DVec2| {
+            let (center, half, angle) = crate::tag::box_at(&tag, ctx.mm(), &TagSpot { point: spot.point + at, ..spot });
+            !d.tags.iter().any(|t| crate::tag::boxes_meet((t.center, t.half, t.rotation), (center, half, angle)))
+        };
+        // From the middle out, half a label at a time, within the run.
+        let most = (length - width) * 0.5;
+        let steps = ((most / (width * 0.5)).floor() as usize).min(MAX_SLIDES);
+        let places = (0..=steps).flat_map(|i| {
+            let x = i as f64 * width * 0.5;
+            [x, -x]
+        });
+        slide = places.map(|x| dir * x).find(|at| clear(*at)).unwrap_or(DVec2::ZERO);
+    }
+    let moved = TagSpot { point: spot.point + slide, anchor: spot.anchor + slide, ..spot };
+    crate::tag::draw(d, ctx, &tag, moved, false);
+    // Dragging it goes on from where it is: its offset counts from the middle.
+    if let Some(handle) = d.tags.last_mut() {
+        handle.offset += slide;
+    }
+}
+
 /// The tag spot along a run from `a` to `b`: at its middle, `gap` meters
 /// off it, reading left to right or bottom to top.
 fn along(a: DVec2, b: DVec2, gap: f64) -> Option<TagSpot> {
@@ -462,9 +506,7 @@ fn tray(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, s: &cc_core::MepSegment, b
     if length < 15.0 * mm {
         return;
     }
-    if let Some(spot) = along(s.start, s.end, w + 0.8 * mm) {
-        run_tag(d, ctx, e, spot);
-    }
+    tag_along(d, ctx, e, (s.start, s.end), w + 0.8 * mm);
 }
 
 /// A fitting in plan: a dot in the system's color on pipes; on conduits, a
@@ -548,9 +590,7 @@ fn segment(d: &mut Drawing2D, ctx: &TagCtx, e: &Element, s: &cc_core::MepSegment
     if s.plan_length() < 15.0 * mm {
         return;
     }
-    if let Some(spot) = along(s.start, s.end, width * 0.5 + 0.8 * mm) {
-        run_tag(d, ctx, e, spot);
-    }
+    tag_along(d, ctx, e, (s.start, s.end), width * 0.5 + 0.8 * mm);
 }
 
 /// Where a symbol is drawn: the device's insertion point and rotation.
