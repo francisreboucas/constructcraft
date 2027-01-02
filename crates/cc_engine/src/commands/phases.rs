@@ -691,7 +691,9 @@ impl Command for PhaseGraphicsGet {
 pub struct PhaseGraphicsSet {
     /// `existing`, `demolished`, `new` or `temporary`.
     pub status: String,
-    /// Overrides to merge.
+    /// Overrides to merge: `projection_lines` and `cut_lines` (each `color` as
+    /// `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone`
+    /// and `transparency` (0 to 1); other names are refused.
     #[serde(default)]
     pub overrides: Option<Value>,
     /// Clear the status overrides before merging.

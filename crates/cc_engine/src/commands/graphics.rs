@@ -79,11 +79,40 @@ fn store(e: &mut EditCtx, target: Target, graphics: ViewGraphics) -> Result<()> 
     Ok(())
 }
 
+/// Refuse names overrides do not have, telling the accepted ones (#837).
+fn check_override_names(patch: &Value) -> Result<()> {
+    const LINES: &[&str] = &["color", "weight", "pattern"];
+    const FILL: &[&str] = &["color", "pattern"];
+    const NAMES: &[&str] = &["projection_lines", "cut_lines", "surface_fill", "cut_fill", "halftone", "transparency"];
+    let check = |v: &Value, names: &[&str], of: &str| match v
+        .as_object()
+        .and_then(|m| m.keys().find(|k| !names.contains(&k.as_str())))
+    {
+        Some(bad) => Err(EngineError::invalid(format!("unknown override `{of}{bad}` (one of {})", names.join(", ")))),
+        None => Ok(()),
+    };
+    if !patch.is_object() {
+        return Err(EngineError::invalid(format!("overrides must be an object with any of {}", NAMES.join(", "))));
+    }
+    check(patch, NAMES, "")?;
+    for (group, names) in
+        [("projection_lines", LINES), ("cut_lines", LINES), ("surface_fill", FILL), ("cut_fill", FILL)]
+    {
+        if let Some(v) = patch.get(group) {
+            check(v, names, &format!("{group}."))?;
+        }
+    }
+    Ok(())
+}
+
 /// Apply a merge patch (`null` resets an attribute) to overrides.
 pub(crate) fn patched(current: &GraphicOverride, patch: Option<&Value>, reset: bool) -> Result<GraphicOverride> {
     let base = if reset { GraphicOverride::default() } else { *current };
     let mut out = match patch {
-        Some(p) => patch_value(&base, p)?,
+        Some(p) => {
+            check_override_names(p)?;
+            patch_value(&base, p)?
+        }
         None => base,
     };
     if out.repair() > 0 {
@@ -266,7 +295,9 @@ pub struct ViewGraphicsSet {
     /// Show (`true`) or hide (`false`) the category.
     #[serde(default)]
     pub visible: Option<bool>,
-    /// Overrides to merge.
+    /// Overrides to merge: `projection_lines` and `cut_lines` (each `color` as
+    /// `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone`
+    /// and `transparency` (0 to 1); other names are refused.
     #[serde(default)]
     pub overrides: Option<Value>,
     /// The cut lines of the category's layers by function (its subcategories;
@@ -388,7 +419,9 @@ pub struct ElementOverrideSet {
     pub view: Ref,
     /// Element ids.
     pub ids: Vec<u64>,
-    /// Overrides to merge (see `view_graphics_get`).
+    /// Overrides to merge (see `view_graphics_get`): `projection_lines` and `cut_lines` (each `color` as
+    /// `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone`
+    /// and `transparency` (0 to 1); other names are refused.
     #[serde(default)]
     pub overrides: Option<Value>,
     /// Clear the elements' overrides before merging.
@@ -803,7 +836,9 @@ pub struct ViewFilterAdd {
     /// Show (default) or hide the matching elements.
     #[serde(default)]
     pub visible: Option<bool>,
-    /// Overrides of the matching elements (see `view_graphics_get`).
+    /// Overrides of the matching elements (see `view_graphics_get`): `projection_lines` and `cut_lines` (each `color` as
+    /// `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone`
+    /// and `transparency` (0 to 1); other names are refused.
     #[serde(default)]
     pub overrides: Option<Value>,
     /// Position in the view's filter list (0 = first).
@@ -854,7 +889,9 @@ pub struct ViewFilterSet {
     /// Apply the filter (`false` keeps it listed without effect).
     #[serde(default)]
     pub enabled: Option<bool>,
-    /// Overrides to merge (see `view_graphics_get`).
+    /// Overrides to merge (see `view_graphics_get`): `projection_lines` and `cut_lines` (each `color` as
+    /// `[r, g, b]`, `weight` in mm, `pattern`), `surface_fill` and `cut_fill` (each `color`, `pattern`), `halftone`
+    /// and `transparency` (0 to 1); other names are refused.
     #[serde(default)]
     pub overrides: Option<Value>,
     /// Clear the overrides before merging.
