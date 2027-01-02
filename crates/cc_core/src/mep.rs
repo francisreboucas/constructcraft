@@ -197,6 +197,37 @@ pub struct MepSegment {
     /// A pipe kept at a depth under the ground, which it follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub buried: Option<Buried>,
+    /// What joins a pipe to the middle of a larger one, at its start and at its end.
+    #[serde(default, skip_serializing_if = "by_rule")]
+    pub outlets: [Outlet; 2],
+}
+
+/// How a pipe that ends on the middle of another one leaves it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash, Serialize, Deserialize)]
+pub enum Outlet {
+    /// By the rule of the pipes' series ([`crate::PipeSeries::saddle_ratio`]).
+    #[default]
+    Auto,
+    /// A tee: the larger pipe is cut.
+    Tee,
+    /// A saddle, where the series sells one: the larger pipe is drilled, not cut.
+    Saddle,
+}
+
+impl Outlet {
+    pub const ALL: [Outlet; 3] = [Outlet::Auto, Outlet::Tee, Outlet::Saddle];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Outlet::Auto => "auto",
+            Outlet::Tee => "tee",
+            Outlet::Saddle => "saddle",
+        }
+    }
+}
+
+fn by_rule(outlets: &[Outlet; 2]) -> bool {
+    *outlets == [Outlet::Auto; 2]
 }
 
 /// How a pipe lies under a terrain (the engine lays it again when the
@@ -219,7 +250,15 @@ impl Buried {
 
 impl MepSegment {
     pub fn new(start: DVec2, end: DVec2, offset: f64) -> Self {
-        Self { start, end, start_offset: offset, end_offset: offset, systems: Vec::new(), buried: None }
+        Self {
+            start,
+            end,
+            start_offset: offset,
+            end_offset: offset,
+            systems: Vec::new(),
+            buried: None,
+            outlets: Default::default(),
+        }
     }
 
     /// Length in plan.

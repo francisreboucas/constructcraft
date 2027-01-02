@@ -595,16 +595,22 @@ fn element_props(ui: &mut Ui, state: &mut AppState, id: ElementId) {
         let subtitle = format!("{} · {}", actions::t_category(category), el.id);
         header_block(ui, crate::ribbon::category_icon(category), &type_name, &subtitle);
         ui.horizontal(|ui| {
-            let button_w = 96.0;
+            // The button as wide as its text in this language, the list what is left.
+            let label = t!("props-edit-type");
+            let font = egui::TextStyle::Button.resolve(ui.style());
+            let text_w = ui.painter().layout_no_wrap(label.clone(), font, PALETTE.text).size().x;
+            let room = ui.available_width() - ui.spacing().item_spacing.x;
+            let button_w = (text_w + 2.0 * ui.spacing().button_padding.x).ceil().max(96.0).min(room * 0.6);
             egui::ComboBox::from_id_salt(("type", id.0))
-                .width(ui.available_width() - button_w - 30.0)
+                .width((room - button_w).max(40.0))
+                .truncate()
                 .selected_text(type_name.clone())
                 .show_ui(ui, |ui| {
                     for (tid, name) in &types {
                         ui.selectable_value(&mut type_id, *tid, name);
                     }
                 });
-            if ui.add_sized([button_w, 22.0], egui::Button::new(t!("props-edit-type"))).clicked() {
+            if ui.add_sized([button_w, 22.0], egui::Button::new(label).truncate()).clicked() {
                 state.dialogs.type_editor = Some(el.type_id);
             }
         });
@@ -1808,6 +1814,9 @@ fn segment_props(ui: &mut Ui, state: &mut AppState, el: &Element, s: &cc_core::M
         }
     });
     section(ui, "mep-system", t!("section-mep"), |ui| {
+        if pipe {
+            outlet_rows(ui, state, id, s);
+        }
         if pipe || conductor {
             // A pipe or a lightning conductor belongs to one system.
             let mut system = s.system();
@@ -1861,6 +1870,52 @@ fn segment_props(ui: &mut Ui, state: &mut AppState, el: &Element, s: &cc_core::M
             readonly_row(ui, &t!("col-slope"), format::slope(s.slope()));
         }
     });
+}
+
+/// What joins each end of a pipe to the pipe whose middle it ends on, where
+/// that one's series sells saddles: by the series' rule, a tee or a saddle.
+fn outlet_rows(ui: &mut Ui, state: &mut AppState, id: ElementId, s: &cc_core::MepSegment) {
+    use cc_core::{FittingRowKind, Outlet};
+    let project = state.project();
+    let Some(level) = project.element(id).map(|e| project.level_elevation(e.level)) else { return };
+    let (a, b) = s.points(level);
+    let ends = [(a, t!("prop-outlet-start")), (b, t!("prop-outlet-end"))];
+    let branch_at = |p: glam::DVec3| {
+        state.session.geom().mep.fittings.iter().any(|f| {
+            let main = f.branch_runs.iter().find(|r| f.branch_runs.iter().filter(|x| x == r).count() == 2);
+            let sold = |m: &ElementId| {
+                let ty = project.element(*m).and_then(|e| project.element_type(e.type_id));
+                let row = ty.and_then(|t| project.pipe_row(&t.data));
+                row.is_some_and(|(s, _)| s.fittings.iter().any(|f| f.kind == FittingRowKind::Saddle))
+            };
+            f.point.distance(p) < 1e-3 && f.branch_runs.contains(&id) && main.is_some_and(|m| *m != id && sold(m))
+        })
+    };
+    let shown: Vec<bool> = ends.iter().map(|(p, _)| branch_at(*p)).collect();
+    for (i, ((_, label), shown)) in ends.iter().zip(shown).enumerate() {
+        let Some(mut outlet) = s.outlets.get(i).copied().filter(|_| shown) else { continue };
+        let name = |o: Outlet| match o {
+            Outlet::Auto => t!("outlet-auto"),
+            Outlet::Tee => t!("fitting-tee"),
+            Outlet::Saddle => t!("fitting-saddle"),
+        };
+        let changed = row(ui, label, |ui| {
+            let before = outlet;
+            egui::ComboBox::from_id_salt(("pipe-outlet", id.0, i)).selected_text(name(outlet)).show_ui(ui, |ui| {
+                for o in Outlet::ALL {
+                    ui.selectable_value(&mut outlet, o, name(o));
+                }
+            });
+            outlet != before
+        });
+        if changed {
+            crate::engine_edit::element(state, id, None, |e| {
+                if let Some(slot) = e.as_segment_mut().and_then(|s| s.outlets.get_mut(i)) {
+                    *slot = outlet;
+                }
+            });
+        }
+    }
 }
 
 /// A valve: its pipe, where it sits along it, its kind and the pipe's size and system.
@@ -2286,6 +2341,32 @@ fn component_props(ui: &mut Ui, state: &mut AppState, el: &Element, c: &cc_core:
             });
         }
         finish(state, &r);
+        // Where its Z points: how far from upright, and which way in plan.
+        let axis = c.axis.unwrap_or(glam::DVec3::Z);
+        let mut tilt = axis.truncate().length().atan2(axis.z).to_degrees();
+        let mut toward = axis.y.atan2(axis.x).to_degrees().rem_euclid(360.0);
+        fn degrees(v: &mut f64, most: f64) -> DragValue<'_> {
+            DragValue::new(v).speed(1.0).range(0.0..=most).max_decimals(3).suffix("°")
+        }
+        let tip = t!("prop-tilt-hint");
+        let r = crate::table::row_tip(ui, &t!("prop-tilt"), Some(&tip), |ui| ui.add(degrees(&mut tilt, 180.0)));
+        let mut changed = r.changed();
+        finish(state, &r);
+        if c.axis.is_some() {
+            let r = row(ui, &t!("prop-tilt-toward"), |ui| ui.add(degrees(&mut toward, 360.0)));
+            changed |= r.changed();
+            finish(state, &r);
+        }
+        if changed {
+            let (sin, cos) = tilt.to_radians().sin_cos();
+            let plan = glam::DVec2::from_angle(toward.to_radians()) * sin;
+            let axis = plan.extend(cos).try_normalize().filter(|a| a.truncate().length() > 1e-9 || a.z < 0.0);
+            modify(state, id, "comp-tilt", |e| {
+                if let ElementKind::Component(c) = &mut e.kind {
+                    c.axis = axis;
+                }
+            });
+        }
         let held = c
             .host
             .and_then(|h| state.project().element(h.element()))

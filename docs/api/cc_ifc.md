@@ -18,7 +18,7 @@ project (see the `import` module).
 |---|---|---|
 | [`cc_ifc`](#mod-cc_ifc) | 0 | IFC export and import for ConstructCraft. |
 | [`cc_ifc::export`](#mod-cc_ifc-export) | 24 | Mapping of the ConstructCraft model to IFC4 entities. |
-| [`cc_ifc::geometry`](#mod-cc_ifc-geometry) | 14 | The IFC geometry resource turned into polygon meshes: placements, curves (polylines, indexed curves with arcs, conics, trimmed and composite curves, B-splines), parametric and arbitrary profiles (with voids), swept solids (extrusions, revolutions, swept disks, directrix sweeps), CSG primitives and trees, half-space clipping, boundary representations, face sets and mapped items. |
+| [`cc_ifc::geometry`](#mod-cc_ifc-geometry) | 15 | The IFC geometry resource turned into polygon meshes: placements, curves (polylines, indexed curves with arcs, conics, trimmed and composite curves, B-splines), parametric and arbitrary profiles (with voids), swept solids (extrusions, revolutions, swept disks, directrix sweeps), CSG primitives and trees, half-space clipping, boundary representations, face sets and mapped items. |
 | [`cc_ifc::guid`](#mod-cc_ifc-guid) | 5 | IFC GlobalId: a 128-bit identifier in the 22-character IFC base64 form. |
 | [`cc_ifc::import`](#mod-cc_ifc-import) | 5 | IFC import: maps the spatial structure and building elements of an IFC file (IFC2X3 or IFC4) onto a ConstructCraft project. |
 | [`cc_ifc::parse`](#mod-cc_ifc-parse) | 5 | Reader for STEP physical files (ISO 10303-21): the header schema and the entity instances of the data section. |
@@ -350,7 +350,7 @@ approximated by facets. Every walk over references is depth-bounded and
 malformed values are skipped, so a hostile file yields less geometry,
 never a panic.
 
-**Items:** [`Polygon`](#cc_ifc-geometry-polygon) · [`Profile`](#cc_ifc-geometry-profile) · [`ProfileKind`](#cc_ifc-geometry-profilekind) · [`Extrusion`](#cc_ifc-geometry-extrusion) · [`Revolution`](#cc_ifc-geometry-revolution) · [`Solid`](#cc_ifc-geometry-solid) · [`subtract`](#cc_ifc-geometry-subtract) · [`bounds2`](#cc_ifc-geometry-bounds2) · [`affine`](#cc_ifc-geometry-affine) · [`frame`](#cc_ifc-geometry-frame) · [`clean_loop`](#cc_ifc-geometry-clean_loop) · [`clip_mesh`](#cc_ifc-geometry-clip_mesh) · [`Geometry`](#cc_ifc-geometry-geometry) · [`rect_kind_of`](#cc_ifc-geometry-rect_kind_of)
+**Items:** [`Polygon`](#cc_ifc-geometry-polygon) · [`Profile`](#cc_ifc-geometry-profile) · [`ProfileKind`](#cc_ifc-geometry-profilekind) · [`LEVEL_TOL`](#cc_ifc-geometry-level_tol) · [`Extrusion`](#cc_ifc-geometry-extrusion) · [`Revolution`](#cc_ifc-geometry-revolution) · [`Solid`](#cc_ifc-geometry-solid) · [`subtract`](#cc_ifc-geometry-subtract) · [`bounds2`](#cc_ifc-geometry-bounds2) · [`affine`](#cc_ifc-geometry-affine) · [`frame`](#cc_ifc-geometry-frame) · [`clean_loop`](#cc_ifc-geometry-clean_loop) · [`clip_mesh`](#cc_ifc-geometry-clip_mesh) · [`Geometry`](#cc_ifc-geometry-geometry) · [`rect_kind_of`](#cc_ifc-geometry-rect_kind_of)
 
 <a id="cc_ifc-geometry-polygon"></a>
 
@@ -421,6 +421,16 @@ pub enum ProfileKind
 - `Circle { center: DVec2, r: f64, }`
 - `Poly`
 
+<a id="cc_ifc-geometry-level_tol"></a>
+
+### const `LEVEL_TOL`
+
+```rust
+pub const LEVEL_TOL: f64
+```
+
+How far the points of a profile may differ in height and still lie level (m).
+
 <a id="cc_ifc-geometry-extrusion"></a>
 
 ### struct `Extrusion`
@@ -452,6 +462,18 @@ An extruded profile: its plane and extrusion vector in world coordinates.
 **Methods**
 
 - `pub fn is_vertical(&self) -> bool`
+- `pub fn has_level_profile(&self) -> bool`
+
+  Whether the profile lies level, whatever the extrusion's direction: its
+  points rise less than `LEVEL_TOL` from the lowest to the highest (a
+  length, so the rounding of a file's directions does not count as a slope).
+
+- `pub fn is_level_prism(&self) -> bool`
+
+  Whether this is a level profile extruded upwards or downwards: a plan
+  footprint between two elevations, all that native elements drawn in
+  plan can hold. A sloping profile extruded vertically is not one.
+
 - `pub fn footprint(&self) -> Vec<DVec2>`
 
   World XY of the profile outline (the bottom cap of a vertical extrusion).

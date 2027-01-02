@@ -469,7 +469,8 @@ impl Scene {
         let geom = session.geom_for(view_id);
         let built = (revision, session.links_revision());
         if self.tessellation.as_ref().is_none_or(|(r, _)| *r != built) {
-            self.tessellation = Some((built, cc_render::Tessellation::new(geom)));
+            let tess = cc_render::Tessellation::update(geom, self.tessellation.as_ref().map(|(_, t)| t));
+            self.tessellation = Some((built, tess));
         }
         let Some((_, tess)) = &self.tessellation else { return };
         let mut mesh = match mode {

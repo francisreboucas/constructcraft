@@ -1,7 +1,7 @@
 //! Modifying elements: delete, move, copy/array, rotate, mirror, pin, flip,
 //! joins, trim/extend, split, offset, align, end points.
 
-use super::{edit, ids_json};
+use super::{edit, ids_json, run_joins};
 use crate::error::{EngineError, Result};
 use crate::refs::{self, Point, finite, point};
 use crate::registry::{Command, CommandKind};
@@ -71,7 +71,8 @@ impl Command for ElementsDelete {
 
 /// Move elements by `delta` (walls take their doors and windows, pipes their
 /// valves; doors and windows alone slide along their wall, valves alone along
-/// their pipe, to the point moved projected onto it).
+/// their pipe, to the point moved projected onto it). The runs joined to a
+/// pipe, conduit, tray or component that moves follow it (see `joined`).
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ElementsMove {
@@ -79,13 +80,29 @@ pub struct ElementsMove {
     pub ids: Vec<u64>,
     /// Displacement `[dx, dy]` in meters.
     pub delta: Point,
+    /// Whether the pipes, conduits, cable trays and lightning conductors joined to
+    /// what moves follow it, getting longer or shorter so their fittings stay
+    /// (default true; `false` moves the elements alone).
+    #[serde(default = "yes")]
+    pub joined: bool,
 }
 
 impl Command for ElementsMove {
     const NAME: &'static str = "elements_move";
     const KIND: CommandKind = CommandKind::Edit;
     fn run(self, s: &mut Session) -> Result<Value> {
-        transform(s, &self.ids, PlanTransform::translate(point(self.delta)?), t!("tx-move"))
+        let by = point(self.delta)?;
+        let ids = refs::elements(s.project(), &self.ids)?;
+        let (free, pinned) = unpinned(s.project(), ids);
+        let joined = if self.joined { run_joins::followers(s.project(), &free, by) } else { Vec::new() };
+        let changed = edit(s, t!("tx-move"), |e| {
+            let mut changed = e.transform_elements(&free, &PlanTransform::translate(by));
+            changed.extend(run_joins::apply(e, joined));
+            changed.sort();
+            changed.dedup();
+            Ok(changed)
+        })?;
+        Ok(json!({ "changed": ids_json(&changed), "pinned_skipped": ids_json(&pinned) }))
     }
 }
 
@@ -107,6 +124,11 @@ pub struct ElementsNudge {
     pub ids: Vec<u64>,
     /// Displacement `[right, up]` in the view's coordinates, meters.
     pub delta: Point,
+    /// Whether the pipes, conduits, cable trays and lightning conductors joined to
+    /// what moves in plan follow it, getting longer or shorter so their fittings stay
+    /// (default true; `false` moves the elements alone).
+    #[serde(default = "yes")]
+    pub joined: bool,
 }
 
 impl Command for ElementsNudge {
@@ -151,6 +173,10 @@ impl Command for ElementsNudge {
                 }
             }
         }
+        let joined = match model {
+            Some((across, _)) if self.joined => run_joins::followers(p, &plan, across),
+            _ => Vec::new(),
+        };
         let changed = edit(s, t!("tx-move"), |e| {
             let mut changed: BTreeSet<ElementId> = BTreeSet::new();
             // The kinds first: they were made from the elements as they are.
@@ -164,6 +190,7 @@ impl Command for ElementsNudge {
             if let Some((across, _)) = model {
                 changed.extend(e.transform_elements(&plan, &PlanTransform::translate(across)));
             }
+            changed.extend(run_joins::apply(e, joined));
             Ok(changed.into_iter().collect::<Vec<_>>())
         })?;
         Ok(json!({
@@ -259,6 +286,32 @@ pub struct ElementsRotate {
     /// Rotate copies, keeping the originals.
     #[serde(default)]
     pub copy: bool,
+    /// The axis they turn about: `z` (the default, in plan), or `x`, `y` or a
+    /// vector `[x, y, z]` to tilt components in space, each about its own
+    /// insertion point (without `center` or `copy`).
+    #[serde(default)]
+    pub axis: Option<refs::Axis>,
+}
+
+/// Turn the components among `ids` by `angle` degrees about the direction
+/// `axis`; the other elements are `skipped`.
+fn tilt(s: &mut Session, ids: Vec<ElementId>, axis: glam::DVec3, angle: f64) -> Result<Value> {
+    let (free, pinned) = unpinned(s.project(), ids);
+    let component =
+        |id: &ElementId| matches!(s.project().element(*id).map(|e| &e.kind), Some(ElementKind::Component(_)));
+    let (turned, skipped): (Vec<_>, Vec<_>) = free.into_iter().partition(component);
+    if turned.is_empty() && !skipped.is_empty() {
+        return Err(EngineError::invalid("only components turn about an axis other than z"));
+    }
+    edit(s, t!("tx-rotate"), |e| {
+        for id in &turned {
+            if let Some(ElementKind::Component(c)) = e.element_mut(*id).map(|x| &mut x.kind) {
+                c.turn_about(axis, angle.to_radians());
+            }
+        }
+        Ok(())
+    })?;
+    Ok(json!({ "changed": ids_json(&turned), "pinned_skipped": ids_json(&pinned), "skipped": ids_json(&skipped) }))
 }
 
 impl Command for ElementsRotate {
@@ -266,11 +319,24 @@ impl Command for ElementsRotate {
     const KIND: CommandKind = CommandKind::Edit;
     fn run(self, s: &mut Session) -> Result<Value> {
         let ids = refs::elements(s.project(), &self.ids)?;
+        let axis = self.axis.as_ref().map(refs::Axis::unit).transpose()?;
+        let mut angle = finite(self.angle, "angle")?;
+        if let Some(axis) = axis {
+            if axis.truncate().length() > 1e-9 {
+                if self.center.is_some() || self.copy {
+                    return Err(EngineError::invalid(
+                        "with this axis, components turn about their own insertion points",
+                    ));
+                }
+                return tilt(s, ids, axis, angle);
+            }
+            angle *= axis.z.signum();
+        }
         let center = match self.center {
             Some(c) => point(c)?,
             None => center_of(s, &ids).ok_or_else(|| EngineError::invalid("give a center"))?,
         };
-        let t = PlanTransform::rotate_about(center, finite(self.angle, "angle")?.to_radians());
+        let t = PlanTransform::rotate_about(center, angle.to_radians());
         if self.copy { copy(s, &self.ids, &[t], t!("tx-rotate")) } else { transform(s, &self.ids, t, t!("tx-rotate")) }
     }
 }
@@ -783,7 +849,7 @@ impl Command for GroupRemove {
     }
 }
 
-fn yes() -> bool {
+pub(crate) fn yes() -> bool {
     true
 }
 
@@ -1539,8 +1605,8 @@ fn insertion_point(s: &mut Session, id: ElementId) -> Result<DVec2> {
     Ok(DVec2::new(lo.x + hi.x, lo.y + hi.y) * 0.5)
 }
 
-/// Move one end of a wall, beam or grid. The ends of walls joined there
-/// follow, unless `joined` is false.
+/// Move one end of a wall, beam, grid, pipe, conduit or cable tray. The ends
+/// of walls and of runs joined there follow, unless `joined` is false.
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ElementMoveEnd {
@@ -1550,7 +1616,7 @@ pub struct ElementMoveEnd {
     pub end: String,
     /// New position of that end.
     pub point: Point,
-    /// Whether the ends of walls joined with that end move with it (default true).
+    /// Whether the ends of walls and runs joined with that end move with it (default true).
     #[serde(default = "yes")]
     pub joined: bool,
 }
@@ -1564,6 +1630,23 @@ impl Command for ElementMoveEnd {
         let start = at_start(&self.end)?;
         let to = point(self.point)?;
         let joined = self.joined;
+        if let Some(run) = s.project().element(id).and_then(|e| e.as_segment()) {
+            let mut new = run.clone();
+            *(if start { &mut new.start } else { &mut new.end }) = to;
+            if run.is_vertical() {
+                // A riser stands where its end goes.
+                (new.start, new.end) = (to, to);
+            } else if new.plan_length() < 0.01 {
+                return Err(cc_core::wall_ops::EditError::Degenerate.into());
+            }
+            let mut changes = if joined { run_joins::followers_of_ends(s.project(), id, &new) } else { Vec::new() };
+            changes.push((id, new));
+            edit(s, t!("tx-modify"), |e| {
+                run_joins::apply(e, changes);
+                Ok(())
+            })?;
+            return Ok(super::created(s, id));
+        }
         edit(s, t!("tx-modify"), |e| {
             Ok(if joined { e.move_endpoint(id, start, to) } else { e.move_endpoint_alone(id, start, to) }?)
         })?;
@@ -1708,6 +1791,9 @@ impl Command for ElementsTurn {
             for id in &turnable {
                 let Some(el) = e.element_mut(*id) else { continue };
                 match &mut el.kind {
+                    ElementKind::Component(c) if c.axis.is_some() => {
+                        c.turn_about(glam::DVec3::Z, std::f64::consts::FRAC_PI_2);
+                    }
                     ElementKind::Component(c) => c.rotation_deg = (c.rotation_deg + 90.0).rem_euclid(360.0),
                     ElementKind::Column(c) => c.rotation_deg = (c.rotation_deg + 90.0).rem_euclid(360.0),
                     ElementKind::Stair(s) => s.direction_deg = (s.direction_deg + 90.0).rem_euclid(360.0),

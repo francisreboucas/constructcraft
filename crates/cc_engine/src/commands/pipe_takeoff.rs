@@ -330,6 +330,12 @@ pub struct PipeSeriesSet {
     /// Percentage added to the number of bars for waste (0 to 100).
     #[serde(default)]
     pub waste_percent: Option<f64>,
+    /// The largest branch taken with a saddle where the series sells one, as
+    /// a percentage of the outside diameter of the pipe it is on (0 to 100;
+    /// 50 when the series gives none). Larger ones take a tee, and a saddle
+    /// only where no tee is sold.
+    #[serde(default)]
+    pub saddle_percent: Option<f64>,
 }
 
 impl Command for PipeSeriesSet {
@@ -352,6 +358,10 @@ impl Command for PipeSeriesSet {
         if waste.is_some_and(|w| !(0.0..=MAX_WASTE).contains(&w)) {
             return Err(EngineError::invalid(format!("waste_percent must be from 0 to {MAX_WASTE}")));
         }
+        let saddle = self.saddle_percent.map(|v| finite(v, "saddle_percent")).transpose()?;
+        if saddle.is_some_and(|v| !(0.0..=100.0).contains(&v)) {
+            return Err(EngineError::invalid("saddle_percent must be from 0 to 100"));
+        }
         super::edit(s, t!("tx-pipe-series-set"), |e| {
             if let Some(x) = e.pipe_series_mut().get_mut(&id) {
                 if let Some(stock) = stock {
@@ -359,6 +369,9 @@ impl Command for PipeSeriesSet {
                 }
                 if let Some(waste) = waste {
                     x.waste = waste;
+                }
+                if let Some(saddle) = saddle {
+                    x.saddle_ratio = Some(saddle / 100.0);
                 }
                 for (row, stock) in sizes {
                     if let Some(r) = x.pipes.get_mut(row) {

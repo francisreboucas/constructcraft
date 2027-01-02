@@ -1882,11 +1882,12 @@ impl<'a> Exporter<'a> {
             let Some(ty) = project.element_type(e.type_id) else { continue };
             let TypeData::Component { def, .. } = &ty.data else { continue };
             let Some(storey) = self.storey_placement(e.level) else { continue };
-            let rot = DVec2::from_angle(c.rotation_deg.to_radians());
-            let placement = self.local_placement(
-                Some(storey),
-                Frame::horizontal(DVec3::new(c.position.x, c.position.y, c.base_offset), rot),
-            );
+            let origin = DVec3::new(c.position.x, c.position.y, c.base_offset);
+            let frame = match c.axis {
+                Some(z) => Frame { origin, x: c.orientation().x_axis, z },
+                None => Frame::horizontal(origin, DVec2::from_angle(c.rotation_deg.to_radians())),
+            };
+            let placement = self.local_placement(Some(storey), frame);
             let mut parts = cc_geom::resolve_instance(ty, def, e, Some(c), &[]);
             parts.retain(|p| !p.plan_only);
             // The placement only turns: a mirrored component's pieces are written mirrored.
@@ -4293,7 +4294,7 @@ fn pipe_fitting_type(kind: cc_core::FittingRowKind) -> &'static str {
     use cc_core::FittingRowKind as K;
     match kind {
         K::Elbow => "BEND",
-        K::Tee | K::Wye | K::Cross => "JUNCTION",
+        K::Tee | K::Wye | K::Cross | K::Saddle => "JUNCTION",
         K::Coupling => "CONNECTOR",
         K::Reducer => "TRANSITION",
     }

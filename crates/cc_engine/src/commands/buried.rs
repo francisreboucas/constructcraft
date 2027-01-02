@@ -75,13 +75,19 @@ impl Laying {
         let at = |d: f64| if d >= length - 1e-9 { s.end } else { s.start + dir * (d / length) };
         Some(
             line.windows(2)
-                .map(|w| MepSegment {
+                .enumerate()
+                .map(|(i, w)| MepSegment {
                     start: at(w[0].0),
                     end: at(w[1].0),
                     start_offset: w[0].1,
                     end_offset: w[1].1,
                     systems: s.systems.clone(),
                     buried: Some(*buried),
+                    // Each end of the whole keeps what joins it to another pipe.
+                    outlets: [
+                        if i == 0 { s.outlets[0] } else { Default::default() },
+                        if i + 2 == line.len() { s.outlets[1] } else { Default::default() },
+                    ],
                 })
                 .collect(),
         )

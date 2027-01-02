@@ -14,7 +14,7 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 |---|---|---|
 | [`cc_core`](#mod-cc_core) | 0 | Core BIM data model for ConstructCraft. |
 | [`cc_core::arc`](#mod-cc_core-arc) | 4 | Circular arcs in plan, described like polyline arcs by their two ends and a *bulge*: `tan(sweep / 4)`, positive when the arc turns counter-clockwise from the start to the end, 0 for a straight line, ±1 for a half circle. |
-| [`cc_core::area`](#mod-cc_core-area) | 6 | Area plans: areas measured by a scheme (a gross building area, a rentable area, or one of the project's own), apart from rooms. |
+| [`cc_core::area`](#mod-cc_core-area) | 7 | Area plans: areas measured by a scheme (a gross building area, a rentable area, or one of the project's own), apart from rooms. |
 | [`cc_core::bar_marks`](#mod-cc_core-bar_marks) | 21 | Bar marks: the names (N1, N2…) bending schedules and bar tags give the bars of reinforcement, one per bar shape: the same diameter, steel grade and shape (legs, radii, bends and hooks, within a length tolerance and `ANGLE_TOLERANCE_DEG`, read from either end or mirrored). |
 | [`cc_core::bar_tag`](#mod-cc_core-bar_tag) | 7 | Bar tags: annotations that write a reinforcement set's bars in a plan, an elevation or a section — `25 N1 Ø12.5 c/12 C=500`: the count, the mark, the diameter in millimeters, the spacing in centimeters (sets without one leave it out) and the length of one bar in centimeters (`C=var` when the set's bars differ). |
 | [`cc_core::bearing`](#mod-cc_core-bearing) | 7 | Survey bearings: directions in plan given as an angle from north. |
@@ -27,6 +27,7 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 | [`cc_core::component_array`](#mod-cc_core-component_array) | 4 | Arrays of a component's pieces (issue #636): a piece repeated along a line or about a vertical axis, a number of times and at a spacing its expressions give, so louver blades, balusters, shelves or spokes follow the component's size. |
 | [`cc_core::component_file`](#mod-cc_core-component_file) | 14 | `.ccomp` component files: a component definition with all its types and the materials it uses, to share components between projects. |
 | [`cc_core::component_host`](#mod-cc_core-component_host) | 2 | Components on walls and ceilings (issue #634), and supports on pipes (issue #697). |
+| [`cc_core::component_i18n`](#mod-cc_core-component_i18n) | 4 | Translations of a component's parameters (issue #749). |
 | [`cc_core::component_nested`](#mod-cc_core-component_nested) | 3 | Components inside components (issue #635): a piece that is another component, set in place and given values for its parameters by expressions of the component that holds it: a handle on a door, chairs around a table. |
 | [`cc_core::component_ref`](#mod-cc_core-component_ref) | 13 | Reference planes, reference lines and labeled dimensions of a component: the skeleton that parameters drive and pieces follow. |
 | [`cc_core::component_script`](#mod-cc_core-component_script) | 15 | Scripted component pieces: the model side. |
@@ -35,11 +36,13 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 | [`cc_core::design_option`](#mod-cc_core-design_option) | 4 | Design options: alternative sets of elements within one project. |
 | [`cc_core::detail`](#mod-cc_core-detail) | 9 | Detail lines: view-specific 2D curves (lines, arcs, circles and whole or partial ellipses, the `SketchCurve` geometry) drawn in one view with a line style. |
 | [`cc_core::detail_component`](#mod-cc_core-detail_component) | 14 | Detail components: reusable 2D components for construction details. |
+| [`cc_core::dim_faces`](#mod-cc_core-dim_faces) | 2 | Dimension ends on the faces of columns and beams (issue #808): an end on a face of the body, or on the face of the finish laid on that side, is tied to the face instead of to a fixed distance from the member's axis, so it follows the section and the finish as they change. |
 | [`cc_core::dim_line`](#mod-cc_core-dim_line) | 7 | The dimension line of linear and aligned dimensions: lining it up with the lines of other dimensions, and chains of dimensions that share one line (continuous dimensioning). |
 | [`cc_core::dim_refs`](#mod-cc_core-dim_refs) | 5 | Associative dimensions: each end of a dimension may reference a point of an element (stored in that element's own frame, plus a height in elevations and sections) or a level. |
 | [`cc_core::dim_style`](#mod-cc_core-dim_style) | 4 | How a dimension type draws its dimensions: the marks at the ends of the dimension line, the witness lines, the pens and the text around the value. |
 | [`cc_core::document`](#mod-cc_core-document) | 5 |  |
 | [`cc_core::element`](#mod-cc_core-element) | 43 |  |
+| [`cc_core::element::pad_bars`](#mod-cc_core-element-pad_bars) | 3 | Limits of the reinforcement of pad footings. |
 | [`cc_core::element::pile_bars`](#mod-cc_core-element-pile_bars) | 5 | Limits of the reinforcement of pile caps and piles. |
 | [`cc_core::element::slab_bars`](#mod-cc_core-element-slab_bars) | 3 | Limits of slab reinforcement. |
 | [`cc_core::element::wall_bars`](#mod-cc_core-element-wall_bars) | 5 | Limits of wall reinforcement. |
@@ -48,8 +51,9 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 | [`cc_core::finish`](#mod-cc_core-finish) | 23 | Room finishes catalogue: finish definitions with typed attributes and an optional build-up, schemes, and the per-room surface assignments. |
 | [`cc_core::global_param`](#mod-cc_core-global_param) | 9 | Global parameters: named values of the project (`ceiling_height = 2.80`, `slab = 0.12`), set by hand or worked out by a formula of the others (`floor_to_floor = ceiling_height + slab`), that drive what they are bound to: a numeric field of elements (a wall's height, a room's height…), the elevation of levels and the value of locked dimensions. |
 | [`cc_core::graph_binding`](#mod-cc_core-graph_binding) | 2 | Elements made by visual programming graphs. |
-| [`cc_core::graphics`](#mod-cc_core-graphics) | 17 | View graphics: what a view shows and how it draws it. |
+| [`cc_core::graphics`](#mod-cc_core-graphics) | 20 | View graphics: what a view shows and how it draws it. |
 | [`cc_core::grid`](#mod-cc_core-grid) | 13 | Grid naming and alignment. |
+| [`cc_core::grid_head`](#mod-cc_core-grid_head) | 4 | How an elevation or a section shows each grid (issue #774): how far up and down its line runs and which ends carry a bubble. |
 | [`cc_core::ids`](#mod-cc_core-ids) | 1 |  |
 | [`cc_core::interior`](#mod-cc_core-interior) | 12 | Interior elevations: the walls of a space seen from inside it. |
 | [`cc_core::layer_extent`](#mod-cc_core-layer_extent) | 10 | Per-layer vertical extents of compound walls: a layer of a wall type may start higher or lower than the wall and stop short of its top, so an insulation layer can start above the ground while the structure core runs deeper into the foundation. |
@@ -60,8 +64,9 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 | [`cc_core::mass`](#mod-cc_core-mass) | 8 | Conceptual masses: volumes for massing studies. |
 | [`cc_core::material`](#mod-cc_core-material) | 16 | Materials: identity data, graphics in views (shading, transparency, surface and cut patterns), render appearance and physical properties. |
 | [`cc_core::material_library`](#mod-cc_core-material_library) | 13 | Material libraries: the materials of one region or standard, as a file (JSON, format `FILE_FORMAT`) that the user picks and imports, as the pipe series of `crate::pipe_catalog` are. |
+| [`cc_core::member_finish`](#mod-cc_core-member_finish) | 5 | Finishes on the sides of columns and beams (issue #808): each side of the section may take a finish of the project (`crate::finish::FinishDef`), whose build-up gives the layers laid around the structural body. |
 | [`cc_core::member_host`](#mod-cc_core-member_host) | 5 | Member hosts: elements with no geometry of their own (steel buildings, trusses, bracings, wall framings) that own ordinary columns and beams laid out from their parameters. |
-| [`cc_core::mep`](#mod-cc_core-mep) | 17 | Building services (MEP): plumbing, electrical, structured cabling and lightning protection systems, the pipe, conduit and cable tray segments that run them, the valves on pipes, and the data that makes a component a plumbing fixture or an electrical, communications or lightning protection device. |
+| [`cc_core::mep`](#mod-cc_core-mep) | 18 | Building services (MEP): plumbing, electrical, structured cabling and lightning protection systems, the pipe, conduit and cable tray segments that run them, the valves on pipes, and the data that makes a component a plumbing fixture or an electrical, communications or lightning protection device. |
 | [`cc_core::openings`](#mod-cc_core-openings) | 12 | Doors and windows as components: the built-in definitions that the template's door and window types use and that older files' door and window types become. |
 | [`cc_core::pad`](#mod-cc_core-pad) | 8 | Building pads: a flat area at an elevation, graded into the terrain that hosts it, with cut and fill slopes running out from its edges to the existing ground. |
 | [`cc_core::paint`](#mod-cc_core-paint) | 4 | Painted faces: a material laid on one surface of an element, over the material its type gives it (a painted wall face, a tiled floor top). |
@@ -72,7 +77,7 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 | [`cc_core::pile`](#mod-cc_core-pile) | 29 | Piles and pile caps. |
 | [`cc_core::pipe_catalog`](#mod-cc_core-pipe_catalog) | 6 | The built-in pipe series: Brazilian, European and US product lines as series files (`assets/pipes/*.json`, see `crate::pipe_file`) compiled into the binary and read once. |
 | [`cc_core::pipe_file`](#mod-cc_core-pipe_file) | 4 | Pipe series files: one series as JSON, lengths in millimeters, the format of the built-in catalog (`assets/pipes/*.json`) and of the files users import and export. |
-| [`cc_core::pipe_series`](#mod-cc_core-pipe_series) | 27 | Pipe series: the sizes of one pipe product line (outside diameter, wall and inside diameter per size) and the fittings sold for it, with their dimensions. |
+| [`cc_core::pipe_series`](#mod-cc_core-pipe_series) | 28 | Pipe series: the sizes of one pipe product line (outside diameter, wall and inside diameter per size) and the fittings sold for it, with their dimensions. |
 | [`cc_core::pipe_series_project`](#mod-cc_core-pipe_series_project) | 2 | Pipe series in the project: lookups, the pipe types that are sizes of a series, the template's series and the repair of loaded files. |
 | [`cc_core::pipe_support`](#mod-cc_core-pipe_support) | 13 | Supports of pipes (issue #697): how far apart they stand, where along a run they go, and the built-in clamp. |
 | [`cc_core::plugin_data`](#mod-cc_core-plugin_data) | 9 | Data plugins keep in the project, on elements and on the project itself (like attribute dictionaries): one JSON value per plugin, keyed by the plugin's id. |
@@ -107,7 +112,7 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 | [`cc_core::structural_profile`](#mod-cc_core-structural_profile) | 16 | Structural profiles: the cross-sections of columns, beams and framing members as named project objects (`Project::profiles`). |
 | [`cc_core::sun`](#mod-cc_core-sun) | 32 | The sun of a view: where it stands in the sky for a date, a time and the project's site, and the settings each view keeps to place it. |
 | [`cc_core::sweep`](#mod-cc_core-sweep) | 9 | Sweeps and blends of component pieces. |
-| [`cc_core::tag`](#mod-cc_core-tag) | 27 | Tags of elements in plans: what a tag of a door, a window, a room, a column, a beam, a footing, a pipe, a conduit or a cable tray writes and how it looks (its type, a `TagStyle` in a `TypeData::Tag`), and how each plan adjusts the tag of one element (`TagPlacement` in `View::tags`) or picks the type it tags a target with (`View::tag_types`). |
+| [`cc_core::tag`](#mod-cc_core-tag) | 28 | Tags of elements in plans: what a tag of a door, a window, a room, a column, a beam, a footing, a pipe, a conduit or a cable tray writes and how it looks (its type, a `TagStyle` in a `TypeData::Tag`), and how each plan adjusts the tag of one element (`TagPlacement` in `View::tags`) or picks the type it tags a target with (`View::tag_types`). |
 | [`cc_core::template_spec`](#mod-cc_core-template_spec) | 8 | The sizes and names that differ between the metric and the imperial templates. |
 | [`cc_core::text_font`](#mod-cc_core-text_font) | 3 | The font a text style is written in. |
 | [`cc_core::title_block`](#mod-cc_core-title_block) | 28 | Title blocks: components of kind `ComponentKind::TitleBlock` whose 2D pieces (`ComponentDef::sheet`) draw a whole sheet (border, title block, logo) in paper millimeters, origin at the paper's bottom-left corner. |
@@ -115,16 +120,19 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 | [`cc_core::transform`](#mod-cc_core-transform) | 1 | Rigid transforms in plan (move, rotate, mirror) applied to elements. |
 | [`cc_core::trench`](#mod-cc_core-trench) | 6 | Trenches: the ground dug for buried pipes (issue #690), or along a path of their own. |
 | [`cc_core::truss`](#mod-cc_core-truss) | 21 | Parametric trusses: a host element that holds the parameters of a plane truss (its span line, shape, height, web pattern, panels, member types and copies) and owns the ordinary beams (chords, diagonals) and columns (verticals) made from them, kept in step like a steel building's (see `crate::member_host`). |
-| [`cc_core::types`](#mod-cc_core-types) | 16 |  |
+| [`cc_core::types`](#mod-cc_core-types) | 17 |  |
 | [`cc_core::units`](#mod-cc_core-units) | 13 | Project units: how lengths, areas, volumes, angles, slopes and money are displayed and typed. |
 | [`cc_core::view`](#mod-cc_core-view) | 28 |  |
 | [`cc_core::view_mark`](#mod-cc_core-view_mark) | 11 | Marks of sections and elevations in plans: how a view mark type (`TypeData::ViewMark { kind, style }`, category `ViewMark`) draws the heads of a section or the marker of an elevation (`MarkStyle`), which type a section or an elevation is marked with (`View::mark_type`; missing: the project's first of its kind, else the kind's [default style](MarkKind::default_style), what plans always drew), and how far each floor plan moved an elevation's marker (`View::mark_offsets`). |
+| [`cc_core::viewport_title`](#mod-cc_core-viewport_title) | 6 | How the titles of viewports on sheets look (issue #768): the texts, with `{fields}` filled in from the view and its sheet, their paper sizes, the alignment and the line under the name. |
 | [`cc_core::wall_flip`](#mod-cc_core-wall_flip) | 1 | Flipping a wall: its exterior and interior sides swap while its location line stays where it is. |
-| [`cc_core::wall_framing`](#mod-cc_core-wall_framing) | 12 | Light steel and wood framing of walls: a host element attached to one straight wall that owns ordinary columns (studs, king and jack studs, cripples) and beams (tracks or plates, headers, sills, blocking) laid out from its parameters, its wall and the doors and windows the wall hosts. |
+| [`cc_core::wall_framing`](#mod-cc_core-wall_framing) | 13 | Light steel and wood framing of walls: a host element attached to one straight wall that owns ordinary columns (studs, king and jack studs, cripples) and beams (tracks or plates, headers, sills, blocking) laid out from its parameters, its wall and the doors and windows the wall hosts. |
+| [`cc_core::wall_history`](#mod-cc_core-wall_history) | 4 | What a wall was made of in earlier phases (issue #780): a wall keeps its id, doors and joins while plaster, insulation or a lining is added to it. |
 | [`cc_core::wall_ops`](#mod-cc_core-wall_ops) | 12 | Geometry edits of linear elements (walls, beams, grids): trim or extend to a corner or to a reference line, split, offset and align. |
 | [`cc_core::wall_profile`](#mod-cc_core-wall_profile) | 10 | Wall elevation profiles: the outline of a wall's face drawn in its own elevation plane, so its base and top need not be level (a basement wall whose top follows the ground, a stepped base, a gable end, an arched top). |
 | [`cc_core::wall_slant`](#mod-cc_core-wall_slant) | 3 | Slanted walls: a wall whose whole body (every layer) leans by an angle from the vertical about its base. |
 | [`cc_core::wall_spline`](#mod-cc_core-wall_spline) | 11 | Spline walls: a wall whose location line is a smooth free-form curve, a chain of cubic Bézier segments kept as their control points (the form of `crate::spline`, which sketches use too). |
+| [`cc_core::wall_sweep`](#mod-cc_core-wall_sweep) | 3 | Sweeps on walls (issue #571): a `Sweep` that runs along one face of a wall at a height, and follows the wall. |
 | [`cc_core::zone`](#mod-cc_core-zone) | 4 | Zones: named groups of rooms (a social or private zone, a fire compartment, a ventilation zone…), each with a number, a color and a description. |
 
 <a id="mod-cc_core"></a>
@@ -150,13 +158,13 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 - `pub use detail_component::DetailComponent`
 - `pub use dim_refs::{DimRef, Projection, RefAnchor, RefHeight, RefTarget}`
 - `pub use document::{Document, EditCtx, ElementChanges, HistoryMark, Transaction}`
-- `pub use element::{ AnchorHook, Anchorage, BarEnd, BarFace, BaseSupport, Beam, BeamLateral, BeamVertical, Ceiling, Column, Component, Dimension, DimensionKind, Element, ElementKind, FaceBars, Floor, Foundation, FoundationShape, Grid, Hosted, Leader, LeaderSymbol, LocationLine, Railing, Ramp, Rebar, RebarLayout, Roof, RoofShape, Room, RoomSeparator, ShapedRebar, SpacingZone, Splice, Stagger, Stair, StirrupHooks, TextNote, Wall, WallSide, WallTop, pile_bars, slab_bars, wall_bars, }`
+- `pub use element::{ AnchorHook, Anchorage, BarEnd, BarFace, BaseSupport, Beam, BeamLateral, BeamVertical, Ceiling, Column, Component, Dimension, DimensionKind, Element, ElementKind, FaceBars, Floor, Foundation, FoundationShape, Grid, Hosted, Leader, LeaderSymbol, LocationLine, Railing, Ramp, Rebar, RebarLayout, Roof, RoofShape, Room, RoomSeparator, ShapedRebar, SpacingZone, Splice, Stagger, Stair, StirrupHooks, TextNote, Wall, WallSide, WallTop, pad_bars, pile_bars, slab_bars, wall_bars, }`
 - `pub use fill_pattern::{FillPattern, FillPatternKind, PatternLine}`
-- `pub use graphics::{ CategoryGraphics, FillGraphics, FilterOp, FilterParam, FilterRule, FilterUse, GraphicOverride, LayerLines, LineGraphics, LinePattern, REVEALED, TemplateIncludes, TemporaryVisibility, ViewFilter, ViewGraphics, ViewTemplate, has_layer_lines, }`
+- `pub use graphics::{ CategoryGraphics, FillGraphics, FilterOp, FilterParam, FilterRule, FilterUse, GraphicOverride, LayerGraphics, LayerLines, LineGraphics, LinePart, LinePattern, PartLines, REVEALED, TemplateIncludes, TemporaryVisibility, ViewFilter, ViewGraphics, ViewTemplate, has_layer_lines, }`
 - `pub use ids::{ AreaSchemeId, BrowserSchemeId, BuildUpId, ClashTestId, ElementId, ElementTypeId, FillPatternId, FilterId, FinishId, FinishSchemeId, GlobalParamId, GroupId, LevelId, LineStyleId, LinkId, OptionId, OptionSetId, ParameterId, PhaseFilterId, PhaseId, PipeSeriesId, ProfileId, RevisionId, SystemId, TemplateId, Uid, ViewId, ZoneId, }`
 - `pub use lightning::{ConductorRole, LightningConductor, LpsClass}`
 - `pub use material::{Material, MaterialClass, Pattern, PatternFill}`
-- `pub use mep::{ Buried, DeviceKind, MepData, MepSegment, MepSystem, SystemClass, SystemKind, TrayStyle, Valve, ValveKind, }`
+- `pub use mep::{ Buried, DeviceKind, MepData, MepSegment, MepSystem, Outlet, SystemClass, SystemKind, TrayStyle, Valve, ValveKind, }`
 - `pub use persist::{ FORMAT_VERSION, PersistError, from_ron, from_ron_with_repairs, from_ron_with_repairs_localized, load, load_with_repairs, load_with_repairs_localized, read_to_string_limited, save, to_ron, }`
 - `pub use phase::{Phase, PhaseDisplay, PhaseFilter, PhaseGraphics, PhaseState, PhaseStatus}`
 - `pub use pipe_series::{ CatalogFitting, FittingRowKind, PipeJoint, PipeMaterial, PipeSeries, PipeSize, PipeUse, Transition, }`
@@ -172,7 +180,7 @@ sheet is a *query* over it; all geometry is derived. Edits go through
 - `pub use structural_profile::{ProfileDef, ProfileMaterial, ProfileShape, SectionOutline}`
 - `pub use sun::{SunDate, SunInterval, SunMode, SunPreset, SunSettings, SunSite, SunState}`
 - `pub use transform::PlanTransform`
-- `pub use types::{ Category, ColumnSection, ElementType, FoundationKind, Layer, LayerFunction, SectionShape, StripHaunch, TypeData, TypeInfo, WallFunction, stair_layout, }`
+- `pub use types::{ Category, ColumnSection, ElementType, FoundationKind, Layer, LayerFunction, PadSlope, SectionShape, StripHaunch, TypeData, TypeInfo, WallFunction, stair_layout, }`
 - `pub use units::{AreaUnit, LengthUnit, MeasurementSystem, NumberStyle, SlopeUnit, Units, VolumeUnit}`
 - `pub use view::{ CameraProjection, CameraState, DetailLevel, Direction, Looking, MAX_PAPER_MM, MAX_SECTION_SEGMENT, MAX_SPLIT_COLUMNS, MAX_SPLIT_HEIGHT, MAX_TITLE_LINE, MAX_TITLE_OFFSET, MAX_VIEW_DEPTH, MIN_PAPER_MM, MIN_SPLIT_HEIGHT, MIN_TITLE_LINE, MepDiscipline, ShadingSettings, SheetSize, Underlay, UnderlayLevel, UnderlayPlan, VIEW_FOV_DEG, View, ViewCategory, ViewKind, Viewport, VisualStyle, valid_view_depth, }`
 - `pub use glam::{DVec2, DVec3}`
@@ -320,7 +328,7 @@ The boundaries are derived in `cc_geom` from the scheme's lines alone:
 walls do not bound areas, but an area plan can start with lines along
 the outside of its level's walls.
 
-**Items:** [`MAX_SCHEMES`](#cc_core-area-max_schemes) · [`MAX_TEXT`](#cc_core-area-max_text) · [`AreaScheme`](#cc_core-area-areascheme) · [`DEFAULT_SCHEMES`](#cc_core-area-default_schemes) · [`AreaBoundary`](#cc_core-area-areaboundary) · [`Area`](#cc_core-area-area)
+**Items:** [`MAX_SCHEMES`](#cc_core-area-max_schemes) · [`MAX_TEXT`](#cc_core-area-max_text) · [`AreaScheme`](#cc_core-area-areascheme) · [`DEFAULT_SCHEMES`](#cc_core-area-default_schemes) · [`AreaBoundary`](#cc_core-area-areaboundary) · [`Area`](#cc_core-area-area) · [`AreaLegend`](#cc_core-area-arealegend)
 
 <a id="cc_core-area-max_schemes"></a>
 
@@ -432,6 +440,42 @@ An area: the space the boundary lines of its scheme enclose around
 - `scheme: AreaSchemeId`
 - `name: String`
 - `number: String`
+
+<a id="cc_core-area-arealegend"></a>
+
+### struct `AreaLegend`
+
+```rust
+pub struct AreaLegend
+```
+
+The legend of an area plan (`crate::View::area_legend`): a row per
+area name with its color and total area.
+
+**Traits:** `Debug`, `Clone`, `PartialEq`, `Serialize`, `Deserialize`, `Default`
+
+**Fields**
+
+- `show: bool`
+
+  Whether the plan draws it.
+
+- `at: Option<DVec2>`
+
+  Where its top left corner is, in the plan; `None`: to the right of the areas.
+
+- `title: String`
+
+  Written over it; empty: no title.
+
+
+**Methods**
+
+- `pub fn is_default(&self) -> bool`
+- `pub fn repair(&mut self) -> usize`
+
+  Bring every value within its limits; returns how many were changed.
+
 
 <a id="mod-cc_core-bar_marks"></a>
 
@@ -1731,10 +1775,22 @@ How an imported drawing is colored.
 
   Black, like the model's linework.
 
+- `Custom([u8; 3])`
+
+  One color of the user's choice for everything, texts included.
+
 
 **Methods**
 
-- `pub const ALL: [CadColorMode; 3]`
+- `pub const DEFAULT_CUSTOM: [u8; 3]`
+
+  The color `CadColorMode::Custom` starts with: a purple that stands
+  out from the model's linework.
+
+- `pub const ALL: [CadColorMode; 4]`
+
+  Every mode, the custom one with its first color.
+
 - `pub fn key(self) -> &'static str`
 - `pub fn code(self) -> &'static str`
 - `pub fn from_code(code: &str) -> Option<CadColorMode>`
@@ -1993,6 +2049,12 @@ the drawing's X axis when `mirrored`.
 - `name: String`
 
   Name of the file it was read from (for display).
+
+- `link: Option<String>`
+
+  The file it is linked to, when it is read again on reload: absolute,
+  or relative to the folder of the project's file. The drawing read
+  last stays in the project.
 
 - `drawing: std::sync::Arc<CadDrawing>`
 - `units: CadUnit`
@@ -3036,6 +3098,11 @@ pub struct ComponentParam
 
   Value of this type for text, choice (the key) and material (the name) parameters.
 
+- `formula: String`
+
+  Works its value out from the other parameters (an expression): it is
+  then only read, in expressions and among a placed component's options.
+
 - `choices: Vec<crate::component_script::ParamChoice>`
 
   The options of a choice parameter.
@@ -3066,6 +3133,10 @@ pub struct ComponentParam
 - `pub fn number(name: impl Into<String>, value: f64, kind: ParamKind) -> ComponentParam`
 
   A numeric parameter of this type.
+
+- `pub fn computed(&self) -> bool`
+
+  Whether its value is worked out instead of given.
 
 - `pub fn display(&self) -> &str`
 
@@ -3275,6 +3346,11 @@ numeric one the next of `values` (back to the first after the last).
 - `values: Vec<f64>`
 
   The values a numeric parameter steps through, in order.
+
+- `piece: String`
+
+  The name of the piece whose click runs the action (every piece of
+  that name); empty: a click on any piece without an action of its own.
 
 
 **Methods**
@@ -3768,8 +3844,24 @@ pub struct ComponentDef
 
   What it is made to be placed on (see `crate::component_host`).
 
+- `i18n: crate::component_i18n::Translations`
+
+  Parameter names, labels and choices by language (see `crate::component_i18n`).
+
 
 **Methods**
+
+- `pub fn action_for(&self, piece: Option<&str>) -> Option<&ComponentAction>`
+
+  The action a click on the piece named `piece` runs: its own, or the
+  first that belongs to no piece. Without a piece, the first of those,
+  or the first of all.
+
+- `pub fn piece_renamed(&mut self, old: &str, new: Option<&str>)`
+
+  Keep the actions of pieces that were renamed or removed: `old` is the
+  name a piece had and `new` the one it has now, if it is still there.
+  Other pieces of the old name keep it.
 
 - `pub fn param(&self, name: &str) -> Option<&ComponentParam>`
 - `pub fn values(&self, overrides: &BTreeMap<String, f64>) -> BTreeMap<String, f64>`
@@ -3777,6 +3869,22 @@ pub struct ComponentDef
   Numeric parameter values (booleans as 1 or 0) with instance
   `overrides` applied (only to instance parameters; non-finite
   overrides are ignored). Text parameters are left out.
+
+- `pub fn values_of(&self, placed: &crate::Component) -> BTreeMap<String, f64>`
+
+  `Self::values` of a placed component: its formulas may read its choices.
+
+- `pub(crate) fn keep_numbers(&self, values: &mut BTreeMap<String, f64>)`
+
+  Leave out the numbers the choices count as in expressions.
+
+- `pub(crate) fn evaluate(&self, overrides: &BTreeMap<String, f64>, texts: &BTreeMap<String, String>) -> (BTreeMap<String, f64>, Vec<(String, ExprError)>)`
+
+  What expressions read of the parameters: the numbers given, for a
+  choice which of its choices it is (from 1; 0 for none), and what the
+  formulas give, which may read one another in any order. A formula
+  left unresolved (a missing name or a cycle) keeps the parameter's
+  value and is reported.
 
 - `pub fn texts(&self, overrides: &BTreeMap<String, String>) -> BTreeMap<String, String>`
 
@@ -3844,6 +3952,41 @@ pub struct ComponentDef
   Rename a parameter, reference plane or line and every expression,
   dimension and label that reads it.
 
+- `pub fn aliases(&self) -> BTreeMap<String, String>` *(in `cc_core::component_i18n`)*
+
+  The translated names and what they stand for. One that means
+  different parameters in different languages, or that is already a
+  name of the component, stands for nothing.
+
+- `pub fn canonical(&self, name: &str) -> String` *(in `cc_core::component_i18n`)*
+
+  The canonical name `name` stands for: itself, unless it is a translated one.
+
+- `pub fn use_canonical_names(&mut self)` *(in `cc_core::component_i18n`)*
+
+  Write the canonical names where expressions, dimensions and actions
+  use translated ones.
+
+- `pub fn localized<'a>(&self, param: &'a ComponentParam, lang: &str) -> Cow<'a, ComponentParam>` *(in `cc_core::component_i18n`)*
+
+  `param` as language `lang` shows it: its label and those of its choices translated.
+
+- `pub fn localized_params(&self, lang: &str) -> Vec<ComponentParam>` *(in `cc_core::component_i18n`)*
+
+  Every parameter as language `lang` shows it.
+
+- `pub fn translation_problem(&self) -> Option<String>` *(in `cc_core::component_i18n`)*
+
+  What is wrong with the translations, if anything.
+
+- `pub fn prune_translations(&mut self) -> usize` *(in `cc_core::component_i18n`)*
+
+  Drop the translations of parameters and choices that are gone. Returns how many.
+
+- `pub(crate) fn rename_translations(&mut self, old: &str, new: &str)` *(in `cc_core::component_i18n`)*
+
+  Carry the translations of a renamed parameter along.
+
 - `pub fn nested(&self) -> impl Iterator<Item = &NestedComponent>` *(in `cc_core::component_nested`)*
 
   The components inside this one, by piece.
@@ -3866,6 +4009,11 @@ pub struct ComponentDef
   Planes may read parameters and other planes in any order; a plane
   left unresolved (a missing name or a cycle) is reported once.
 
+- `pub fn scope_with(&self, overrides: &BTreeMap<String, f64>, texts: &BTreeMap<String, String>, extra: &[(&str, f64)]) -> Scope` *(in `cc_core::component_ref`)*
+
+  `Self::scope` with the element's texts too: a choice reads as which
+  of its choices it is, from 1.
+
 - `pub fn ref_plane(&self, name: &str) -> Option<RefPlane>` *(in `cc_core::component_ref`)*
 
   A reference plane by name, origin planes included (as `at: "0"`).
@@ -3876,7 +4024,11 @@ pub struct ComponentDef
 
 - `pub fn name_taken(&self, name: &str) -> bool` *(in `cc_core::component_ref`)*
 
-  Whether `name` is already used by a parameter, plane or line (or reserved).
+  Whether `name` is already used by a parameter, plane or line, in any language (or reserved).
+
+- `pub(crate) fn named(&self, name: &str) -> bool` *(in `cc_core::component_ref`)*
+
+  `Self::name_taken` by the component's own names, translations aside.
 
 - `pub fn dimension_value(&self, scope: &Scope, index: usize) -> Result<f64, RefError>` *(in `cc_core::component_ref`)*
 
@@ -4518,6 +4670,87 @@ What a placed component holds on to, and where on it.
 
 - `pub fn is_finite(&self) -> bool`
 
+<a id="mod-cc_core-component_i18n"></a>
+
+## `cc_core::component_i18n`
+
+<sub>`crates/cc_core/src/component_i18n.rs`</sub>
+
+Translations of a component's parameters (issue #749). The file keeps
+one canonical name per parameter; each interface language may give it a
+translated name, a label and labels for its choices. The translated
+names are aliases: they are accepted wherever a name is read and turned
+into the canonical one before anything is stored.
+
+**Items:** [`MAX_LANGUAGES`](#cc_core-component_i18n-max_languages) · [`ParamText`](#cc_core-component_i18n-paramtext) · [`ComponentTexts`](#cc_core-component_i18n-componenttexts) · [`Translations`](#cc_core-component_i18n-translations)
+
+<a id="cc_core-component_i18n-max_languages"></a>
+
+### const `MAX_LANGUAGES`
+
+```rust
+pub const MAX_LANGUAGES: usize
+```
+
+Most languages a component is translated to.
+
+<a id="cc_core-component_i18n-paramtext"></a>
+
+### struct `ParamText`
+
+```rust
+pub struct ParamText
+```
+
+A parameter in one language.
+
+**Traits:** `Debug`, `Clone`, `Default`, `PartialEq`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `name: String`
+
+  The translated name, a valid name as the canonical one is.
+
+- `label: String`
+
+  The text shown, where it differs from the name.
+
+
+<a id="cc_core-component_i18n-componenttexts"></a>
+
+### struct `ComponentTexts`
+
+```rust
+pub struct ComponentTexts
+```
+
+A component's texts in one language, by canonical parameter name.
+
+**Traits:** `Debug`, `Clone`, `Default`, `PartialEq`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `params: BTreeMap<String, ParamText>`
+- `choices: BTreeMap<String, BTreeMap<String, String>>`
+
+  The labels of the choices of choice parameters, by choice key.
+
+
+**Methods**
+
+- `pub fn is_empty(&self) -> bool`
+
+<a id="cc_core-component_i18n-translations"></a>
+
+### type alias `Translations`
+
+```rust
+pub type Translations = BTreeMap<String, ComponentTexts>
+```
+
+Translations by language code (`en`, `pt-BR`…).
+
 <a id="mod-cc_core-component_nested"></a>
 
 ## `cc_core::component_nested`
@@ -5081,6 +5314,11 @@ What a script receives.
 - `hotspots: BTreeMap<String, DVec3>`
 
   Hotspot positions.
+
+- `aliases: BTreeMap<String, String>`
+
+  Translated parameter names and the names they stand for (see
+  `crate::component_i18n`).
 
 
 <a id="cc_core-component_script-scriptresult"></a>
@@ -6490,6 +6728,63 @@ pub fn def_of(pieces: Vec<SheetItem>) -> ComponentDef
 
 A new detail component definition from `pieces`.
 
+<a id="mod-cc_core-dim_faces"></a>
+
+## `cc_core::dim_faces`
+
+<sub>`crates/cc_core/src/dim_faces.rs`</sub>
+
+Dimension ends on the faces of columns and beams (issue #808): an end on
+a face of the body, or on the face of the finish laid on that side, is
+tied to the face instead of to a fixed distance from the member's axis,
+so it follows the section and the finish as they change.
+
+**Items:** [`MemberFace`](#cc_core-dim_faces-memberface) · [`RefFaces`](#cc_core-dim_faces-reffaces)
+
+<a id="cc_core-dim_faces-memberface"></a>
+
+### struct `MemberFace`
+
+```rust
+pub struct MemberFace
+```
+
+A face of a member: its body's on `side`, or the outside of the finish
+there (the body's again while the side has no finish).
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `side: MemberSide`
+- `finished: bool`
+
+<a id="cc_core-dim_faces-reffaces"></a>
+
+### struct `RefFaces`
+
+```rust
+pub struct RefFaces
+```
+
+The faces an end is on, along each axis of the member's section (a beam's
+`x` is across it in plan and its `y` up).
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Default`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `x: Option<MemberFace>`
+- `y: Option<MemberFace>`
+
+**Methods**
+
+- `pub fn is_empty(&self) -> bool`
+- `pub(crate) fn mirrored(self, target: &ElementKind) -> Self`
+
+  The faces of the mirrored member (see `crate::member_finish`).
+
+
 <a id="mod-cc_core-dim_line"></a>
 
 ## `cc_core::dim_line`
@@ -6644,6 +6939,10 @@ What a dimension end follows.
 
   Height in elevations and sections (`None` in plans).
 
+- `faces: crate::dim_faces::RefFaces`
+
+  The faces of a column or beam the point is on, which it follows.
+
 
 **Methods**
 
@@ -6656,8 +6955,8 @@ What a dimension end follows.
 
   The reference to the mirror image of this point once `target` (the
   referenced element, already mirrored) went through a mirror: a wall
-  is walked the other way, beams, grids, columns and components keep
-  their direction, and an opening's frame follows its wall.
+  is walked the other way, beams, grids, outlines, columns and components
+  keep their direction, and an opening's frame follows its wall.
 
 - `pub(crate) fn target_exists(&self, project: &Project) -> bool`
 
@@ -6711,6 +7010,12 @@ Where the point sits in the element's frame.
   On a door or window: `along` its wall from the opening center,
   `across` to the left of the wall's line.
 
+- `Edge { edge: usize, of: usize, from_end: bool, along: f64, across: f64 }`
+
+  On a floor or ceiling: `along` and `across` (as in `Line`) from edge
+  `edge` of its outline, which had `of` points. An outline with another
+  number of points no longer resolves it, and the end is tied anew.
+
 - `Level`
 
   A level: the end keeps its position along the view.
@@ -6725,7 +7030,8 @@ pub struct RefHeight
 ```
 
 Height of a referenced point: `dz` above the element's base, or above
-its top when `from_top` (walls), so it follows height changes.
+its top when `from_top` (walls, floors and ceilings), so it follows
+height and thickness changes.
 
 **Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Serialize`, `Deserialize`
 
@@ -7067,6 +7373,10 @@ original state of everything it touches.
 
   How the project's reinforcing bars are marked.
 
+- `pub fn viewport_title_mut(&mut self) -> &mut crate::viewport_title::ViewportTitle`
+
+  How the titles of viewports look.
+
 - `pub fn line_styles_mut(&mut self) -> &mut crate::detail::LineStyles`
 
   The project's line styles.
@@ -7272,6 +7582,12 @@ original state of everything it touches.
   a parallel line, an arc wall onto the circle of a concentric arc (its
   radius changes, its sweep stays; openings keep their angles).
 
+- `pub(crate) fn sync_wall_sweeps(&mut self)` *(in `cc_core::wall_sweep`)*
+
+  Sweeps on walls take their path from them (see the module); one whose
+  wall takes no sweeps any more stays where it was, a plain sweep (a
+  reveal, which is nothing without its wall, goes).
+
 
 <a id="cc_core-document-elementchanges"></a>
 
@@ -7444,6 +7760,13 @@ long command (an import) on another thread while the app keeps drawing.
   Changes that cancel out are dropped, and so is the step if nothing is
   left; returns whether a step remains.
 
+- `pub fn amend(&mut self, f: impl FnOnce(&mut EditCtx))`
+
+  Run `f` as part of the last undo step, which keeps its name and goes on
+  merging with the edits it merged with: what a command's own edit
+  brings about but only a caller with more than the model can work out.
+  Does nothing when there is no step or something was undone.
+
 - `pub fn break_merge(&mut self)`
 
   End coalescing so the next merged edit starts a new undo step.
@@ -7517,6 +7840,10 @@ A model element instance. Coordinates are in meters; X east, Y north, Z up.
 - `paints: Vec<crate::paint::FacePaint>`
 
   Faces painted with a material of their own (see `crate::paint`).
+
+- `side_finishes: crate::member_finish::SideFinishes`
+
+  The finishes on the sides of a column or beam (see `crate::member_finish`).
 
 - `plugin_data: crate::plugin_data::PluginData`
 
@@ -7898,6 +8225,11 @@ pub struct Wall
 
   A slanted wall's lean from the vertical, degrees: positive toward its
   exterior (left) face, negative toward its interior face.
+
+- `past_types: Vec<crate::wall_history::PastType>`
+
+  The types it had in earlier phases, in time order (see
+  `crate::wall_history`).
 
 
 **Methods**
@@ -9128,6 +9460,22 @@ How a set of bars is laid out in its host.
   head down `length` (0: the whole pile), closed by `hooks` at a corner
   as stirrups are (none: the closed loop alone).
 
+- `PadMesh { top: bool, #[serde(default)] across: bool, #[serde(default)] count: u32, spacing: f64, #[serde(default)] bend: f64, }`
+
+  The bars of a pad footing's bottom (or `top`) mesh in one direction,
+  along its width, or `across` that (along its length) inside the
+  others: `count` of them evenly spread, or with a count of 0 as many
+  as keep them at most `spacing` apart. Their ends turn up (a top bar's
+  down) by `bend`, at most to the other face less the cover.
+
+- `PadDowels { #[serde(default)] count: u32, leg: f64, lap: f64, cover: f64, }`
+
+  The starters (dowels) of the columns standing on a pad footing: a leg
+  `leg` long on the bottom mesh, turned out of the column, then up to
+  `lap` above the column's base. One beside each vertical bar of a
+  column with reinforcement, or `count` around its section, `cover`
+  inside its faces (a count of 0: four, six in a round column).
+
 
 **Methods**
 
@@ -9139,6 +9487,10 @@ How a set of bars is laid out in its host.
 - `pub fn runs_along(&self) -> bool`
 
   Whether the bars run along the host (and so may be spliced).
+
+- `pub fn in_pad(&self) -> bool`
+
+  Whether the set reinforces a pad footing (one that is no pile cap).
 
 - `pub fn in_cap(&self) -> bool`
 
@@ -9481,6 +9833,20 @@ The bars follow their host.
   A mark given by hand to all the set's bars, instead of the one the
   project's marking gives their shape (see `crate::bar_marks`).
 
+- `start: Option<f64>`
+
+  Where a beam's bars, stirrups or ties start and end, meters along
+  the beam from the start of its axis (none: at the beam's own end).
+  Inside the span they start or end right there; over a support they
+  go on as the whole beam's do; and below zero or past the beam's
+  length its bars run on into the beam that carries on in line.
+
+- `end: Option<f64>`
+- `span_hook: f64`
+
+  The 90° leg, meters, top and bottom bars end in where they stop
+  inside the span: top bars down, bottom bars up (0: straight).
+
 
 **Methods**
 
@@ -9499,6 +9865,22 @@ The bars follow their host.
 - `pub fn new(host: ElementId, layout: RebarLayout, cover: f64) -> Rebar`
 
   A set in `host` with nothing but its layout and cover.
+
+- `pub const MAX_REACH: f64`
+
+  Farthest a set's `start` and `end` lie from the start of its beam, meters.
+
+- `pub const MIN_REACH: f64`
+
+  Shortest stretch of a beam a set covers, meters.
+
+- `pub fn is_whole(&self) -> bool`
+
+  Whether the set covers its whole host.
+
+- `pub fn extent_is_valid(&self) -> bool`
+
+  Whether `start`, `end` and `span_hook` are usable (in a beam's set).
 
 - `pub fn lifts_are_valid(lifts: &[f64]) -> bool`
 
@@ -9688,11 +10070,16 @@ A placed parametric component (see `crate::component`).
 
 - `rotation_deg: f64`
 
-  Rotation in plan, degrees counter-clockwise.
+  Rotation in plan, degrees counter-clockwise (about its own Z when `axis` tilts it).
 
 - `base_offset: f64`
 
   Elevation of the insertion point above the level.
+
+- `axis: Option<DVec3>`
+
+  Where its own Z points in the world, a unit vector, when that is not up
+  (see `Component::orientation`).
 
 - `overrides: std::collections::BTreeMap<String, f64>`
 
@@ -9726,6 +10113,32 @@ A placed parametric component (see `crate::component`).
 
 **Methods**
 
+- `pub fn orientation(&self) -> DMat3`
+
+  The axes of its frame in the world, without the flip of a mirrored
+  one: turned by `rotation_deg` about Z, then tilted so that Z points
+  along `axis`.
+
+- `pub fn set_orientation(&mut self, m: DMat3)`
+
+  Give it the orientation `m` (a rotation).
+
+- `pub fn turn_about(&mut self, axis: DVec3, angle: f64)`
+
+  Turn it by `angle` radians about the world direction `axis`, its insertion point staying.
+
+- `pub fn vector_to_world(&self, local: DVec3) -> DVec3`
+
+  A direction of the component's frame in the world.
+
+- `pub fn point_to_world(&self, local: DVec3, z: f64) -> DVec3`
+
+  A point of the component's frame in the world, its insertion point being at elevation `z`.
+
+- `pub fn point_to_local(&self, world: DVec3, z: f64) -> DVec3`
+
+  A world point in the component's frame, its insertion point being at elevation `z`.
+
 - `pub fn placement(&self) -> crate::PlanTransform`
 
   Where the component's frame goes in plan: flipped when `mirrored`,
@@ -9747,6 +10160,46 @@ A placed parametric component (see `crate::component`).
 
   Move, turn or mirror the component (a mirror flips it, see `Self::mirrored`).
 
+
+<a id="mod-cc_core-element-pad_bars"></a>
+
+## `cc_core::element::pad_bars`
+
+<sub>`crates/cc_core/src/element.rs`</sub>
+
+Limits of the reinforcement of pad footings.
+
+**Items:** [`MAX_BARS`](#cc_core-element-pad_bars-max_bars) · [`MAX_DOWELS`](#cc_core-element-pad_bars-max_dowels) · [`MAX_LENGTH`](#cc_core-element-pad_bars-max_length)
+
+<a id="cc_core-element-pad_bars-max_bars"></a>
+
+### const `MAX_BARS`
+
+```rust
+pub const MAX_BARS: u32
+```
+
+Most mesh bars one way.
+
+<a id="cc_core-element-pad_bars-max_dowels"></a>
+
+### const `MAX_DOWELS`
+
+```rust
+pub const MAX_DOWELS: u32
+```
+
+Most starters of a column.
+
+<a id="cc_core-element-pad_bars-max_length"></a>
+
+### const `MAX_LENGTH`
+
+```rust
+pub const MAX_LENGTH: f64
+```
+
+Longest leg or lap, meters.
 
 <a id="mod-cc_core-element-pile_bars"></a>
 
@@ -10816,6 +11269,14 @@ A finish definition of the project catalogue.
   returns how many were cleared.
 
 - `pub(crate) fn repair(&mut self) -> usize`
+- `pub fn total_thickness(&self) -> f64` *(in `cc_core::member_finish`)*
+
+  Thickness of its layers with one, meters.
+
+- `pub fn member_problem(&self) -> Option<String>` *(in `cc_core::member_finish`)*
+
+  Why it cannot go on a column or beam (`None`: it can).
+
 
 <a id="cc_core-finish-finishscheme"></a>
 
@@ -10906,7 +11367,7 @@ Where a room surface's resolved finish comes from.
 pub struct FinishUsers
 ```
 
-Which rooms and schemes directly refer to a finish.
+Which rooms, schemes, columns and beams directly refer to a finish.
 
 **Traits:** `Debug`, `Clone`, `PartialEq`, `Eq`
 
@@ -10914,6 +11375,10 @@ Which rooms and schemes directly refer to a finish.
 
 - `rooms: Vec<ElementId>`
 - `schemes: Vec<FinishSchemeId>`
+- `members: Vec<ElementId>`
+
+  Columns and beams with it on a side (see `crate::member_finish`).
+
 
 **Methods**
 
@@ -11229,7 +11694,7 @@ callouts in their parents) belong to no element: their categories
 (`Category::is_view_mark`) only show or hide them, and
 `ViewGraphics::hidden_marks` hides single ones by their view.
 
-**Items:** [`LinePattern`](#cc_core-graphics-linepattern) · [`LineGraphics`](#cc_core-graphics-linegraphics) · [`FillGraphics`](#cc_core-graphics-fillgraphics) · [`GraphicOverride`](#cc_core-graphics-graphicoverride) · [`LayerLines`](#cc_core-graphics-layerlines) · [`has_layer_lines`](#cc_core-graphics-has_layer_lines) · [`CategoryGraphics`](#cc_core-graphics-categorygraphics) · [`FilterUse`](#cc_core-graphics-filteruse) · [`ViewGraphics`](#cc_core-graphics-viewgraphics) · [`FilterOp`](#cc_core-graphics-filterop) · [`FilterParam`](#cc_core-graphics-filterparam) · [`FilterRule`](#cc_core-graphics-filterrule) · [`ViewFilter`](#cc_core-graphics-viewfilter) · [`TemplateIncludes`](#cc_core-graphics-templateincludes) · [`ViewTemplate`](#cc_core-graphics-viewtemplate) · [`TemporaryVisibility`](#cc_core-graphics-temporaryvisibility) · [`REVEALED`](#cc_core-graphics-revealed)
+**Items:** [`LinePattern`](#cc_core-graphics-linepattern) · [`LineGraphics`](#cc_core-graphics-linegraphics) · [`FillGraphics`](#cc_core-graphics-fillgraphics) · [`GraphicOverride`](#cc_core-graphics-graphicoverride) · [`LayerGraphics`](#cc_core-graphics-layergraphics) · [`LayerLines`](#cc_core-graphics-layerlines) · [`has_layer_lines`](#cc_core-graphics-has_layer_lines) · [`LinePart`](#cc_core-graphics-linepart) · [`PartLines`](#cc_core-graphics-partlines) · [`CategoryGraphics`](#cc_core-graphics-categorygraphics) · [`FilterUse`](#cc_core-graphics-filteruse) · [`ViewGraphics`](#cc_core-graphics-viewgraphics) · [`FilterOp`](#cc_core-graphics-filterop) · [`FilterParam`](#cc_core-graphics-filterparam) · [`FilterRule`](#cc_core-graphics-filterrule) · [`ViewFilter`](#cc_core-graphics-viewfilter) · [`TemplateIncludes`](#cc_core-graphics-templateincludes) · [`ViewTemplate`](#cc_core-graphics-viewtemplate) · [`TemporaryVisibility`](#cc_core-graphics-temporaryvisibility) · [`REVEALED`](#cc_core-graphics-revealed)
 
 <a id="cc_core-graphics-linepattern"></a>
 
@@ -11368,6 +11833,42 @@ projection and surface graphics to what is seen beyond it.
   Reset values that are not valid numbers or out of range; returns how many.
 
 
+<a id="cc_core-graphics-layergraphics"></a>
+
+### struct `LayerGraphics`
+
+```rust
+pub struct LayerGraphics
+```
+
+Overrides of the layers of one function where a view cuts them: their
+lines and, over the cut pattern of their material, their fill (#770).
+`None`/empty keeps the category's.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Default`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `color: Option<[u8; 3]>`
+
+  RGB color of the lines.
+
+- `weight: Option<f64>`
+
+  Pen width of the lines on paper, millimeters.
+
+- `pattern: Option<LinePattern>`
+- `cut_fill: FillGraphics`
+
+**Methods**
+
+- `pub fn is_empty(&self) -> bool`
+- `pub fn lines(&self) -> LineGraphics`
+
+  The overrides of its cut lines.
+
+- `pub fn set_lines(&mut self, lines: LineGraphics)`
+
 <a id="cc_core-graphics-layerlines"></a>
 
 ### struct `LayerLines`
@@ -11376,25 +11877,25 @@ projection and surface graphics to what is seen beyond it.
 pub struct LayerLines
 ```
 
-Cut line overrides of a category's layers by their function (its
-subcategories): the lines of a wall's layers where plans cut them (#452).
-`None`/empty keeps the category's.
+Cut line and cut fill overrides of a category's layers by their function
+(its subcategories): a wall's, floor's or roof's layers where plans and sections cut them
+(#452, #770).
 
 **Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Default`, `Serialize`, `Deserialize`
 
 **Fields**
 
-- `structure: LineGraphics`
-- `substrate: LineGraphics`
-- `insulation: LineGraphics`
-- `finish: LineGraphics`
-- `membrane: LineGraphics`
+- `structure: LayerGraphics`
+- `substrate: LayerGraphics`
+- `insulation: LayerGraphics`
+- `finish: LayerGraphics`
+- `membrane: LayerGraphics`
 
 **Methods**
 
 - `pub fn is_empty(&self) -> bool`
-- `pub fn get(&self, f: LayerFunction) -> LineGraphics`
-- `pub fn get_mut(&mut self, f: LayerFunction) -> &mut LineGraphics`
+- `pub fn get(&self, f: LayerFunction) -> LayerGraphics`
+- `pub fn get_mut(&mut self, f: LayerFunction) -> &mut LayerGraphics`
 - `pub fn repair(&mut self) -> usize`
 
   Reset weights that are not valid; returns how many.
@@ -11409,6 +11910,75 @@ pub fn has_layer_lines(c: Category) -> bool
 ```
 
 The categories whose layers have subcategories in the view graphics.
+
+<a id="cc_core-graphics-linepart"></a>
+
+### enum `LinePart`
+
+```rust
+pub enum LinePart
+```
+
+A kind of line an element is drawn with besides its outline: the
+subcategories every model category has in the view graphics (#622).
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`
+
+**Variants**
+
+- `Detail`
+
+  Fine lines: door swings, glass, treads, joints, edges of pieces.
+
+- `Hidden`
+
+  Dashed lines: what is above the cut plane or hidden.
+
+- `Center`
+
+  Center lines and axes.
+
+
+**Methods**
+
+- `pub const ALL: [LinePart; 3]`
+- `pub fn key(self) -> &'static str`
+
+  Translation key of its name.
+
+- `pub fn name(self) -> &'static str`
+
+  Its name in files and commands.
+
+
+<a id="cc_core-graphics-partlines"></a>
+
+### struct `PartLines`
+
+```rust
+pub struct PartLines
+```
+
+Line overrides of a category by `LinePart`; what they leave empty
+follows the category's projection lines.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Default`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `detail: LineGraphics`
+- `hidden: LineGraphics`
+- `center: LineGraphics`
+
+**Methods**
+
+- `pub fn is_empty(&self) -> bool`
+- `pub fn get(&self, part: LinePart) -> LineGraphics`
+- `pub fn get_mut(&mut self, part: LinePart) -> &mut LineGraphics`
+- `pub fn repair(&mut self) -> usize`
+
+  Reset weights that are not valid; returns how many.
+
 
 <a id="cc_core-graphics-categorygraphics"></a>
 
@@ -11428,7 +11998,11 @@ Visibility and overrides of a category in a view.
 - `overrides: GraphicOverride`
 - `layers: LayerLines`
 
-  Its layers' cut lines by function (walls; see `has_layer_lines`).
+  Its layers' cut lines and fills by function (walls, floors and roofs; see `has_layer_lines`).
+
+- `parts: PartLines`
+
+  Its fine, hidden and center lines (model categories).
 
 
 **Methods**
@@ -11501,6 +12075,10 @@ filters, and element overrides and hidden elements.
   Views whose marks (section or elevation marks, callouts) are hidden
   in this view (#574).
 
+- `hidden_links: BTreeSet<crate::LinkId>`
+
+  Linked models hidden in this view (#793).
+
 
 **Methods**
 
@@ -11515,6 +12093,10 @@ filters, and element overrides and hidden elements.
 
   Drop hidden marks of views that are missing or draw no mark
   (`marked`); returns how many.
+
+- `pub fn repair_hidden_links(&mut self, links: &[crate::link::ModelLink]) -> usize`
+
+  Drop hidden linked models that are not among `links`; returns how many.
 
 - `pub fn set_category(&mut self, c: Category, g: CategoryGraphics)`
 
@@ -11702,7 +12284,7 @@ The view properties a template controls.
 
 - `categories: bool`
 
-  Category visibility and overrides.
+  Category visibility and overrides, and the linked models hidden.
 
 - `filters: bool`
 
@@ -12121,6 +12703,98 @@ New `(start, end)` of `grid` with the extents of the parallel grid
 line of the reference end on its side (`start`/`end` pick which ends
 move). `None` when the grids are not parallel (within `PARALLEL_DEG`)
 or the result would be shorter than 1 cm.
+
+<a id="mod-cc_core-grid_head"></a>
+
+## `cc_core::grid_head`
+
+<sub>`crates/cc_core/src/grid_head.rs`</sub>
+
+How an elevation or a section shows each grid (issue #774): how far up
+and down its line runs and which ends carry a bubble. Each view keeps its
+own `GridHead` per grid in `crate::View::grid_heads`; a grid with
+none runs a little past what the view draws, with the bubbles its type
+(or itself) says. A bubble moved sideways off its line is the view's
+`TagPlacement` of the grid (`offset` the top one, `start_offset` the
+bottom one), and a grid hidden in the view is one of its graphics'
+hidden elements, as in plans.
+
+**Items:** [`MAX_EXTENT`](#cc_core-grid_head-max_extent) · [`MAX_ELBOW_AT`](#cc_core-grid_head-max_elbow_at) · [`GridHead`](#cc_core-grid_head-gridhead) · [`repair_view_grid_heads`](#cc_core-grid_head-repair_view_grid_heads)
+
+<a id="cc_core-grid_head-max_extent"></a>
+
+### const `MAX_EXTENT`
+
+```rust
+pub const MAX_EXTENT: f64
+```
+
+Farthest a grid's line end is kept from the origin of the view, meters.
+
+<a id="cc_core-grid_head-max_elbow_at"></a>
+
+### const `MAX_ELBOW_AT`
+
+```rust
+pub const MAX_ELBOW_AT: f64
+```
+
+Farthest the kink of a bubble's elbow is kept from it, meters.
+
+<a id="cc_core-grid_head-gridhead"></a>
+
+### struct `GridHead`
+
+```rust
+pub struct GridHead
+```
+
+How one elevation or section shows one grid.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Default`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `heads: Option<BubbleEnds>`
+
+  Which ends carry a bubble there: `End` the top, `Start` the bottom
+  (`None`: as the grid or its type says).
+
+- `top: Option<f64>`
+
+  Where the line ends at the top and at the bottom, y in the view's
+  drawing (meters); the bubbles stand past them. `None` runs the line a
+  little past what the view draws.
+
+- `bottom: Option<f64>`
+- `top_elbow_at: Option<f64>`
+
+  How far along the line from the top bubble the elbow of a bubble
+  moved sideways kinks, meters in the view; the kink slants to the line
+  from there (`None`: a square jog at the line's end).
+
+- `bottom_elbow_at: Option<f64>`
+
+  The same for the bottom bubble.
+
+
+**Methods**
+
+- `pub fn is_default(&self) -> bool`
+
+<a id="cc_core-grid_head-repair_view_grid_heads"></a>
+
+### fn `repair_view_grid_heads`
+
+```rust
+pub fn repair_view_grid_heads(view: &mut View, elements: &BTreeMap<ElementId, Element>) -> usize
+```
+
+Repair a view's grid heads against the project's `elements`: those of
+missing grids or kept by views that are no elevation or section go,
+values out of reach or not finite are reset, a line upside down gets its
+own ends back, and heads left as the default are removed. Returns how
+many problems were fixed.
 
 <a id="mod-cc_core-ids"></a>
 
@@ -14334,6 +15008,104 @@ modulus `Ecs` (MPa) of a concrete of characteristic strength `fck_mpa`,
 with `αE = 1.0` (granite and gneiss). The built-in concretes' moduli are
 `Ecs` rounded to 100 MPa.
 
+<a id="mod-cc_core-member_finish"></a>
+
+## `cc_core::member_finish`
+
+<sub>`crates/cc_core/src/member_finish.rs`</sub>
+
+Finishes on the sides of columns and beams (issue #808): each side of the
+section may take a finish of the project (`crate::finish::FinishDef`),
+whose build-up gives the layers laid around the structural body. The body,
+its section and its quantities stay as they are; the layers' geometry is
+derived (see `cc_geom::member_finish`).
+
+**Items:** [`MAX_TOTAL`](#cc_core-member_finish-max_total) · [`MemberSide`](#cc_core-member_finish-memberside) · [`SideFinishes`](#cc_core-member_finish-sidefinishes) · [`takes_finishes`](#cc_core-member_finish-takes_finishes) · [`mirror`](#cc_core-member_finish-mirror)
+
+<a id="cc_core-member_finish-max_total"></a>
+
+### const `MAX_TOTAL`
+
+```rust
+pub const MAX_TOTAL: f64
+```
+
+Most the layers of one side add up to, meters.
+
+<a id="cc_core-member_finish-memberside"></a>
+
+### enum `MemberSide`
+
+```rust
+pub enum MemberSide
+```
+
+A side of a member's section, by where it faces in the section's axes. A
+beam's `x` runs to its left, seen from its start, and its `y` up. The
+facets of a round section belong to the side they face most.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash`, `Serialize`, `Deserialize`
+
+**Variants**
+
+- `XMax`
+- `YMax`
+- `XMin`
+- `YMin`
+
+**Methods**
+
+- `pub const ALL: [MemberSide; 4]`
+- `pub fn facing(normal: DVec2) -> Self`
+
+  The side facing `normal`, an outward direction in the section's axes.
+
+- `pub fn code(self, beam: bool) -> &'static str`
+
+  The name commands use, a beam's or a column's.
+
+- `pub fn from_code(code: &str, beam: bool) -> Option<Self>`
+- `pub fn key(self, beam: bool) -> &'static str`
+
+  The translation key of its name.
+
+- `pub fn usual(beam: bool) -> &'static [MemberSide]`
+
+  The sides a finish goes on unless told: all but a beam's top.
+
+
+<a id="cc_core-member_finish-sidefinishes"></a>
+
+### type alias `SideFinishes`
+
+```rust
+pub type SideFinishes = BTreeMap<MemberSide, FinishId>
+```
+
+The finish of each side that has one.
+
+<a id="cc_core-member_finish-takes_finishes"></a>
+
+### fn `takes_finishes`
+
+```rust
+pub fn takes_finishes(kind: &ElementKind) -> Option<bool>
+```
+
+Whether the element is a beam (`Some(true)`) or a column (`Some(false)`):
+what takes finishes on its sides.
+
+<a id="cc_core-member_finish-mirror"></a>
+
+### fn `mirror`
+
+```rust
+pub(crate) fn mirror(finishes: &mut SideFinishes, kind: &ElementKind)
+```
+
+Swap the sides a mirror in plan swaps: a beam keeps its line, so its left
+and right change; a column keeps its `x` axis.
+
 <a id="mod-cc_core-member_host"></a>
 
 ## `cc_core::member_host`
@@ -14485,7 +15257,7 @@ Defaults follow common Brazilian practice (fixture units and supply
 weights as in the public tables of the drainage and water supply
 standards; outlet mounting heights as usual in electrical plans).
 
-**Items:** [`SystemKind`](#cc_core-mep-systemkind) · [`SystemClass`](#cc_core-mep-systemclass) · [`MepSystem`](#cc_core-mep-mepsystem) · [`MepSegment`](#cc_core-mep-mepsegment) · [`Buried`](#cc_core-mep-buried) · [`TrayStyle`](#cc_core-mep-traystyle) · [`TRAY_RUNG_SPACING`](#cc_core-mep-tray_rung_spacing) · [`MAX_TRAY_WIDTH`](#cc_core-mep-max_tray_width) · [`MAX_TRAY_HEIGHT`](#cc_core-mep-max_tray_height) · [`ValveKind`](#cc_core-mep-valvekind) · [`Valve`](#cc_core-mep-valve) · [`DeviceKind`](#cc_core-mep-devicekind) · [`MAX_PORTS`](#cc_core-mep-max_ports) · [`MepData`](#cc_core-mep-mepdata) · [`CABLE_SLACK`](#cc_core-mep-cable_slack) · [`MAX_LINK_LENGTH`](#cc_core-mep-max_link_length) · [`cable_length`](#cc_core-mep-cable_length)
+**Items:** [`SystemKind`](#cc_core-mep-systemkind) · [`SystemClass`](#cc_core-mep-systemclass) · [`MepSystem`](#cc_core-mep-mepsystem) · [`MepSegment`](#cc_core-mep-mepsegment) · [`Outlet`](#cc_core-mep-outlet) · [`Buried`](#cc_core-mep-buried) · [`TrayStyle`](#cc_core-mep-traystyle) · [`TRAY_RUNG_SPACING`](#cc_core-mep-tray_rung_spacing) · [`MAX_TRAY_WIDTH`](#cc_core-mep-max_tray_width) · [`MAX_TRAY_HEIGHT`](#cc_core-mep-max_tray_height) · [`ValveKind`](#cc_core-mep-valvekind) · [`Valve`](#cc_core-mep-valve) · [`DeviceKind`](#cc_core-mep-devicekind) · [`MAX_PORTS`](#cc_core-mep-max_ports) · [`MepData`](#cc_core-mep-mepdata) · [`CABLE_SLACK`](#cc_core-mep-cable_slack) · [`MAX_LINK_LENGTH`](#cc_core-mep-max_link_length) · [`cable_length`](#cc_core-mep-cable_length)
 
 <a id="cc_core-mep-systemkind"></a>
 
@@ -14670,6 +15442,10 @@ when both ends share the plan position).
 
   A pipe kept at a depth under the ground, which it follows.
 
+- `outlets: [Outlet; 2]`
+
+  What joins a pipe to the middle of a larger one, at its start and at its end.
+
 
 **Methods**
 
@@ -14702,6 +15478,38 @@ when both ends share the plan position).
 
   The first system, for pipes.
 
+
+<a id="cc_core-mep-outlet"></a>
+
+### enum `Outlet`
+
+```rust
+pub enum Outlet
+```
+
+How a pipe that ends on the middle of another one leaves it.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Default`, `Hash`, `Serialize`, `Deserialize`
+
+**Variants**
+
+- `Auto`
+
+  By the rule of the pipes' series (`crate::PipeSeries::saddle_ratio`).
+
+- `Tee`
+
+  A tee: the larger pipe is cut.
+
+- `Saddle`
+
+  A saddle, where the series sells one: the larger pipe is drilled, not cut.
+
+
+**Methods**
+
+- `pub const ALL: [Outlet; 3]`
+- `pub fn code(self) -> &'static str`
 
 <a id="cc_core-mep-buried"></a>
 
@@ -15948,6 +16756,13 @@ which older builds would drop.
 43: a conduit type's `flexible` and a pipe series' `transitions`, which
 older builds would drop.
 44: trenches and pipe supports, which older builds cannot read.
+45: dimension ends on the outline of a floor or ceiling
+(`RefAnchor::Edge`), which older builds cannot read.
+46: tag types of walls (`TagTarget::Wall`), which older builds cannot
+read, and what elevations, sections and plans tag (`View::tagged`) and
+how they show each grid (`View::grid_heads`), which they would drop.
+47: imported drawings in a color of the user's choice
+(`CadColorMode::Custom`), which older builds cannot read.
 
 <a id="cc_core-persist-max_file_bytes"></a>
 
@@ -16295,7 +17110,7 @@ pub fn phase_host(e: &Element) -> Option<ElementId>
 
 The element that decides an element's phases: the wall of a door or
 window, the beam or column of a rebar set, the stair of a railing, the
-wall of a wall framing, the member of a connection, the cap of a pile.
+wall of a wall framing or of a sweep on it, the member of a connection, the cap of a pile.
 
 <a id="mod-cc_core-pile"></a>
 
@@ -17091,6 +17906,11 @@ is read on its own and an error names it.
 
   Percentage added to the number of bars for waste.
 
+- `saddle_ratio: Option<f64>`
+
+  The largest branch, as a share of the pipe's outside diameter (0 to
+  1), taken with a saddle when the series has one.
+
 - `sources: Vec<SeriesSource>`
 - `pipes: Vec<Value>`
 - `fittings: Vec<Value>`
@@ -17142,7 +17962,7 @@ Lengths are meters; files hold millimeters.
 
 - `pub use crate::ids::PipeSeriesId`
 
-**Items:** [`MAX_SERIES`](#cc_core-pipe_series-max_series) · [`MAX_SIZES`](#cc_core-pipe_series-max_sizes) · [`MAX_FITTINGS`](#cc_core-pipe_series-max_fittings) · [`MAX_TEXT`](#cc_core-pipe_series-max_text) · [`MAX_SOURCE_TEXT`](#cc_core-pipe_series-max_source_text) · [`MAX_SOURCES`](#cc_core-pipe_series-max_sources) · [`MAX_FILE_BYTES`](#cc_core-pipe_series-max_file_bytes) · [`MIN_DE`](#cc_core-pipe_series-min_de) · [`MAX_DE`](#cc_core-pipe_series-max_de) · [`MAX_FITTING_LENGTH`](#cc_core-pipe_series-max_fitting_length) · [`MIN_STOCK`](#cc_core-pipe_series-min_stock) · [`MAX_STOCK`](#cc_core-pipe_series-max_stock) · [`MAX_WASTE`](#cc_core-pipe_series-max_waste) · [`MAX_TRANSITIONS`](#cc_core-pipe_series-max_transitions) · [`MIN_ANGLE`](#cc_core-pipe_series-min_angle) · [`MAX_ANGLE`](#cc_core-pipe_series-max_angle) · [`DI_TOLERANCE`](#cc_core-pipe_series-di_tolerance) · [`PipeMaterial`](#cc_core-pipe_series-pipematerial) · [`PipeUse`](#cc_core-pipe_series-pipeuse) · [`PipeJoint`](#cc_core-pipe_series-pipejoint) · [`FittingRowKind`](#cc_core-pipe_series-fittingrowkind) · [`SeriesSource`](#cc_core-pipe_series-seriessource) · [`PipeSize`](#cc_core-pipe_series-pipesize) · [`CatalogFitting`](#cc_core-pipe_series-catalogfitting) · [`Transition`](#cc_core-pipe_series-transition) · [`PipeSeries`](#cc_core-pipe_series-pipeseries) · [`PipeFileError`](#cc_core-pipe_series-pipefileerror)
+**Items:** [`MAX_SERIES`](#cc_core-pipe_series-max_series) · [`MAX_SIZES`](#cc_core-pipe_series-max_sizes) · [`MAX_FITTINGS`](#cc_core-pipe_series-max_fittings) · [`MAX_TEXT`](#cc_core-pipe_series-max_text) · [`MAX_SOURCE_TEXT`](#cc_core-pipe_series-max_source_text) · [`MAX_SOURCES`](#cc_core-pipe_series-max_sources) · [`MAX_FILE_BYTES`](#cc_core-pipe_series-max_file_bytes) · [`MIN_DE`](#cc_core-pipe_series-min_de) · [`MAX_DE`](#cc_core-pipe_series-max_de) · [`MAX_FITTING_LENGTH`](#cc_core-pipe_series-max_fitting_length) · [`MIN_STOCK`](#cc_core-pipe_series-min_stock) · [`MAX_STOCK`](#cc_core-pipe_series-max_stock) · [`MAX_WASTE`](#cc_core-pipe_series-max_waste) · [`MAX_TRANSITIONS`](#cc_core-pipe_series-max_transitions) · [`MIN_ANGLE`](#cc_core-pipe_series-min_angle) · [`MAX_ANGLE`](#cc_core-pipe_series-max_angle) · [`DI_TOLERANCE`](#cc_core-pipe_series-di_tolerance) · [`PipeMaterial`](#cc_core-pipe_series-pipematerial) · [`PipeUse`](#cc_core-pipe_series-pipeuse) · [`PipeJoint`](#cc_core-pipe_series-pipejoint) · [`SADDLE_RATIO`](#cc_core-pipe_series-saddle_ratio) · [`FittingRowKind`](#cc_core-pipe_series-fittingrowkind) · [`SeriesSource`](#cc_core-pipe_series-seriessource) · [`PipeSize`](#cc_core-pipe_series-pipesize) · [`CatalogFitting`](#cc_core-pipe_series-catalogfitting) · [`Transition`](#cc_core-pipe_series-transition) · [`PipeSeries`](#cc_core-pipe_series-pipeseries) · [`PipeFileError`](#cc_core-pipe_series-pipefileerror)
 
 <a id="cc_core-pipe_series-max_series"></a>
 
@@ -17411,6 +18231,17 @@ How pipes and fittings of a series are joined.
 - `pub const ALL: [PipeJoint; 9]`
 - `pub fn code(self) -> &'static str`
 
+<a id="cc_core-pipe_series-saddle_ratio"></a>
+
+### const `SADDLE_RATIO`
+
+```rust
+pub const SADDLE_RATIO: f64
+```
+
+The share of a pipe's outside diameter up to which a branch takes a
+saddle, in a series that sells them and gives no share of its own.
+
 <a id="cc_core-pipe_series-fittingrowkind"></a>
 
 ### enum `FittingRowKind`
@@ -17431,10 +18262,15 @@ The kind of a catalog fitting row.
 - `Cross`
 - `Coupling`
 - `Reducer`
+- `Saddle`
+
+  A collar around a pipe that is drilled, not cut, with an outlet for a
+  smaller branch: a size of the series or a thread.
+
 
 **Methods**
 
-- `pub const ALL: [FittingRowKind; 6]`
+- `pub const ALL: [FittingRowKind; 7]`
 - `pub fn code(self) -> &'static str`
 
 <a id="cc_core-pipe_series-seriessource"></a>
@@ -17529,7 +18365,8 @@ gives the value.
 
 - `size2: Option<String>`
 
-  The branch's size (tees, wyes, crosses) or a reducer's other end.
+  The branch's size (tees, wyes, crosses), a reducer's other end or a
+  saddle's outlet (a size of the series, or a thread as `3/4"`).
 
 - `socket: Option<f64>`
 
@@ -17545,7 +18382,8 @@ gives the value.
 
 - `z2: Option<f64>`
 
-  Laying length of the branch.
+  Laying length of the branch; the height of a saddle's outlet, from
+  the pipe's axis to where the branch pipe ends.
 
 - `z3: Option<f64>`
 
@@ -17554,6 +18392,10 @@ gives the value.
 - `od: Option<f64>`
 
   Outside diameter of the fitting's body.
+
+- `width: Option<f64>`
+
+  Width of a saddle's collar, along the pipe.
 
 - `derived: String`
 
@@ -17567,7 +18409,7 @@ gives the value.
   What makes two rows the same fitting: kind, angle (to a thousandth of
   a degree), sizes.
 
-- `pub fn lengths(&self) -> [(&'static str, Option<f64>); 6]`
+- `pub fn lengths(&self) -> [(&'static str, Option<f64>); 7]`
 
   The lengths by field name, for checks.
 
@@ -17660,6 +18502,12 @@ A pipe series of the project.
 - `waste: f64`
 
   Percentage added to the number of bars for waste.
+
+- `saddle_ratio: Option<f64>`
+
+  A branch is taken with a saddle, when the series sells one, if its
+  outside diameter is at most this share of the pipe's
+  (`None`: `SADDLE_RATIO`); a larger one only where no tee fits.
 
 - `sources: Vec<SeriesSource>`
 - `pipes: Vec<PipeSize>`
@@ -18575,6 +19423,11 @@ A swept profile element.
   segment's is kept, unused, while the path is open. A circle is a
   closed path of two points and two half circles.
 
+- `host: Option<crate::wall_sweep::SweepHost>`
+
+  The wall it runs along, which gives it its path, side and height
+  (see `crate::wall_sweep`); `None` for one drawn on its own.
+
 
 **Methods**
 
@@ -19075,6 +19928,10 @@ pub struct Project
 
   How reinforcing bars are marked (see `crate::bar_marks`).
 
+- `viewport_title: crate::viewport_title::ViewportTitle`
+
+  How the titles of viewports look (see `crate::viewport_title`).
+
 - `sun_presets: Vec<crate::sun::SunPreset>`
 
   Named sun settings views can take (see `crate::sun`).
@@ -19257,6 +20114,14 @@ pub struct Project
   Whether the detail component `component` reaches `target` through
   its nested pieces (or is it), within `MAX_DEPTH`.
 
+- `pub(crate) fn on_faces(&self, e: &Element, mut r: DimRef) -> DimRef` *(in `cc_core::dim_faces`)*
+
+  `r` with the faces of `e` it is on.
+
+- `pub(crate) fn at_faces(&self, e: &Element, mut r: DimRef) -> DimRef` *(in `cc_core::dim_faces`)*
+
+  `r` with the faces it is on where they are now.
+
 - `pub fn dim_ref_at(&self, id: ElementId, p: DVec2) -> Option<DimRef>` *(in `cc_core::dim_refs`)*
 
   The reference of point `p` (plan coordinates) on element `id`, when
@@ -19318,7 +20183,7 @@ pub struct Project
 - `pub fn finish_scheme_by_id(&self, id: FinishSchemeId) -> Option<&FinishScheme>` *(in `cc_core::finish`)*
 - `pub fn finish_users(&self, id: FinishId) -> FinishUsers` *(in `cc_core::finish`)*
 
-  Rooms and schemes that directly use finish `id`.
+  Rooms, schemes, columns and beams that directly use finish `id`.
 
 - `pub fn finish_scheme_rooms(&self, id: FinishSchemeId) -> Vec<ElementId>` *(in `cc_core::finish`)*
 
@@ -19425,6 +20290,19 @@ pub struct Project
 - `pub(crate) fn repair_links(&mut self) -> usize` *(in `cc_core::link`)*
 
   Drop invalid links and repeated ids.
+
+- `pub fn finish_members(&self, id: FinishId) -> Vec<crate::ElementId>` *(in `cc_core::member_finish`)*
+
+  The columns and beams with finish `id` on a side.
+
+- `pub fn coexist(&self, a: &Element, b: &Element) -> bool` *(in `cc_core::member_finish`)*
+
+  Whether two elements stand together in some phase.
+
+- `pub(crate) fn repair_side_finishes(&mut self) -> usize` *(in `cc_core::member_finish`)*
+
+  Drop side finishes of finishes that are gone or on elements that take
+  none; returns how many.
 
 - `pub fn host_members_of(&self, host: ElementId) -> Vec<ElementId>` *(in `cc_core::member_host`)*
 
@@ -19534,8 +20412,8 @@ pub struct Project
 
 - `pub fn phase_differs(&self, phase: usize) -> bool` *(in `cc_core::phase`)*
 
-  Whether any element is absent from phase number `phase` (its views
-  then need geometry of their own).
+  Whether any element is absent from phase number `phase`, or a wall of
+  another composition in it (its views then need geometry of their own).
 
 - `pub fn phase_fixes(&self) -> Vec<(ElementId, PhaseId, Option<PhaseId>)>` *(in `cc_core::phase`)*
 
@@ -19914,11 +20792,6 @@ pub struct Project
   Length of a wall's body centerline (the location line's length for
   straight walls; arc walls measure along the centerline arc).
 
-- `pub(crate) fn wall_line_offset(&self, element: &Element, wall: &crate::Wall) -> f64`
-
-  Position of a wall's location line across the wall, measured from the
-  centerline towards the exterior (left) face.
-
 - `pub fn beam_axis(&self, element: &Element, beam: &crate::Beam) -> (DVec2, DVec2)`
 
   The beam's body centerline: its location line moved across by the
@@ -20144,6 +21017,11 @@ pub struct Project
 
   Bottom and top elevation of a shaft (the top at least 1 cm above).
 
+- `pub(crate) fn slab_span(&self, element: &Element) -> Option<(f64, f64)>` *(in `cc_core::shaft`)*
+
+  Bottom and top elevation of a floor, ceiling or roof (a roof's top
+  left open: a shaft cuts it when it rises past its base).
+
 - `pub fn shaft_cuts(&self, element: &Element) -> Vec<Vec<DVec2>>` *(in `cc_core::shaft`)*
 
   The outlines of the shafts that cut `element` (a floor, ceiling or
@@ -20255,6 +21133,21 @@ pub struct Project
 
   The ids of the project's elevation views.
 
+- `pub(crate) fn stale_titles(&self) -> (bool, Vec<crate::ViewId>)` *(in `cc_core::viewport_title`)*
+
+  Whether the project's title is stale, and the sheets with a viewport
+  whose own one is (see `ViewportTitle::component`).
+
+- `pub(crate) fn reset_stale_titles(view: &mut crate::View, is_detail: &dyn Fn(crate::ElementTypeId) -> bool) -> usize` *(in `cc_core::viewport_title`)*
+
+  The types `view`'s titles may no longer be drawn as, given back
+  their texts; returns how many there were.
+
+- `pub(crate) fn repair_titles(&mut self) -> usize` *(in `cc_core::viewport_title`)*
+
+  Titles drawn as a component that is gone are texts again; returns
+  how many.
+
 - `pub fn flipped_along(&self, e: &crate::Element, w: &Wall) -> impl Fn(f64) -> f64 + use<>` *(in `cc_core::wall_flip`)*
 
   Where a position `u` along the body centerline of wall `w` (of
@@ -20264,6 +21157,17 @@ pub struct Project
 - `pub fn check_wall_flip(&self, id: ElementId) -> Result<(), FlipError>` *(in `cc_core::wall_flip`)*
 
   Whether wall `id` can be flipped (see `crate::wall_flip`).
+
+- `pub fn stale_attached_tops(&self, tops: &std::collections::BTreeMap<ElementId, Vec<[f64; 4]>>) -> Vec<(ElementId, Vec<[f64; 4]>)>` *(in `cc_core::wall_framing`)*
+
+  The framings whose `WallFraming::attached_top` is not that of `tops`
+  for their wall (nothing for a wall that is attached to nothing), with
+  what it should be.
+
+- `pub fn frames_attached_walls(&self) -> bool` *(in `cc_core::wall_framing`)*
+
+  Whether a framing stands on a wall attached to a roof, ceiling or
+  floor, or still keeps the top of one that was.
 
 - `pub fn framings_of(&self, wall: ElementId) -> impl Iterator<Item = ElementId> + '_` *(in `cc_core::wall_framing`)*
 
@@ -20277,6 +21181,45 @@ pub struct Project
 
   One framing per wall: the later ones (higher ids) go, their members
   staying as plain elements. Returns how many went.
+
+- `pub fn type_in_phase(&self, e: &Element, phase: usize) -> ElementTypeId` *(in `cc_core::wall_history`)*
+
+  The type `e` has in phase number `phase`: a wall's past type while
+  its composition had not changed yet, else its own.
+
+- `pub fn composition_differs(&self, phase: usize) -> bool` *(in `cc_core::wall_history`)*
+
+  Whether a wall is of another type in phase number `phase` than now.
+
+- `pub fn stage_walls(&mut self, phase: usize)` *(in `cc_core::wall_history`)*
+
+  Give each wall the type it has in phase number `phase`.
+
+- `pub fn staged(&self, view: &View) -> Option<Project>` *(in `cc_core::wall_history`)*
+
+  The project as `view` shows it, with each wall of the type it has in
+  the view's phase; `None` when that is the project itself.
+
+- `pub fn staged_phase(&self, view: &View) -> Option<usize>` *(in `cc_core::wall_history`)*
+
+  The number of `view`'s phase when a wall has another composition in it.
+
+- `pub fn wall_line_offset(&self, element: &Element, wall: &Wall) -> f64` *(in `cc_core::wall_history`)*
+
+  Position of a wall's location line across the wall, measured from the
+  centerline towards the exterior (left) face. A wall whose composition
+  changed keeps its core where its first type, drawn on that line, put it.
+
+- `pub fn faces_of_wall(&self, e: &Element, w: &Wall) -> (f64, f64)` *(in `cc_core::wall_history`)*
+
+  The faces of wall `e`, as signed distances to the left of its
+  location line: `(left, right)`.
+
+- `pub(crate) fn past_type_fixes(&self) -> Vec<(ElementId, Vec<PastType>)>` *(in `cc_core::wall_history`)*
+
+  The past types to keep for each wall whose own are not in order: of a
+  type and a phase that exist, after the wall is built, one per phase
+  and in time order. Curtain walls have none.
 
 - `pub(crate) fn repair_wall_slants(&mut self) -> usize` *(in `cc_core::wall_slant`)*
 
@@ -20307,6 +21250,21 @@ pub struct Project
   wall staying straight between its ends. A spline wall starts and
   ends where its curve does, has no bulge, no elevation profile and no
   attached top. Returns how many things changed.
+
+- `pub fn sweeps_of(&self, wall: ElementId) -> impl Iterator<Item = (&Element, &Sweep)>` *(in `cc_core::wall_sweep`)*
+
+  The sweeps along `wall`.
+
+- `pub fn takes_sweeps(&self, id: ElementId) -> bool` *(in `cc_core::wall_sweep`)*
+
+  Whether `id` is a wall that takes sweeps: upright, straight or an
+  arc, and no curtain wall.
+
+- `pub fn wall_sweep_path(&self, host: &SweepHost) -> Option<WallSweepPath>` *(in `cc_core::wall_sweep`)*
+
+  The path `host` gives a sweep: along the wall's face, the wall on its
+  right, so that the profile (on its left) stands off the face.
+  `None` when the wall takes no sweeps or has no such face.
 
 - `pub fn zone(&self, id: ZoneId) -> Option<&Zone>` *(in `cc_core::zone`)*
 - `pub fn zone_rooms(&self, id: ZoneId) -> Vec<ElementId>` *(in `cc_core::zone`)*
@@ -22195,7 +23153,8 @@ How a roof is framed.
 
 - `TimberTrusses`
 
-  Timber trusses carrying the purlins, rafters and battens of `Timber`.
+  Timber trusses carrying the purlins, rafters and battens of `Timber`
+  (those the framing has).
 
 - `Steel`
 
@@ -22279,6 +23238,19 @@ The framing of a roof type: members under its sloped faces.
   widest distance between them along the ridge.
 
 - `truss_spacing: f64`
+- `truss_on_walls: bool`
+
+  Trusses bear on the roof's outline, where its walls or beams are: the
+  tie ends there, the top chords run on to the eaves, and the last
+  trusses stand over the gable walls. Otherwise they reach the roof's edges.
+
+- `purlins: bool`
+
+  Which members timber framing has (#809): without purlins or rafters,
+  what lies on them rests straight on what is under.
+
+- `rafters: bool`
+- `battens: bool`
 
 **Methods**
 
@@ -22718,6 +23690,18 @@ A column a schedule can show.
 - `FramingVolume`
 
   Volume of a roof's framing members.
+
+- `SideFinishes`
+
+  The finishes on a column's or beam's sides.
+
+- `SideFinishArea`
+
+  The area those finishes cover.
+
+- `SideFinishVolume`
+
+  The volume of those finishes' layers.
 
 - `FloorCount`
 
@@ -26805,6 +27789,10 @@ column, a beam, a footing, a pipe, a conduit or a cable tray writes and how it l
 `TagStyle` in a `TypeData::Tag`), and how each plan adjusts the tag
 of one element (`TagPlacement` in `View::tags`) or picks the type it
 tags a target with (`View::tag_types`).
+Plans tag their doors, windows, rooms and structure by themselves; the
+doors, windows and walls of elevations and sections, and the walls of
+floor plans, are tagged where the view asks for it (`View::tagged`, see
+`TagTarget::opt_in`).
 Tags are not elements: every plan draws them for the elements it shows
 (`cc_views::tag`). A tag's text lines are templates whose `{Field}`
 placeholders (see `crate::title_block::field_parts`) name a schedule
@@ -26817,7 +27805,7 @@ Services plans can also label their fittings (`View::fitting_tags`);
 fittings are not elements, so a view keeps the adjustment of a fitting's
 label by the runs meeting there (`fitting_key`, `View::fitting_placements`).
 
-**Items:** [`MAX_LINES`](#cc_core-tag-max_lines) · [`MAX_TEXT`](#cc_core-tag-max_text) · [`MIN_TEXT_SIZE`](#cc_core-tag-min_text_size) · [`MAX_TEXT_SIZE`](#cc_core-tag-max_text_size) · [`MAX_SYMBOL_SIZE`](#cc_core-tag-max_symbol_size) · [`MAX_PADDING`](#cc_core-tag-max_padding) · [`MIN_PEN`](#cc_core-tag-min_pen) · [`MAX_PEN`](#cc_core-tag-max_pen) · [`MAX_OFFSET`](#cc_core-tag-max_offset) · [`DEFAULT_PADDING`](#cc_core-tag-default_padding) · [`TagTarget`](#cc_core-tag-tagtarget) · [`TagLine`](#cc_core-tag-tagline) · [`TagSymbol`](#cc_core-tag-tagsymbol) · [`LeaderMode`](#cc_core-tag-leadermode) · [`TagOrientation`](#cc_core-tag-tagorientation) · [`TagStyle`](#cc_core-tag-tagstyle) · [`TagPlacement`](#cc_core-tag-tagplacement) · [`MAX_FITTING_RUNS`](#cc_core-tag-max_fitting_runs) · [`fitting_key`](#cc_core-tag-fitting_key) · [`fitting_runs`](#cc_core-tag-fitting_runs) · [`is_tag_type_of`](#cc_core-tag-is_tag_type_of) · [`repair_view_tags`](#cc_core-tag-repair_view_tags) · [`symbol_of`](#cc_core-tag-symbol_of) · [`stale_symbols`](#cc_core-tag-stale_symbols) · [`reset_symbol`](#cc_core-tag-reset_symbol) · [`repair_tag_types`](#cc_core-tag-repair_tag_types) · [`is_detail_component`](#cc_core-tag-is_detail_component)
+**Items:** [`MAX_LINES`](#cc_core-tag-max_lines) · [`MAX_TEXT`](#cc_core-tag-max_text) · [`MIN_TEXT_SIZE`](#cc_core-tag-min_text_size) · [`MAX_TEXT_SIZE`](#cc_core-tag-max_text_size) · [`MAX_SYMBOL_SIZE`](#cc_core-tag-max_symbol_size) · [`MAX_PADDING`](#cc_core-tag-max_padding) · [`MIN_PEN`](#cc_core-tag-min_pen) · [`MAX_PEN`](#cc_core-tag-max_pen) · [`MAX_OFFSET`](#cc_core-tag-max_offset) · [`DEFAULT_PADDING`](#cc_core-tag-default_padding) · [`TagTarget`](#cc_core-tag-tagtarget) · [`is_projected`](#cc_core-tag-is_projected) · [`TagLine`](#cc_core-tag-tagline) · [`TagSymbol`](#cc_core-tag-tagsymbol) · [`LeaderMode`](#cc_core-tag-leadermode) · [`TagOrientation`](#cc_core-tag-tagorientation) · [`TagStyle`](#cc_core-tag-tagstyle) · [`TagPlacement`](#cc_core-tag-tagplacement) · [`MAX_FITTING_RUNS`](#cc_core-tag-max_fitting_runs) · [`fitting_key`](#cc_core-tag-fitting_key) · [`fitting_runs`](#cc_core-tag-fitting_runs) · [`is_tag_type_of`](#cc_core-tag-is_tag_type_of) · [`repair_view_tags`](#cc_core-tag-repair_view_tags) · [`symbol_of`](#cc_core-tag-symbol_of) · [`stale_symbols`](#cc_core-tag-stale_symbols) · [`reset_symbol`](#cc_core-tag-reset_symbol) · [`repair_tag_types`](#cc_core-tag-repair_tag_types) · [`is_detail_component`](#cc_core-tag-is_detail_component)
 
 <a id="cc_core-tag-max_lines"></a>
 
@@ -26948,10 +27936,24 @@ What a tag type tags.
 
   Cable trays, in electrical and communications plans.
 
+- `Wall`
+
+  Walls, in the floor plans, elevations and sections that ask for it.
+
 
 **Methods**
 
-- `pub const ALL: [TagTarget; 9]`
+- `pub const ALL: [TagTarget; 10]`
+- `pub const PROJECTED: [TagTarget; 3]`
+
+  The targets elevations and sections can tag.
+
+- `pub fn opt_in(kind: &ViewKind) -> &'static [TagTarget]`
+
+  The targets a view of `kind` tags only when its `View::tagged` holds
+  them: the doors, windows and walls of elevations and sections, and
+  the walls of floor plans.
+
 - `pub const IN_TEMPLATE: [TagTarget; 6]`
 
   The targets the template carries a tag type of (runs of services
@@ -26969,7 +27971,7 @@ What a tag type tags.
 - `pub fn code(self) -> &'static str`
 
   The name commands use: `door`, `window`, `room`, `column`, `beam`,
-  `foundation`, `pipe`, `conduit`, `cable_tray`.
+  `foundation`, `pipe`, `conduit`, `cable_tray`, `wall`.
 
 - `pub fn from_code(code: &str) -> Option<TagTarget>`
 
@@ -26984,6 +27986,17 @@ What a tag type tags.
   The style tags of this target have when no tag type says otherwise:
   the tags plans have always drawn.
 
+
+<a id="cc_core-tag-is_projected"></a>
+
+### fn `is_projected`
+
+```rust
+pub fn is_projected(kind: &ViewKind) -> bool
+```
+
+Whether views of this kind look at the model sideways: elevations,
+sections and interior elevations, which show grids as vertical lines.
 
 <a id="cc_core-tag-tagline"></a>
 
@@ -27885,7 +28898,7 @@ A 2D piece; every `String` is an expression in millimeters (degrees for rotation
 
   Lines and arcs: `points` run straight, or along an arc (`radius`) to the next.
 
-- `Text { x: String, y: String, text: String, size: String, #[serde(default)] anchor: TextAnchor, #[serde(default, skip_serializing_if = "String::is_empty")] rotation: String, #[serde(default, skip_serializing_if = "crate::TextFont::is_default")] font: crate::TextFont, }`
+- `Text { x: String, y: String, text: String, size: String, #[serde(default, skip_serializing_if = "String::is_empty")] width: String, #[serde(default, skip_serializing_if = "String::is_empty")] height: String, #[serde(default)] anchor: TextAnchor, #[serde(default, skip_serializing_if = "String::is_empty")] rotation: String, #[serde(default, skip_serializing_if = "crate::TextFont::is_default")] font: crate::TextFont, }`
 
   Fixed words and `{fields}`; line breaks start new lines.
 
@@ -27963,6 +28976,11 @@ pub struct SheetText
   As written: `{fields}` are filled in by the sheet.
 
 - `size: f64`
+- `width: Option<f64>`
+
+  The widest a line and the tallest the whole text may be, if limited.
+
+- `height: Option<f64>`
 - `anchor: TextAnchor`
 - `rotation_deg: f64`
 - `font: crate::TextFont`
@@ -28947,7 +29965,7 @@ The default (all zero) lays members out axis to axis.
 
 <sub>`crates/cc_core/src/types.rs`</sub>
 
-**Items:** [`Category`](#cc_core-types-category) · [`LayerFunction`](#cc_core-types-layerfunction) · [`Layer`](#cc_core-types-layer) · [`WallFunction`](#cc_core-types-wallfunction) · [`TypeInfo`](#cc_core-types-typeinfo) · [`TypeData`](#cc_core-types-typedata) · [`default_cut_slope`](#cc_core-types-default_cut_slope) · [`default_fill_slope`](#cc_core-types-default_fill_slope) · [`default_contour_interval`](#cc_core-types-default_contour_interval) · [`default_major_every`](#cc_core-types-default_major_every) · [`ColumnSection`](#cc_core-types-columnsection) · [`SectionShape`](#cc_core-types-sectionshape) · [`FoundationKind`](#cc_core-types-foundationkind) · [`StripHaunch`](#cc_core-types-striphaunch) · [`ElementType`](#cc_core-types-elementtype) · [`stair_layout`](#cc_core-types-stair_layout)
+**Items:** [`Category`](#cc_core-types-category) · [`LayerFunction`](#cc_core-types-layerfunction) · [`Layer`](#cc_core-types-layer) · [`WallFunction`](#cc_core-types-wallfunction) · [`TypeInfo`](#cc_core-types-typeinfo) · [`TypeData`](#cc_core-types-typedata) · [`default_cut_slope`](#cc_core-types-default_cut_slope) · [`default_fill_slope`](#cc_core-types-default_fill_slope) · [`default_contour_interval`](#cc_core-types-default_contour_interval) · [`default_major_every`](#cc_core-types-default_major_every) · [`ColumnSection`](#cc_core-types-columnsection) · [`SectionShape`](#cc_core-types-sectionshape) · [`FoundationKind`](#cc_core-types-foundationkind) · [`StripHaunch`](#cc_core-types-striphaunch) · [`PadSlope`](#cc_core-types-padslope) · [`ElementType`](#cc_core-types-elementtype) · [`stair_layout`](#cc_core-types-stair_layout)
 
 <a id="cc_core-types-category"></a>
 
@@ -29418,7 +30436,7 @@ pub enum TypeData
 
   Lightning protection conductors: round conductors of `diameter`.
 
-- `Foundation { kind: FoundationKind, width: f64, length: f64, thickness: f64, material: String, #[serde(default, skip_serializing_if = "Option::is_none")] haunch: Option<StripHaunch>, #[serde(default, skip_serializing_if = "Option::is_none")] pile_cap: Option<crate::pile::PileCap>, }`
+- `Foundation { kind: FoundationKind, width: f64, length: f64, thickness: f64, material: String, #[serde(default, skip_serializing_if = "Option::is_none")] haunch: Option<StripHaunch>, #[serde(default, skip_serializing_if = "Option::is_none")] slope: Option<PadSlope>, #[serde(default, skip_serializing_if = "Option::is_none")] pile_cap: Option<crate::pile::PileCap>, }`
 
   Foundation: a pad `width` x `length`, a strip `width` wide or a slab,
   each `thickness` deep. A strip with a `haunch` is an inverted T: a
@@ -29552,6 +30570,10 @@ pub enum TypeData
 
   Depth of a foundation from its top to its bottom: its thickness,
   plus the beam on top of a haunched strip. 0 for other types.
+
+- `pub fn pad_slope(&self) -> Option<PadSlope>`
+
+  The sloped top of a pad footing type (`None` for a flat pad and other types).
 
 - `pub fn strip_haunch(&self) -> Option<StripHaunch>`
 
@@ -29732,6 +30754,49 @@ flat when the two are equal), and the beam `beam_width` wide rises
 - `pub fn area(&self, width: f64, thickness: f64) -> f64`
 
   Area of that section.
+
+
+<a id="cc_core-types-padslope"></a>
+
+### struct `PadSlope`
+
+```rust
+pub struct PadSlope
+```
+
+The sloped top of a pad footing: `edge_thickness` high at its edges, up
+to the type's `thickness` at a flat middle `top_width` x `top_length`
+(along the pad's width and length), where the column stands.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `edge_thickness: f64`
+- `top_width: f64`
+- `top_length: f64`
+
+**Methods**
+
+- `pub fn fits(&self, width: f64, length: f64, thickness: f64) -> bool`
+
+  Whether the values make a pad `width` x `length`, `thickness` high in
+  the middle: edges lower than that, and a flat middle within the pad
+  and smaller than it.
+
+- `pub fn height_at(&self, size: glam::DVec2, thickness: f64, at: glam::DVec2) -> f64`
+
+  Height of the pad's top above its bottom at `(x, y)` from its center,
+  `x` along its width.
+
+- `pub fn volume(&self, width: f64, length: f64, thickness: f64) -> f64`
+
+  Volume of the pad.
+
+- `pub fn outline(&self, width: f64, thickness: f64) -> Vec<glam::DVec2>`
+
+  The section across its width: `x` centered, `y` up from the bottom,
+  counter-clockwise.
 
 
 <a id="cc_core-types-elementtype"></a>
@@ -30585,6 +31650,10 @@ copies), with its title (the view's name and scale over a line).
   Draw the title (name, scale and line) on the sheet; a schedule has
   none, its title is in its first row.
 
+- `title_style: Option<Box<crate::viewport_title::ViewportTitle>>`
+
+  This title's own look (`None`: the project's, `crate::Project::viewport_title`).
+
 - `show_crop: bool`
 
   Draw the view's crop boundary on this sheet (and its prints and
@@ -30607,9 +31676,10 @@ copies), with its title (the view's name and scale over a line).
 
   `view` placed with its center at `center`, whole, its title in its usual place.
 
-- `pub fn title_line_mm(&self, half_width: f64) -> f64`
+- `pub fn title_line_mm(&self, half_width: f64, style: &crate::viewport_title::ViewportTitle) -> f64`
 
-  The title line's length on paper under a drawing half `half_width` wide.
+  The title line's length on paper under a drawing half `half_width`
+  wide: the viewport's own, else the one of its title's `style`.
 
 - `pub fn is_valid(&self) -> bool`
 
@@ -30826,6 +31896,12 @@ pub struct View
   The tag type this view tags each target with (missing: the
   project's first tag type of the target).
 
+- `tagged: std::collections::BTreeSet<crate::tag::TagTarget>`
+
+  What this view tags beyond what its kind tags by itself: doors,
+  windows and walls in elevations and sections, walls in floor plans
+  (`crate::tag::TagTarget::opt_in`).
+
 - `mark_type: Option<crate::ElementTypeId>`
 
   Sections and elevations: the view mark type their mark in plans is
@@ -30840,6 +31916,11 @@ pub struct View
 
   Elevations and sections: how the view shows each level (hidden,
   which ends carry a head, elbows), by level (see `crate::level_head`).
+
+- `grid_heads: std::collections::BTreeMap<crate::ElementId, crate::grid_head::GridHead>`
+
+  Elevations and sections: how far each grid's line runs in the view
+  and which ends carry a bubble, by grid (see `crate::grid_head`).
 
 - `detail: DetailLevel`
 
@@ -30903,6 +31984,11 @@ pub struct View
 
   Floor plans: rooms filled in colors by a value of theirs, with a
   legend (see `crate::room_colors`).
+
+- `area_legend: crate::area::AreaLegend`
+
+  Area plans: whether the legend of the areas shows, where and under
+  which title.
 
 
 **Methods**
@@ -31616,6 +32702,146 @@ views): a mark type on a view with no mark, or not of its kind, goes;
 offsets kept by a view that is no floor plan, of views that are no
 elevations, out of reach or not finite go. Returns how many were fixed.
 
+<a id="mod-cc_core-viewport_title"></a>
+
+## `cc_core::viewport_title`
+
+<sub>`crates/cc_core/src/viewport_title.rs`</sub>
+
+How the titles of viewports on sheets look (issue #768): the texts, with
+`{fields}` filled in from the view and its sheet, their paper sizes, the
+alignment and the line under the name. The project has one style
+(`crate::Project::viewport_title`) and a viewport may have its own
+(`crate::Viewport::title_style`).
+
+**Items:** [`MIN_TITLE_TEXT`](#cc_core-viewport_title-min_title_text) · [`MAX_TITLE_TEXT`](#cc_core-viewport_title-max_title_text) · [`MAX_TITLE_PEN`](#cc_core-viewport_title-max_title_pen) · [`MAX_TITLE_CHARS`](#cc_core-viewport_title-max_title_chars) · [`TitleAlign`](#cc_core-viewport_title-titlealign) · [`ViewportTitle`](#cc_core-viewport_title-viewporttitle)
+
+<a id="cc_core-viewport_title-min_title_text"></a>
+
+### const `MIN_TITLE_TEXT`
+
+```rust
+pub const MIN_TITLE_TEXT: f64
+```
+
+The smallest and the largest text of a title, paper millimeters.
+
+<a id="cc_core-viewport_title-max_title_text"></a>
+
+### const `MAX_TITLE_TEXT`
+
+```rust
+pub const MAX_TITLE_TEXT: f64
+```
+
+<a id="cc_core-viewport_title-max_title_pen"></a>
+
+### const `MAX_TITLE_PEN`
+
+```rust
+pub const MAX_TITLE_PEN: f64
+```
+
+The widest pen of the title's line, paper millimeters.
+
+<a id="cc_core-viewport_title-max_title_chars"></a>
+
+### const `MAX_TITLE_CHARS`
+
+```rust
+pub const MAX_TITLE_CHARS: usize
+```
+
+Most characters of each text of a title.
+
+<a id="cc_core-viewport_title-titlealign"></a>
+
+### enum `TitleAlign`
+
+```rust
+pub enum TitleAlign
+```
+
+Where a title's texts stand along its line.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Default`, `Serialize`, `Deserialize`
+
+**Variants**
+
+- `Left`
+- `Center`
+- `Right`
+
+<a id="cc_core-viewport_title-viewporttitle"></a>
+
+### struct `ViewportTitle`
+
+```rust
+pub struct ViewportTitle
+```
+
+The look of a viewport's title: the name over a line and the scale under it.
+
+**Traits:** `Debug`, `Clone`, `PartialEq`, `Serialize`, `Deserialize`, `Default`
+
+**Fields**
+
+- `name: String`
+
+  The text over the line: `{view_name}`, `{scale}` and the fields of title blocks.
+
+- `name_size: f64`
+
+  Height of the text over the line, paper millimeters.
+
+- `scale: String`
+
+  The text under the line (3D views, which have no scale, go without this row).
+
+- `scale_size: f64`
+
+  Height of the texts under the line, paper millimeters.
+
+- `label: String`
+
+  A text at the left end under the line; with one, `scale` goes to the
+  right end (`SCALE ({paper})` … `1:75`).
+
+- `align: TitleAlign`
+
+  Where the texts stand along the line.
+
+- `line_weight: Option<f64>`
+
+  Pen of the line, paper millimeters (`None`: the pen of cut lines).
+
+- `line_length: Option<f64>`
+
+  Length of the line, paper millimeters, in viewports that do not set
+  theirs (`None`: the drawing's half width, at most 60).
+
+- `component: Option<crate::ElementTypeId>`
+
+  A detail component drawn instead of the texts and the line, with the
+  same fields in its texts. Its origin goes where the line is, at the
+  end (or the middle) `align` names.
+
+
+**Methods**
+
+- `pub fn is_default(&self) -> bool`
+
+  Whether nothing differs from the defaults (files leave it out).
+
+- `pub fn check(&self) -> Option<String>`
+
+  Why the values cannot be kept (`None`: they can), as a message.
+
+- `pub fn repair(&mut self) -> usize`
+
+  Puts each value that cannot be kept back to its default; how many were.
+
+
 <a id="mod-cc_core-wall_flip"></a>
 
 ## `cc_core::wall_flip`
@@ -31699,7 +32925,7 @@ The wall frame: `u` along the wall's body centerline
 (`Project::wall_axis`) from its start to its length `L`, heights above
 the wall's level.
 
-**Items:** [`MAX_MEMBERS`](#cc_core-wall_framing-max_members) · [`MIN_PIECE`](#cc_core-wall_framing-min_piece) · [`END_STUD`](#cc_core-wall_framing-end_stud) · [`SPACING`](#cc_core-wall_framing-spacing) · [`LIGHT_STEEL_SPACING`](#cc_core-wall_framing-light_steel_spacing) · [`WOOD_SPACING`](#cc_core-wall_framing-wood_spacing) · [`FramingSystem`](#cc_core-wall_framing-framingsystem) · [`FramingRoleKind`](#cc_core-wall_framing-framingrolekind) · [`FramingRole`](#cc_core-wall_framing-framingrole) · [`FramingMember`](#cc_core-wall_framing-framingmember) · [`WallFraming`](#cc_core-wall_framing-wallframing) · [`host_type`](#cc_core-wall_framing-host_type)
+**Items:** [`MAX_MEMBERS`](#cc_core-wall_framing-max_members) · [`MIN_PIECE`](#cc_core-wall_framing-min_piece) · [`END_STUD`](#cc_core-wall_framing-end_stud) · [`SPACING`](#cc_core-wall_framing-spacing) · [`LIGHT_STEEL_SPACING`](#cc_core-wall_framing-light_steel_spacing) · [`WOOD_SPACING`](#cc_core-wall_framing-wood_spacing) · [`FramingSystem`](#cc_core-wall_framing-framingsystem) · [`FramingRoleKind`](#cc_core-wall_framing-framingrolekind) · [`FramingRole`](#cc_core-wall_framing-framingrole) · [`FramingMember`](#cc_core-wall_framing-framingmember) · [`WallFraming`](#cc_core-wall_framing-wallframing) · [`host_type`](#cc_core-wall_framing-host_type) · [`attached_top`](#cc_core-wall_framing-attached_top)
 
 <a id="cc_core-wall_framing-max_members"></a>
 
@@ -31917,6 +33143,14 @@ pub struct WallFraming
 
   A row of blocking at mid-height between full-height studs.
 
+- `attached_top: Vec<[f64; 4]>`
+
+  The top of its wall while it is attached to a roof, ceiling or floor,
+  as the model's geometry has it: pieces `[u0, u1, z0, z1]` along the
+  centerline, heights above the wall's level. This crate has no
+  geometry, so the engine keeps it up to date after each edit (see
+  `Project::stale_attached_tops`); unused once the wall is detached.
+
 - `members: Vec<FramingMember>`
 - `detached: Vec<FramingRole>`
 
@@ -31975,6 +33209,85 @@ pub fn host_type(id: ElementTypeId, name: String) -> ElementType
 ```
 
 The type a project gets with its first wall framing.
+
+<a id="cc_core-wall_framing-attached_top"></a>
+
+### fn `attached_top`
+
+```rust
+pub fn attached_top(pieces: &[(f64, f64, f64, f64)], length: f64, floor: f64) -> Vec<[f64; 4]>
+```
+
+The top `pieces` of an attached wall `length` long (`(u0, u1, z0, z1)`
+along its centerline, in absolute elevations) as its framing keeps them:
+cut at the wall's ends, heights above `floor`, and pieces that carry on
+in one line joined, so each gets one track. Empty when there are too many.
+
+<a id="mod-cc_core-wall_history"></a>
+
+## `cc_core::wall_history`
+
+<sub>`crates/cc_core/src/wall_history.rs`</sub>
+
+What a wall was made of in earlier phases (issue #780): a wall keeps its
+id, doors and joins while plaster, insulation or a lining is added to it.
+The wall's type is its latest composition; `crate::Wall::past_types`
+holds the types it had before, each with the phase that changed it. Views
+of an earlier phase show the wall with the type it had then
+(`Project::staged`), and its core stays where it stood.
+
+**Items:** [`PastType`](#cc_core-wall_history-pasttype) · [`Stage`](#cc_core-wall_history-stage) · [`stages`](#cc_core-wall_history-stages) · [`set_stages`](#cc_core-wall_history-set_stages)
+
+<a id="cc_core-wall_history-pasttype"></a>
+
+### struct `PastType`
+
+```rust
+pub struct PastType
+```
+
+A type a wall had before the phase `until` changed its composition.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `until: PhaseId`
+
+  The phase from which the wall is of the next type.
+
+- `type_id: ElementTypeId`
+
+<a id="cc_core-wall_history-stage"></a>
+
+### type alias `Stage`
+
+```rust
+pub type Stage = (Option<PhaseId>, ElementTypeId)
+```
+
+A composition of a wall: the phase that makes it (`None`: the wall is
+built with it) and its type.
+
+<a id="cc_core-wall_history-stages"></a>
+
+### fn `stages`
+
+```rust
+pub fn stages(e: &Element, w: &Wall) -> Vec<Stage>
+```
+
+A wall's compositions, in time order; the last is the wall's own type.
+
+<a id="cc_core-wall_history-set_stages"></a>
+
+### fn `set_stages`
+
+```rust
+pub fn set_stages(e: &mut Element, stages: &[Stage])
+```
+
+Give wall `e` these compositions (in time order; nothing when empty).
 
 <a id="mod-cc_core-wall_ops"></a>
 
@@ -32871,6 +34184,87 @@ curve's signed curvature there. See the module for its `(u, v)` frame.
   Where a wall with faces `left` and `right` of the path would cross
   itself: where one of its faces crosses itself or the other.
 
+
+<a id="mod-cc_core-wall_sweep"></a>
+
+## `cc_core::wall_sweep`
+
+<sub>`crates/cc_core/src/wall_sweep.rs`</sub>
+
+Sweeps on walls (issue #571): a `Sweep` that runs along one face of a
+wall at a height, and follows the wall. A molding stands off the face
+(baseboards, string courses, crown moldings); a reveal cuts its profile
+into the wall. Each belongs to one wall: it goes, moves, copies and is
+phased with it, and `cc_geom` miters those of walls that meet.
+The sweep's path, level, height and side are kept in step with its wall
+by every edit (`Project::wall_sweep_path`).
+
+**Items:** [`MAX_HEIGHT`](#cc_core-wall_sweep-max_height) · [`SweepHost`](#cc_core-wall_sweep-sweephost) · [`WallSweepPath`](#cc_core-wall_sweep-wallsweeppath)
+
+<a id="cc_core-wall_sweep-max_height"></a>
+
+### const `MAX_HEIGHT`
+
+```rust
+pub const MAX_HEIGHT: f64
+```
+
+Farthest a sweep may be from its wall's base or top, meters.
+
+<a id="cc_core-wall_sweep-sweephost"></a>
+
+### struct `SweepHost`
+
+```rust
+pub struct SweepHost
+```
+
+The wall a sweep runs along, and where on it.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Serialize`, `Deserialize`
+
+**Fields**
+
+- `wall: ElementId`
+- `right: bool`
+
+  On the right (interior) face instead of the left (exterior) one.
+
+- `height: f64`
+
+  Height of the path above the wall's base, or below its top with `from_top`, meters.
+
+- `from_top: bool`
+
+  Measure `height` down from the wall's top.
+
+- `reveal: bool`
+
+  Cut the profile into the wall instead of standing it off the face.
+
+
+**Methods**
+
+- `pub fn is_valid(&self) -> bool`
+
+<a id="cc_core-wall_sweep-wallsweeppath"></a>
+
+### struct `WallSweepPath`
+
+```rust
+pub struct WallSweepPath
+```
+
+Where a wall puts a sweep.
+
+**Traits:** `Debug`, `Clone`, `PartialEq`
+
+**Fields**
+
+- `level: LevelId`
+- `path: [DVec2; 2]`
+- `bulge: f64`
+- `base_offset: f64`
 
 <a id="mod-cc_core-zone"></a>
 

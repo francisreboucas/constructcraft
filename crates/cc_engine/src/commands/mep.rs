@@ -144,6 +144,100 @@ pub fn joined_offset_except(
         .min_by(|a, b| (a - wanted).abs().total_cmp(&(b - wanted).abs()))
 }
 
+/// Where a run drawn to a point inside the body of another meets its axis
+/// (see [`axis_point`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AxisPoint {
+    /// The run whose axis it is.
+    pub run: ElementId,
+    /// Its system (the first circuit of a conduit or tray).
+    pub system: Option<SystemId>,
+    /// The point of its axis in plan.
+    pub point: glam::DVec2,
+    /// The elevation of the axis there above the level asked about.
+    pub offset: f64,
+}
+
+/// The point of the axis of a run of `category` whose body, as seen in
+/// plan, holds `at` (or passes within `reach` of it): where the line from
+/// `from` through `at` crosses the axis, or the nearest point of the axis
+/// where that is not close by. Only runs of `system` when given. Of several
+/// runs, the one whose axis is nearest, then the one nearest the elevation
+/// `wanted`.
+#[allow(clippy::too_many_arguments)]
+pub fn axis_point(
+    p: &Project,
+    level: cc_core::LevelId,
+    category: Category,
+    system: Option<Option<SystemId>>,
+    at: glam::DVec2,
+    from: Option<glam::DVec2>,
+    wanted: f64,
+    reach: f64,
+) -> Option<AxisPoint> {
+    let mut best: Option<(f64, f64, AxisPoint)> = None;
+    for (e, seg) in p.segments_at(level) {
+        if e.category() != category || system.is_some_and(|id| seg.system() != id) {
+            continue;
+        }
+        let ty = p.element_type(e.type_id);
+        let half = ty.and_then(|t| t.diameter().or(t.tray_section().map(|s| s.0))).unwrap_or(0.0) / 2.0;
+        let half = half.max(reach).max(cc_geom::mep_net::TOL);
+        let (near, z) = nearest_on(&seg, at, wanted);
+        let away = near.distance(at);
+        // A point at the very face counts as inside.
+        if !away.is_finite() || away > half + 1e-4 {
+            continue;
+        }
+        let (mut point, mut offset) = (near, z);
+        let axis = seg.end - seg.start;
+        if let Some(dir) = from.and_then(|from| (at - from).try_normalize())
+            && !seg.is_vertical()
+            && away > cc_geom::mep_net::TOL
+        {
+            let den = dir.perp_dot(axis);
+            if den.abs() > 1e-9 {
+                let t = (seg.start - at).perp_dot(axis) / den;
+                let cross = at + dir * t;
+                let (on, z) = nearest_on(&seg, cross, wanted);
+                if t.abs() <= 3.0 * half && on.distance(cross) < 1e-6 {
+                    (point, offset) = (on, z);
+                }
+            }
+        }
+        let rank = (away, (offset - wanted).abs());
+        if best.as_ref().is_none_or(|b| rank.0.total_cmp(&b.0).then(rank.1.total_cmp(&b.1)).is_lt()) {
+            best = Some((rank.0, rank.1, AxisPoint { run: e.id, system: seg.system(), point, offset }));
+        }
+    }
+    best.map(|b| b.2)
+}
+
+/// Move the ends of the new pipe `seg` that stop inside the body of another
+/// pipe of its system, at its height, onto that pipe's axis, where they join.
+fn onto_axes(p: &Project, level: cc_core::LevelId, seg: &mut MepSegment) {
+    let moved = |at: glam::DVec2, from: glam::DVec2, z: f64| {
+        let hit = axis_point(p, level, Category::Pipe, Some(seg.system()), at, Some(from), z, 0.0)?;
+        let radius = p.element(hit.run).and_then(|e| p.element_type(e.type_id)).and_then(|t| t.diameter())? / 2.0;
+        // Already joined, or passing over or under it.
+        let off = hit.point.distance(at) > cc_geom::mep_net::TOL;
+        (off && (hit.offset - z).abs() <= radius).then_some(hit.point)
+    };
+    let riser = seg.is_vertical();
+    let start = moved(seg.start, if riser { seg.start } else { seg.end }, seg.start_offset);
+    let end = moved(seg.end, if riser { seg.end } else { seg.start }, seg.end_offset);
+    if riser {
+        if let Some(q) = start.or(end) {
+            (seg.start, seg.end) = (q, q);
+        }
+        return;
+    }
+    let (a, b) = (start.unwrap_or(seg.start), end.unwrap_or(seg.end));
+    if a.distance(b) > 0.01 {
+        (seg.start, seg.end) = (a, b);
+    }
+}
+
 /// Create a pipe from `start` to `end` (or a vertical riser at `start` up or
 /// down to `end_offset`), in a plumbing system. Its center line starts
 /// `offset` above the level (default: where it starts on a pipe of its
@@ -152,6 +246,8 @@ pub fn joined_offset_except(
 /// Drains fall along the flow by `slope` (percent; default 2 % up to 75 mm,
 /// 1 % above; in imperial projects 1/4" per foot up to 3", 1/8" above);
 /// other pipes are level unless `end_offset` or `slope` says otherwise.
+/// An end that stops inside the body of another pipe of its system, at its
+/// height, is moved onto that pipe's axis, where the two join.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct PipeCreate {
@@ -194,7 +290,12 @@ impl Command for PipeCreate {
         let kind = system.and_then(|id| p.system(id)).map(|sys| sys.kind);
         let offset = self.offset.unwrap_or_else(|| {
             let wanted = pipe_offset(p, kind);
-            joined_offset(p, level, self.start, Category::Pipe, system, wanted).unwrap_or(wanted)
+            let on = |at: glam::DVec2| {
+                axis_point(p, level, Category::Pipe, Some(system), at, None, wanted, 0.0).map(|hit| hit.offset)
+            };
+            joined_offset(p, level, self.start, Category::Pipe, system, wanted)
+                .or_else(|| point(self.start).ok().and_then(on))
+                .unwrap_or(wanted)
         });
         let mut seg = segment(self.start, self.end, offset, self.end_offset)?;
         if self.end_offset.is_none() && !seg.is_vertical() {
@@ -207,6 +308,7 @@ impl Command for PipeCreate {
             seg.end_offset = seg.start_offset - slope * seg.plan_length();
         }
         seg.systems = system.into_iter().collect();
+        onto_axes(p, level, &mut seg);
         let id = edit(s, t!("tx-create-pipe"), |e| Ok(add_element(e, level, type_id, ElementKind::Pipe(seg))))?;
         Ok(created(s, id))
     }
@@ -712,6 +814,9 @@ pub(crate) fn catalog_json(p: &Project, f: &cc_geom::mep_net::Fitting, item: &mu
         item.insert("reason_code".into(), json!(reason.code()));
         return;
     }
+    if m.saddle {
+        item.insert("kind".into(), json!("saddle"));
+    }
     let pieces: Vec<Value> = m
         .pieces
         .iter()
@@ -777,7 +882,13 @@ impl Command for MepFittings {
 /// each connector to the nearest run of a system of the connector's kind,
 /// from the connector's position and of its diameter (leaving vertically or
 /// horizontally as the connector points). Branches end on the runs, which
-/// forms tees. `system` connects only to that system or circuit.
+/// forms tees. `system` connects only to that system or circuit. When no
+/// pipe of a fitting system is there, a connector joins the nearest pipe
+/// without a system. `skipped` counts the elements left unconnected and
+/// `reasons` tells why: for each `element`, a `code` (`no_system`: the pipes
+/// there have no system; `no_run`: no pipe or conduit of a fitting system on
+/// the level; `own_conductors`: lightning protection; `no_connector`) and a
+/// `message`.
 #[derive(Debug, Deserialize, Serialize, JsonSchema, Default)]
 #[serde(deny_unknown_fields)]
 pub struct MepConnect {
@@ -786,6 +897,48 @@ pub struct MepConnect {
     /// Only to this system or circuit (id, name or code).
     #[serde(default)]
     pub system: Option<Ref>,
+}
+
+/// Why `mep_connect` leaves an element unconnected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unconnected {
+    /// Runs are there, none with a system (or of a circuit).
+    NoSystem,
+    /// No run of a fitting system on the level.
+    NoRun,
+    /// Lightning protection is joined by its own conductors.
+    OwnConductors,
+    /// The component takes no run (a pipe support).
+    NoConnector,
+}
+
+impl Unconnected {
+    fn code(self) -> &'static str {
+        match self {
+            Unconnected::NoSystem => "no_system",
+            Unconnected::NoRun => "no_run",
+            Unconnected::OwnConductors => "own_conductors",
+            Unconnected::NoConnector => "no_connector",
+        }
+    }
+
+    fn message(self) -> String {
+        match self {
+            Unconnected::NoSystem => t!("msg-unconnected-no-system"),
+            Unconnected::NoRun => t!("msg-unconnected-no-run"),
+            Unconnected::OwnConductors => t!("msg-unconnected-conductors"),
+            Unconnected::NoConnector => t!("msg-unconnected-no-connector"),
+        }
+    }
+
+    /// Why none of `runs` fits.
+    fn among(runs: &[(&Element, MepSegment)]) -> Self {
+        if !runs.is_empty() && runs.iter().all(|(_, s)| s.systems.is_empty()) {
+            Unconnected::NoSystem
+        } else {
+            Unconnected::NoRun
+        }
+    }
 }
 
 /// A branch to create: a run on `level` of `type_id`.
@@ -843,7 +996,7 @@ impl Command for MepConnect {
         let p = s.project();
         let only = self.system.as_ref().map(|r| refs::system(p, r)).transpose()?;
         let mut branches: Vec<Branch> = Vec::new();
-        let mut skipped = 0;
+        let mut skipped: Vec<(ElementId, Unconnected)> = Vec::new();
         for id in refs::elements(p, &self.elements)? {
             let Some(e) = p.element(id) else { continue };
             let connectors = cc_geom::component_connectors(p, e);
@@ -855,6 +1008,7 @@ impl Command for MepConnect {
                     return Err(EngineError::invalid(t!("msg-not-fixture", "id" => id.0)));
                 }
                 let mut connected = false;
+                let mut why = Unconnected::OwnConductors;
                 let level_z = p.level_elevation(e.level);
                 for k in &connectors {
                     // Lightning protection is joined by its own conductors.
@@ -870,7 +1024,15 @@ impl Command for MepConnect {
                     };
                     let (at, zc) = (k.point.truncate(), k.point.z - level_z);
                     let candidates = runs.iter().filter(|(_, seg)| fits(seg)).map(|(r, seg)| (*r, seg));
-                    let Some((run_el, seg, q, zq)) = nearest_run(candidates, at, zc) else { continue };
+                    // Without one of a fitting system, a pipe that has none yet.
+                    let free = || {
+                        let free = runs.iter().filter(|(_, s)| !conduit && only.is_none() && s.systems.is_empty());
+                        nearest_run(free.map(|(r, seg)| (*r, seg)), at, zc)
+                    };
+                    let Some((run_el, seg, q, zq)) = nearest_run(candidates, at, zc).or_else(free) else {
+                        why = Unconnected::among(&runs);
+                        continue;
+                    };
                     let type_id = if conduit {
                         run_el.type_id
                     } else {
@@ -918,14 +1080,15 @@ impl Command for MepConnect {
                     connected = true;
                 }
                 if !connected {
-                    skipped += 1;
+                    skipped.push((id, why));
                 }
                 continue;
             };
             let base = c.base_offset;
             let mut connected = false;
+            let mut why = Unconnected::NoConnector;
             if mep.device().is_some_and(|d| d.class() == SystemClass::Lightning) {
-                skipped += 1;
+                skipped.push((id, Unconnected::OwnConductors));
                 continue;
             }
             match mep {
@@ -945,7 +1108,10 @@ impl Command for MepConnect {
                             None => seg.system().and_then(|x| p.system(x)).is_some_and(|x| x.kind == kind),
                         };
                         let candidates = pipes.iter().filter(|(_, seg)| fits(seg)).map(|(r, seg)| (*r, seg));
-                        let Some((run_el, seg, q, zq)) = nearest_run(candidates, c.position, base) else { continue };
+                        let Some((run_el, seg, q, zq)) = nearest_run(candidates, c.position, base) else {
+                            why = Unconnected::among(&pipes);
+                            continue;
+                        };
                         let drain = kind.is_drainage();
                         // Fixture branches as in common drainage practice: 100 mm for toilets.
                         let need = match (drain, drain_units) {
@@ -979,6 +1145,7 @@ impl Command for MepConnect {
                 }
                 MepData::Device { .. } => {
                     let conduits = runs_on(p, e.level, true);
+                    why = Unconnected::among(&conduits);
                     let candidates = conduits
                         .iter()
                         .filter(|(_, seg)| only.is_none_or(|o| seg.systems.contains(&o)))
@@ -1004,11 +1171,15 @@ impl Command for MepConnect {
                 }
             }
             if !connected {
-                skipped += 1;
+                skipped.push((id, why));
             }
         }
+        let reasons: Vec<Value> = skipped
+            .iter()
+            .map(|(id, why)| json!({"element": id.0, "code": why.code(), "message": why.message()}))
+            .collect();
         if branches.is_empty() {
-            return Ok(json!({"created": [], "skipped": skipped}));
+            return Ok(json!({"created": [], "skipped": skipped.len(), "reasons": reasons}));
         }
         let created = edit(s, t!("tx-mep-connect"), |e| {
             Ok(branches
@@ -1019,7 +1190,7 @@ impl Command for MepConnect {
                 })
                 .collect::<Vec<_>>())
         })?;
-        Ok(json!({"created": super::ids_json(&created), "skipped": skipped}))
+        Ok(json!({"created": super::ids_json(&created), "skipped": skipped.len(), "reasons": reasons}))
     }
 }
 

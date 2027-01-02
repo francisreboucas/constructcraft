@@ -1,4 +1,5 @@
 use crate::beam::{BeamGeom, BeamInput, ColumnInput, resolve_beams};
+use crate::component_memo::Prior;
 use crate::polygon;
 use crate::wall::{EndJoin, LayerGap, Opening, WallGeom, WallLine, core_through, embedded_in, resolve_join};
 use crate::{Ray, Solid};
@@ -237,6 +238,9 @@ pub struct ModelGeometry {
     /// Where each element's solids are in `solids`, made at the end of a
     /// build (see [`SolidIndex`]).
     pub solid_index: SolidIndex,
+    /// What the placed components were made from, so the next build keeps
+    /// those that did not change (see [`crate::component_memo`]).
+    pub component_memo: crate::component_memo::ComponentMemo,
     /// The linked models the engine read for the project (see
     /// [`crate::link`]); a build leaves them empty.
     pub links: Vec<crate::link::LinkedModel>,
@@ -422,14 +426,14 @@ pub fn component_connectors(project: &Project, element: &cc_core::Element) -> Ve
         .into_iter()
         .map(|k| {
             let d = k.direction.vector();
-            let plan = c.to_world(k.point.truncate());
+            let direction = c.vector_to_world(d);
             WorldConnector {
                 index: k.index,
                 name: k.name,
                 system: k.system,
-                point: plan.extend(z + k.point.z),
-                direction: c.direction_to_world(d.truncate()).extend(d.z),
-                vertical: k.direction.is_vertical(),
+                point: c.point_to_world(k.point, z),
+                direction,
+                vertical: if c.axis.is_some() { direction.z.abs() > 0.999 } else { k.direction.is_vertical() },
                 diameter: k.diameter,
             }
         })
@@ -453,6 +457,30 @@ pub fn mirror_parts(parts: Vec<cc_core::component::ComponentPart>) -> Vec<cc_cor
         .collect()
 }
 
+/// Pieces (already mirrored) moved to where a tilted component stands, its
+/// insertion point at elevation `z`: each as its faces, over the hull of
+/// their vertices.
+fn tilt_parts(
+    component: &cc_core::Component,
+    z: f64,
+    parts: Vec<cc_core::component::ComponentPart>,
+) -> Vec<cc_core::component::ComponentPart> {
+    let (m, at) = (component.orientation(), component.position.extend(z));
+    let tilted = parts.into_iter().map(|mut p| {
+        if p.faces.is_empty() {
+            p.faces = crate::component::faces_of(&p);
+            p.smooth = crate::solid::curved_facets(&p.faces);
+        }
+        p.faces.iter_mut().flatten().for_each(|v| *v = at + m * *v);
+        let verts = || p.faces.iter().flatten();
+        let (lo, hi) = verts().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (v.z.min(lo), v.z.max(hi)));
+        p.footprint = polygon::convex_hull(&verts().map(|v| v.truncate()).collect::<Vec<_>>());
+        (p.z0, p.z1) = (lo, hi);
+        p
+    });
+    tilted.filter(|p| p.faces.iter().flatten().all(|v| v.is_finite()) && p.z0.is_finite() && p.z1.is_finite()).collect()
+}
+
 /// Pieces in a component's frame moved to where `component` stands.
 fn place_parts(
     project: &Project,
@@ -462,6 +490,9 @@ fn place_parts(
 ) -> Vec<cc_core::component::ComponentPart> {
     let z = project.level_elevation(element.level) + component.base_offset;
     let parts = if component.mirrored { mirror_parts(parts) } else { parts };
+    if component.axis.is_some() {
+        return tilt_parts(component, z, parts);
+    }
     let place = cc_core::PlanTransform { mirror: false, ..component.placement() };
     parts
         .into_iter()
@@ -487,13 +518,22 @@ impl ModelGeometry {
     /// [`cc_core::design_option`]).
     pub fn build(project: &Project) -> Self {
         match project.with_options(&project.shown_options(None)) {
-            Some(shown) => Self::build_all(&shown),
-            None => Self::build_all(project),
+            Some(shown) => Self::build_all(&shown, Prior::default()),
+            None => Self::build_all(project, Prior::default()),
+        }
+    }
+
+    /// [`ModelGeometry::build`] after an edit: the components that did not
+    /// change are taken from `previous`, the geometry before it.
+    pub fn rebuild(project: &Project, previous: ModelGeometry) -> Self {
+        match project.with_options(&project.shown_options(None)) {
+            Some(shown) => Self::build_all(&shown, Prior::taken(previous, &shown)),
+            None => Self::build_all(project, Prior::taken(previous, project)),
         }
     }
 
     /// Geometry of every element of `project`, whatever its design option.
-    fn build_all(project: &Project) -> Self {
+    fn build_all(project: &Project, prior: Prior) -> Self {
         let mut geom = Self::default();
         geom.build_walls(project);
         geom.build_phase_walls(project);
@@ -507,7 +547,7 @@ impl ModelGeometry {
         geom.build_structure(project);
         geom.rebar = crate::rebar::build_rebar(project, &geom.beams, &geom.walls, &geom.foundations, &geom.piles);
         geom.build_connections(project);
-        geom.build_components(project);
+        geom.build_components(project, prior);
         geom.build_masses(project);
         geom.build_topographies(project);
         geom.build_trenches(project);
@@ -517,6 +557,7 @@ impl ModelGeometry {
         geom.build_rooms(project);
         geom.build_areas(project);
         crate::paint::apply(project, &mut geom.solids);
+        geom.component_memo.forget_changed(project);
         geom.solid_index = SolidIndex::new(&geom.solids);
         geom
     }
@@ -593,13 +634,21 @@ impl ModelGeometry {
     /// One solid per resolved piece of each component, colored by its
     /// material. Components of one type and the same instance values share
     /// the resolution (and its boolean cuts).
-    fn build_components(&mut self, project: &Project) {
+    /// Those `prior` still has are taken as they are.
+    fn build_components(&mut self, project: &Project, mut prior: Prior) {
+        self.component_memo = crate::component_memo::ComponentMemo::new(project);
         type Key = (cc_core::ElementTypeId, Vec<(String, u64)>, Vec<(String, String)>, Vec<(String, [u64; 3])>);
         let mut resolved: std::collections::HashMap<Key, Vec<cc_core::component::ComponentPart>> = Default::default();
         for e in project.elements.values() {
             let ElementKind::Component(c) = &e.kind else { continue };
             let Some(ty) = project.element_type(e.type_id) else { continue };
             let TypeData::Component { def, .. } = &ty.data else { continue };
+            if let Some((parts, solids)) = prior.take(e.id, &mut self.component_memo) {
+                self.solids.extend(solids);
+                self.components.insert(e.id, parts);
+                continue;
+            }
+            self.component_memo.note(project, ty, e, c);
             // A script that fails shows each element's own last pieces, so
             // elements with scripts do not share.
             let local = if def.has_script() {
@@ -1086,7 +1135,8 @@ impl ModelGeometry {
             present.stage_walls(phase);
         }
         present.joins.retain(|(a, b)| present.elements.contains_key(a) && present.elements.contains_key(b));
-        let mut geom = Self::build_all(&present);
+        let prior = Prior::copied(full, &present);
+        let mut geom = Self::build_all(&present, prior);
         // Rooms of earlier phases keep the boundaries they had (when the
         // options shown are those of the whole model's geometry).
         if let Some(phase) = phase

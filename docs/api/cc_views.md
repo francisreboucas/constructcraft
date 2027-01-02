@@ -14,19 +14,22 @@ computes tables.
 |---|---|---|
 | [`cc_views`](#mod-cc_views) | 7 | View generation for ConstructCraft. |
 | [`cc_views::annotate`](#mod-cc_views-annotate) | 15 | Annotations drawn over views: room, door and window tags, grids and dimensions. |
+| [`cc_views::area_legend`](#mod-cc_views-area_legend) | 2 | The legend of an area plan (see `cc_core::area::AreaLegend`): a swatch of each area name's color with the name and the total area of that name. |
 | [`cc_views::bar_tags`](#mod-cc_views-bar_tags) | 4 | Bar tags in plans, elevations and sections (see `cc_core::bar_tag`): the text `2x 25 N1 Ø12.5 c/12 C=500` derived from the tagged set, with an optional leader, and the set's bars drawn in that view as `crate::rebar_view` draws them, within the view's range (cut bars and bars seen end-on are dots), so a tag always points at its bars; a view that shows all the reinforcement has drawn them already. |
 | [`cc_views::bending`](#mod-cc_views-bending) | 16 | Bending schedules: a reinforcement schedule with one row per bar mark (mark, diameter, grade, a sketch of the shape with its dimensions, the length of one bar, the count, the total length and the weight; rows of bars longer than the stock length noted) and a summary per diameter and grade under it (total length and weight, with the waste added when the schedule gives one). |
 | [`cc_views::breaks`](#mod-cc_views-breaks) | 4 | View breaks (a split crop region): a strip of a view is left out where the view is placed on a sheet, and what lies beyond it moves back, leaving `cc_core::callout::BREAK_GAP_MM` on paper between the parts. |
-| [`cc_views::cad`](#mod-cc_views-cad) | 3 | Imported CAD drawings (underlays) in the view they belong to: pictures, then thin lines in their own pen (grey, black or the layer colors, faded when the element asks), fills and texts, all below the model's linework and picked only when nothing of the model is under the pointer. |
+| [`cc_views::cad`](#mod-cc_views-cad) | 3 | Imported CAD drawings (underlays) in the view they belong to: pictures, then thin lines in their own pen (grey, black, the layer colors or a color of the user's choice, faded when the element asks), fills and texts, all below the model's linework and picked only when nothing of the model is under the pointer. |
 | [`cc_views::callout`](#mod-cc_views-callout) | 5 | Crop regions and callout marks (see `cc_core::callout`). |
-| [`cc_views::component_view`](#mod-cc_views-component_view) | 6 | Views of a component definition for the modeling environment: the pieces seen from above, the front, the right or in a 3D axonometric, with the reference planes seen edge-on as dash-dot lines named at one end, the reference lines of that view and the dimensions between planes (labeled ones show their parameter). |
-| [`cc_views::cut`](#mod-cc_views-cut) | 7 | Fills of cut regions (plans and sections) from the material's cut pattern. |
+| [`cc_views::component_view`](#mod-cc_views-component_view) | 8 | Views of a component definition for the modeling environment: the pieces seen from above, the front, the right or in a 3D axonometric, with the reference planes seen edge-on as dash-dot lines named at one end, the reference lines of that view and the dimensions between planes (labeled ones show their parameter). |
+| [`cc_views::cut`](#mod-cc_views-cut) | 8 | Fills of cut regions (plans and sections) from the material's cut pattern. |
 | [`cc_views::detail`](#mod-cc_views-detail) | 3 | Detail lines in the view they belong to: each curve as short segments in its style's own pen (width, color, dash pattern; built-in or one of the project's line styles), on top of the model's linework. |
 | [`cc_views::detail_component`](#mod-cc_views-detail_component) | 5 | Detail components in the view they belong to (see `cc_core::detail_component`), in id order over the model and the view's regions, under its detail lines and annotations: each one's pieces and those of the components it nests, through its placement (position, rotation, mirror, scale). |
 | [`cc_views::diagram`](#mod-cc_views-diagram) | 1 | The single-line diagram of a distribution board with its load schedule: the supply and main breaker, the busbar and one branch per circuit with its breaker, conductor and load, then a table of the circuits (from `cc_geom::sizing`). |
 | [`cc_views::drawing`](#mod-cc_views-drawing) | 16 |  |
 | [`cc_views::drawing_index`](#mod-cc_views-drawing_index) | 1 | Lookups over a drawing's primitives: the primitives of each element and a grid of the pickable ones, so picking under the pointer does not walk every primitive of a large drawing (an imported DXF holds 100 000). |
-| [`cc_views::dxf`](#mod-cc_views-dxf) | 10 | DXF export of drawings, for exchanging 2D views with other CAD programs. |
+| [`cc_views::dxf`](#mod-cc_views-dxf) | 14 | DXF export of drawings, for exchanging 2D views with other CAD programs. |
+| [`cc_views::dxf_dims`](#mod-cc_views-dxf_dims) | 6 | Dimensions in a DXF (issue #766): each is a native `DIMENSION` with the points it measures, a dimension style of its type, and the block of its drawn lines and text, which programs show until it is edited. |
+| [`cc_views::dxf_modern`](#mod-cc_views-dxf_modern) | 4 | The DXF of AutoCAD 2004 and later (AC1018), made from the R12 document `crate::dxf` writes (issue #766): every object gets a handle, an owner and its subclass markers, polylines become `LWPOLYLINE`s, and the tables, blocks and dictionaries R12 does without are added. |
 | [`cc_views::export`](#mod-cc_views-export) | 10 | Vector export of drawings in paper millimeters (composed sheets) to SVG and PDF. |
 | [`cc_views::fine_openings`](#mod-cc_views-fine_openings) | 2 | Doors and windows in plans at the Fine detail level (issue 588): drawn from the pieces of their components instead of the category's symbol. |
 | [`cc_views::fonts`](#mod-cc_views-fonts) | 6 | Fallback fonts for the scripts Inter lacks (Chinese, Japanese, Korean, Lao, Thai), found among the fonts operating systems usually ship (and Noto Sans Lao where it is installed, which goes first) and read once. |
@@ -39,26 +42,27 @@ computes tables.
 | [`cc_views::level_heads`](#mod-cc_views-level_heads) | 1 | The levels of an elevation or a section: a line across the drawing per level with a head (a triangle down to the line, the level's name above and its elevation below) at the ends the view asks for. |
 | [`cc_views::level_marks`](#mod-cc_views-level_marks) | 4 | Level marks: the finished level above a shelf line and the raw level under it, beside a symbol on the point measured. |
 | [`cc_views::linework`](#mod-cc_views-linework) | 12 | Clean linework from a painted drawing, for formats that draw every line (DXF). |
-| [`cc_views::links`](#mod-cc_views-links) | 1 | Linked models in 2D views (see `cc_geom::link`): a floor or ceiling plan draws the plan of the linked model's level at its cut, an elevation, a section or a 3D view on a sheet draws the linked model seen through the same frame put in the linked model's coordinates. |
+| [`cc_views::links`](#mod-cc_views-links) | 3 | Linked models in 2D views (see `cc_geom::link`): a floor or ceiling plan draws the plan of the linked model's level at its cut; elevations, sections and 3D views on sheets paint the linked model with the host's, each hiding what stands behind it (see `projected::render`). |
 | [`cc_views::mep`](#mod-cc_views-mep) | 7 | Building services in plans: pipes and conduits as bands in their system's color with diameter, slope and circuit tags, cable trays as outlines as wide as they are, valves on pipes, and electrical devices as the usual plan symbols (sizes in paper millimeters). |
 | [`cc_views::notes`](#mod-cc_views-notes) | 11 | Text notes and their leaders. |
 | [`cc_views::plan`](#mod-cc_views-plan) | 24 |  |
-| [`cc_views::projected`](#mod-cc_views-projected) | 17 | Orthographic projected views: elevations, sections and axonometrics, with painter's-algorithm hidden surface removal. |
+| [`cc_views::projected`](#mod-cc_views-projected) | 18 | Orthographic projected views: elevations, sections and axonometrics, with painter's-algorithm hidden surface removal. |
 | [`cc_views::property_line`](#mod-cc_views-property_line) | 2 | Property lines in floor plans: the chain in a dash-dot-dot boundary line, and each segment's bearing (from true north) above it and its distance below (for a curve, its arc length and radius), when the line shows labels. |
 | [`cc_views::raster`](#mod-cc_views-raster) | 4 | Imported pictures: reading their size and decoding their pixels. |
 | [`cc_views::rebar_view`](#mod-cc_views-rebar_view) | 9 | Reinforcing bars in floor plans, elevations and sections: the bars of a set as the view sees them, within its range. |
 | [`cc_views::region`](#mod-cc_views-region) | 6 | Filled and masking regions in the view they belong to (see `cc_core::region`), in id order, over the model's linework and under the view's annotations: a filled region as its type's fill (a solid color, or a clear background under pattern lines), a masking region opaque white; then the boundary in its line style, when it has one. |
-| [`cc_views::room_colors`](#mod-cc_views-room_colors) | 5 | Rooms colored by a value in floor plans, and their legend (see `cc_core::room_colors`): each enclosed room of the plan's level is filled in the color of its value, under the model's linework, and the legend lists the values with their colors, room counts and areas. |
+| [`cc_views::room_colors`](#mod-cc_views-room_colors) | 6 | Rooms colored by a value in floor plans, and their legend (see `cc_core::room_colors`): each enclosed room of the plan's level is filled in the color of its value, under the model's linework, and the legend lists the values with their colors, room counts and areas. |
 | [`cc_views::schedule`](#mod-cc_views-schedule) | 15 | Schedules: one row per element of a category, one column per field of the schedule definition, with filtering, sorting and totals. |
 | [`cc_views::shadow`](#mod-cc_views-shadow) | 18 | The shadows a view's sun casts in projected views and plans, as exact polygons (see `crate::projected::render`). |
 | [`cc_views::shaping`](#mod-cc_views-shaping) | 5 | Where the glyphs of a line of text go: one glyph per character, each after the other by its advance, except in the runs that need shaping (text with combining marks, Thai, Lao), which the font's OpenType layout (GSUB and GPOS, applied by `harfrust`) sets: marks are placed on their bases and on each other (a Thai tone mark over an upper vowel, issue #641), and glyphs are replaced where the script asks for it. |
-| [`cc_views::sheet`](#mod-cc_views-sheet) | 8 | Sheet composition: the title block and the placed viewports, as one drawing in paper millimeters (origin at the bottom-left corner). |
+| [`cc_views::sheet`](#mod-cc_views-sheet) | 10 | Sheet composition: the title block and the placed viewports, as one drawing in paper millimeters (origin at the bottom-left corner). |
 | [`cc_views::sheet_fields`](#mod-cc_views-sheet_fields) | 5 | `{fields}` in title block texts: sheet, project and date values, and the title block's per-sheet parameters. |
 | [`cc_views::sun_path`](#mod-cc_views-sun_path) | 34 | The sun path diagram of a view with a sun (`cc_core::View::sun` with `show_path`): a compass ring turned to true north on the ground, the sky dome's path of the sun over the day shown (and, over several days, over the first and last), its whole hours, sunrise, sunset and the date, and the sun where it stands. |
-| [`cc_views::tag`](#mod-cc_views-tag) | 15 | Tags of elements in plans (see `cc_core::tag`): each target finds its tag's default spot (`TagSpot`), and `draw` draws the tag there as its type's style says, moved, turned, retyped or hidden as the view's placement for the element says. |
+| [`cc_views::tag`](#mod-cc_views-tag) | 17 | Tags of elements in plans (see `cc_core::tag`): each target finds its tag's default spot (`TagSpot`), and `draw` draws the tag there as its type's style says, moved, turned, retyped or hidden as the view's placement for the element says. |
 | [`cc_views::text_fonts`](#mod-cc_views-text_fonts) | 17 | The fonts a text style can choose (`cc_core::TextFont`): the bundled families, then those installed on this computer, found by family name. |
 | [`cc_views::topography`](#mod-cc_views-topography) | 1 | Terrain in floor plans: contour lines (majors heavier) and the boundary below the cut plane; where the cut plane crosses the surface, the earth above it hatched in the type's material and outlined as cut. |
 | [`cc_views::trench`](#mod-cc_views-trench) | 2 | Trenches (`cc_geom::trench`): their outline in plans and their profile, filled layer by layer, in sections. |
+| [`cc_views::view_tags`](#mod-cc_views-view_tags) | 3 | Tags a view draws only when asked to (`View::tagged`, issue #775): the doors, windows and walls of elevations and sections, and the walls of floor plans. |
 
 <a id="mod-cc_views"></a>
 
@@ -70,7 +74,7 @@ computes tables.
 
 - `pub use mep::{discipline_of, fitting_lines, plan_fittings}`
 - `pub use annotate::{ DimensionLayout, HIGHLIGHT_ONLY, dimension_layout, dimension_type, draw_dimension, draw_marks, grid_style, }`
-- `pub use component_view::{ComponentView, ComponentViewKind, ViewConnector, ViewDimension, component_view}`
+- `pub use component_view::{ ComponentLook, ComponentView, ComponentViewKind, ViewConnector, ViewDimension, component_view, component_view_as, }`
 - `pub use drawing::{ Anchor, BubbleHandle, Drawing2D, FittingTagHandle, InteriorArrow, LevelHandle, LevelHeadHandle, LineStyle, MAX_HITS, MarkHandle, Pen, Prim, ResolvedPen, SectionHandle, TagHandle, halftone, }`
 - `pub use drawing_index::DrawingIndex`
 - `pub use legend::legend`
@@ -233,7 +237,7 @@ sector's inner and outer radii and turn: `R200/220 30°`.
 ### fn `structure_tags_in`
 
 ```rust
-pub fn structure_tags_in(d: &mut Drawing2D, ctx: &TagCtx, level: LevelId, cut_z: f64)
+pub fn structure_tags_in(d: &mut Drawing2D, ctx: &TagCtx, level: LevelId, cut_z: f64, structural: bool)
 ```
 
 `structure_tags` with a view's tag adjustments and types, in the plan
@@ -256,7 +260,7 @@ ends that get a bubble (the grid's own, else its style's).
 ### fn `projected_grids`
 
 ```rust
-pub fn projected_grids(d: &mut Drawing2D, project: &Project, frame: &crate::projected::Frame, scale: u32, placements: &BTreeMap<cc_core::ElementId, TagPlacement>)
+pub fn projected_grids(d: &mut Drawing2D, project: &Project, frame: &crate::projected::Frame, view: &cc_core::View)
 ```
 
 Grids in an elevation or a section looking through `frame` (issue #332):
@@ -266,7 +270,8 @@ shows the grids that cross what it sees: between the ends of its line,
 and between its cut and its depth. They belong to their grid, so the
 view's graphics hide them with the category or one by one. The grid's
 style draws them, the line's bottom being its start; the view's
-`placements` move or hide their bubbles as in plans.
+placements (`View::tags`) move or hide their bubbles as in plans, and its
+`View::grid_heads` say how far each line runs and which ends get one.
 
 <a id="cc_views-annotate-dimension_type"></a>
 
@@ -359,6 +364,39 @@ pub fn dimension_layout(dim: &Dimension, scale: u32, style: &DimensionStyle) -> 
 ```
 
 Lay out a dimension at a view `scale` as `style` says; `None` when it measures nothing.
+
+<a id="mod-cc_views-area_legend"></a>
+
+## `cc_views::area_legend`
+
+<sub>`crates/cc_views/src/area_legend.rs`</sub>
+
+The legend of an area plan (see `cc_core::area::AreaLegend`): a swatch
+of each area name's color with the name and the total area of that name.
+
+**Items:** [`default_at`](#cc_views-area_legend-default_at) · [`draw`](#cc_views-area_legend-draw)
+
+<a id="cc_views-area_legend-default_at"></a>
+
+### fn `default_at`
+
+```rust
+pub fn default_at(project: &Project, geom: &ModelGeometry, view: &View) -> Option<DVec2>
+```
+
+Where the legend's top left corner goes by default: to the right of the
+plan's areas, or inside the crop when that would fall outside it.
+
+<a id="cc_views-area_legend-draw"></a>
+
+### fn `draw`
+
+```rust
+pub fn draw(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry, view: &View)
+```
+
+Draw the legend: its title, if any, then a row per name. Its box goes to
+`Drawing2D::area_legend`.
 
 <a id="mod-cc_views-bar_tags"></a>
 
@@ -758,8 +796,8 @@ a crop outline drawn through `apply`).
 <sub>`crates/cc_views/src/cad.rs`</sub>
 
 Imported CAD drawings (underlays) in the view they belong to: pictures,
-then thin lines in their own pen (grey, black or the layer colors, faded
-when the element asks), fills and texts, all below the model's linework
+then thin lines in their own pen (grey, black, the layer colors or a color
+of the user's choice, faded when the element asks), fills and texts, all below the model's linework
 and picked only when nothing of the model is under the pointer.
 
 **Items:** [`GREY`](#cc_views-cad-grey) · [`underlays`](#cc_views-cad-underlays) · [`draw`](#cc_views-cad-draw)
@@ -931,7 +969,7 @@ Coordinates are the view's own (u, v) in meters, as `SketchPlane`
 defines them: plan x, y; front x, z; side y, z. Lines carry no element:
 the environment picks planes and dimensions from the lists returned.
 
-**Items:** [`ComponentViewKind`](#cc_views-component_view-componentviewkind) · [`ViewPlane`](#cc_views-component_view-viewplane) · [`ViewDimension`](#cc_views-component_view-viewdimension) · [`ViewConnector`](#cc_views-component_view-viewconnector) · [`ComponentView`](#cc_views-component_view-componentview) · [`component_view`](#cc_views-component_view-component_view)
+**Items:** [`ComponentViewKind`](#cc_views-component_view-componentviewkind) · [`ComponentLook`](#cc_views-component_view-componentlook) · [`ViewPlane`](#cc_views-component_view-viewplane) · [`ViewDimension`](#cc_views-component_view-viewdimension) · [`ViewConnector`](#cc_views-component_view-viewconnector) · [`ComponentView`](#cc_views-component_view-componentview) · [`component_view`](#cc_views-component_view-component_view) · [`component_view_as`](#cc_views-component_view-component_view_as)
 
 <a id="cc_views-component_view-componentviewkind"></a>
 
@@ -966,6 +1004,27 @@ The views of the environment.
 - `pub fn project(self, p: DVec3) -> DVec3`
 
   A model point in this view: (u, v) and the depth toward the viewer.
+
+
+<a id="cc_views-component_view-componentlook"></a>
+
+### struct `ComponentLook`
+
+```rust
+pub struct ComponentLook
+```
+
+How a view of the environment shows the pieces (issue #716).
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Default`
+
+**Fields**
+
+- `style: VisualStyle`
+- `cut: Option<f64>`
+
+  The view is a section there: what stands nearer the viewer than this
+  coordinate on the axis it looks along is cut away (not in 3D).
 
 
 <a id="cc_views-component_view-viewplane"></a>
@@ -1111,7 +1170,17 @@ pub fn component_view(def: &ComponentDef, overrides: &BTreeMap<String, f64>, kin
 ```
 
 The component `def` (with instance `overrides`) in `kind`, drawn at a
-view `scale` (for text and dimension sizes).
+view `scale` (for text and dimension sizes), every edge shown.
+
+<a id="cc_views-component_view-component_view_as"></a>
+
+### fn `component_view_as`
+
+```rust
+pub fn component_view_as(def: &ComponentDef, overrides: &BTreeMap<String, f64>, kind: ComponentViewKind, scale: u32, look: ComponentLook) -> ComponentView
+```
+
+`component_view` in the visual style of `look`, cut where it says.
 
 <a id="mod-cc_views-cut"></a>
 
@@ -1121,7 +1190,7 @@ view `scale` (for text and dimension sizes).
 
 Fills of cut regions (plans and sections) from the material's cut pattern.
 
-**Items:** [`POCHE`](#cc_views-cut-poche) · [`PATTERN_MM`](#cc_views-cut-pattern_mm) · [`spacing`](#cc_views-cut-spacing) · [`cut_fill`](#cc_views-cut-cut_fill) · [`cut_fill_with_holes`](#cc_views-cut-cut_fill_with_holes) · [`coarse_fill_of`](#cc_views-cut-coarse_fill_of) · [`coarse_cut_fill`](#cc_views-cut-coarse_cut_fill)
+**Items:** [`POCHE`](#cc_views-cut-poche) · [`PATTERN_MM`](#cc_views-cut-pattern_mm) · [`spacing`](#cc_views-cut-spacing) · [`cut_fill`](#cc_views-cut-cut_fill) · [`cut_fill_with_holes`](#cc_views-cut-cut_fill_with_holes) · [`tag_layer`](#cc_views-cut-tag_layer) · [`coarse_fill_of`](#cc_views-cut-coarse_fill_of) · [`coarse_cut_fill`](#cc_views-cut-coarse_cut_fill)
 
 <a id="cc_views-cut-poche"></a>
 
@@ -1174,6 +1243,17 @@ pub(crate) fn cut_fill_with_holes(d: &mut Drawing2D, project: &Project, material
 `cut_fill` of a region with `holes`: one keyhole ring (triangles when
 no ring can be made), the pattern lines clipped out of the holes.
 
+<a id="cc_views-cut-tag_layer"></a>
+
+### fn `tag_layer`
+
+```rust
+pub(crate) fn tag_layer(d: &mut Drawing2D, from: usize, function: Option<cc_core::LayerFunction>)
+```
+
+Say which wall, floor or roof layer the fills and pattern lines drawn since `from` belong
+to, by its function, for the view's layer subcategories.
+
 <a id="cc_views-cut-coarse_fill_of"></a>
 
 ### fn `coarse_fill_of`
@@ -1189,11 +1269,12 @@ The coarse fill of `element`'s type (see `cc_core::TypeInfo::coarse_fill`).
 ### fn `coarse_cut_fill`
 
 ```rust
-pub(crate) fn coarse_cut_fill(d: &mut Drawing2D, project: &Project, element: ElementId, poly: Vec<DVec2>, spacing: f64)
+pub(crate) fn coarse_cut_fill(d: &mut Drawing2D, project: &Project, element: ElementId, poly: Vec<DVec2>, spacing: f64, id: ElementId)
 ```
 
 Fill the cut `poly` of `element` at the coarse level, where its layers
-are not drawn: with its type's coarse fill, else the neutral poche.
+are not drawn: with its type's coarse fill, else the neutral poche. The
+fill is tagged with `id` (another than `element` in linked models).
 
 <a id="mod-cc_views-detail"></a>
 
@@ -1501,7 +1582,7 @@ Drawing primitive, in view coordinates (meters on the view plane).
 **Variants**
 
 - `Line { a: DVec2, b: DVec2, style: LineStyle, element: Option<ElementId>, pen: Option<Pen>, }`
-- `Fill { pts: Vec<DVec2>, color: [u8; 4], element: Option<ElementId>, cut: bool, }`
+- `Fill { pts: Vec<DVec2>, color: [u8; 4], element: Option<ElementId>, cut: bool, layer: Option<cc_core::LayerFunction>, }`
 
   Simple polygon fill (any winding, may be concave).
 
@@ -1615,6 +1696,11 @@ Ordered list of primitives, painted first to last.
   The room colors legend of a plan, its corners (lowest and highest):
   picked and moved there.
 
+- `area_legend: Option<(DVec2, DVec2)>`
+
+  The legend of an area plan, its corners like `room_legend`'s: picked,
+  moved and hidden there.
+
 - `bubbles: Vec<BubbleHandle>`
 
   The bubbles of grids: picked and moved in the view.
@@ -1663,6 +1749,10 @@ Ordered list of primitives, painted first to last.
 
   The lines of the view itself that tools snap to by their ends: its
   linework without the pattern lines of hatches, which are not geometry.
+
+- `pub fn snap_lines_where(&self, keep: &dyn Fn(LineStyle, Option<ElementId>) -> bool) -> Vec<(DVec2, DVec2)>`
+
+  `Self::snap_lines` of the lines `keep` accepts, by their style and element.
 
 - `pub fn overlay_prims(&self) -> &[Prim]`
 
@@ -1789,6 +1879,10 @@ Ordered list of primitives, painted first to last.
   element: the model as the view draws it, for snapping. The underlay,
   background elements (imported drawings), pattern lines, faded
   linework and annotations are left out.
+
+- `pub fn lines_near_where(&self, p: DVec2, tol: f64, keep: &dyn Fn(LineStyle, ElementId) -> bool) -> Vec<(DVec2, DVec2, ElementId)>`
+
+  `Self::lines_near` of the lines `keep` accepts, by their style and element.
 
 - `pub(crate) fn hit_test_all(&self, p: DVec2, tol: f64) -> Option<ElementId>`
 
@@ -2102,13 +2196,41 @@ storage); when they are not, callers fall back to searching them all.
 DXF export of drawings, for exchanging 2D views with other CAD programs.
 The writer is self-contained and writes ASCII DXF R12 (AC1009), the
 version every CAD program reads: lines as `LINE` with their dash
-patterns as line types, opaque fills as `SOLID` triangles, and texts as
-`TEXT` with their alignment. Each primitive goes to the layer the
+patterns as line types (the chords of a curve as a `CIRCLE` or an `ARC`,
+a closed outline as a `POLYLINE`), opaque fills as `SOLID`s (one for a
+convex quadrilateral, else triangles), and texts as `TEXT` with their
+alignment. Dimensions may be `DIMENSION`s (`crate::dxf_dims`). Each primitive goes to the layer the
 caller names (the element's category); colors are the nearest
 AutoCAD Color Index of the pen's color, so a plot style by color can give
-the pens their weights (R12 has no line weights).
+the pens their weights (R12 has no line weights). Asked for
+`DxfVersion::R2004`, it writes instead what programs of this century
+read: true colors, line weights and native hatches, in the structure
+`crate::dxf_modern` gives the document.
 
-**Items:** [`DxfScale`](#cc_views-dxf-dxfscale) · [`aci`](#cc_views-dxf-aci) · [`layer_name`](#cc_views-dxf-layer_name) · [`default_layer`](#cc_views-dxf-default_layer) · [`DxfBlock`](#cc_views-dxf-dxfblock) · [`DxfInsert`](#cc_views-dxf-dxfinsert) · [`DxfBlocks`](#cc_views-dxf-dxfblocks) · [`to_dxf`](#cc_views-dxf-to_dxf) · [`to_dxf_with`](#cc_views-dxf-to_dxf_with) · [`to_dxf_clean`](#cc_views-dxf-to_dxf_clean)
+**Items:** [`DxfVersion`](#cc_views-dxf-dxfversion) · [`DxfScale`](#cc_views-dxf-dxfscale) · [`aci`](#cc_views-dxf-aci) · [`layer_name`](#cc_views-dxf-layer_name) · [`default_layer`](#cc_views-dxf-default_layer) · [`num`](#cc_views-dxf-num) · [`text_value`](#cc_views-dxf-text_value) · [`Writer`](#cc_views-dxf-writer) · [`DxfBlock`](#cc_views-dxf-dxfblock) · [`DxfInsert`](#cc_views-dxf-dxfinsert) · [`DxfBlocks`](#cc_views-dxf-dxfblocks) · [`to_dxf`](#cc_views-dxf-to_dxf) · [`to_dxf_with`](#cc_views-dxf-to_dxf_with) · [`to_dxf_clean`](#cc_views-dxf-to_dxf_clean)
+
+<a id="cc_views-dxf-dxfversion"></a>
+
+### enum `DxfVersion`
+
+```rust
+pub enum DxfVersion
+```
+
+The version of the format a drawing is written in.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Default`
+
+**Variants**
+
+- `R12`
+
+  AC1009, which every CAD program reads.
+
+- `R2004`
+
+  AC1018: true colors, line weights, `HATCH`es and `LWPOLYLINE`s.
+
 
 <a id="cc_views-dxf-dxfscale"></a>
 
@@ -2127,6 +2249,7 @@ heights and dash lengths, in paper millimeters, by `paper`.
 
 - `unit: f64`
 - `paper: f64`
+- `version: DxfVersion`
 
 **Methods**
 
@@ -2137,6 +2260,10 @@ heights and dash lengths, in paper millimeters, by `paper`.
 - `pub const PAPER: Self`
 
   A drawing already in paper millimeters (a sheet).
+
+- `pub fn in_version(self, version: DxfVersion) -> Self`
+
+  The same scale, written in `version`.
 
 
 <a id="cc_views-dxf-aci"></a>
@@ -2169,6 +2296,40 @@ pub fn default_layer(prim: &Prim) -> &'static str
 ```
 
 The layer of a primitive with no element: annotation lines, texts, or the rest.
+
+<a id="cc_views-dxf-num"></a>
+
+### fn `num`
+
+```rust
+pub(crate) fn num(v: f64) -> String
+```
+
+<a id="cc_views-dxf-text_value"></a>
+
+### fn `text_value`
+
+```rust
+pub(crate) fn text_value(s: &str) -> String
+```
+
+Text as DXF R12 writes it: the characters of code page 1252 as they are
+(written in it), others as `\U+XXXX` escapes; line breaks become spaces.
+
+<a id="cc_views-dxf-writer"></a>
+
+### struct `Writer`
+
+```rust
+pub(crate) struct Writer
+```
+
+*Some fields are private.*
+
+**Methods**
+
+- `pub(crate) fn pair(&mut self, code: u16, value: impl std::fmt::Display)`
+- `pub(crate) fn point(&mut self, base: u16, p: DVec2)`
 
 <a id="cc_views-dxf-dxfblock"></a>
 
@@ -2230,6 +2391,16 @@ drawing's own entities).
 - `blocks: Vec<DxfBlock>`
 - `inserts: Vec<DxfInsert>`
 - `skip: std::collections::BTreeSet<cc_core::ElementId>`
+- `dimensions: Vec<crate::dxf_dims::DxfDimension>`
+
+  Dimensions written as such, each with its block in `blocks`, and
+  their styles.
+
+- `dim_styles: Vec<crate::dxf_dims::DxfDimStyle>`
+- `units: Option<crate::dxf_dims::DxfUnits>`
+
+  How they measure.
+
 
 <a id="cc_views-dxf-to_dxf"></a>
 
@@ -2268,6 +2439,192 @@ its fills and pictures first, then its lines (a run of two points as a
 `LINE`, a longer one as a `POLYLINE`, closed or not, on the layer it
 names), then its texts. The primitives of the elements in `blocks.skip`
 are left out.
+
+<a id="mod-cc_views-dxf_dims"></a>
+
+## `cc_views::dxf_dims`
+
+<sub>`crates/cc_views/src/dxf_dims.rs`</sub>
+
+Dimensions in a DXF (issue #766): each is a native `DIMENSION` with the
+points it measures, a dimension style of its type, and the block of its
+drawn lines and text, which programs show until it is edited.
+
+**Items:** [`DxfDimension`](#cc_views-dxf_dims-dxfdimension) · [`DxfDimStyle`](#cc_views-dxf_dims-dxfdimstyle) · [`DxfUnits`](#cc_views-dxf_dims-dxfunits) · [`add_dimensions`](#cc_views-dxf_dims-add_dimensions) · [`write_dimension`](#cc_views-dxf_dims-write_dimension) · [`write_styles`](#cc_views-dxf_dims-write_styles)
+
+<a id="cc_views-dxf_dims-dxfdimension"></a>
+
+### struct `DxfDimension`
+
+```rust
+pub struct DxfDimension
+```
+
+A dimension written as a `DIMENSION`, its points in drawing units.
+
+**Traits:** `Debug`, `Clone`
+
+**Fields**
+
+- `block: String`
+
+  The block of its graphics (`*D1`).
+
+- `style: String`
+- `layer: String`
+- `text_pos: DVec2`
+
+*Some fields are private.*
+
+<a id="cc_views-dxf_dims-dxfdimstyle"></a>
+
+### struct `DxfDimStyle`
+
+```rust
+pub struct DxfDimStyle
+```
+
+A dimension type as a `DIMSTYLE`, its sizes in paper millimeters.
+
+**Traits:** `Debug`, `Clone`
+
+**Fields**
+
+- `name: String`
+
+*Some fields are private.*
+
+<a id="cc_views-dxf_dims-dxfunits"></a>
+
+### struct `DxfUnits`
+
+```rust
+pub struct DxfUnits
+```
+
+How the programs that read the file measure lengths: the factor from
+millimeters to the unit shown, `$LUNITS` and `$LUPREC`.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`
+
+**Fields**
+
+- `factor: f64`
+- `format: u8`
+- `precision: u8`
+
+**Methods**
+
+- `pub fn of(units: &Units) -> Self`
+
+<a id="cc_views-dxf_dims-add_dimensions"></a>
+
+### fn `add_dimensions`
+
+```rust
+pub fn add_dimensions(blocks: &mut DxfBlocks, project: &Project, view: ViewId, (drawing, turn): (&Drawing2D, DVec2), scale: u32, layer: &dyn Fn(&Element) -> String)
+```
+
+Add the dimensions of `view` that `drawing` (turned by `turn`, as a view
+is printed) shows whole to `blocks`. Running dimensions, and those that
+show only their value, have no like in a DXF and stay drawn.
+
+<a id="cc_views-dxf_dims-write_dimension"></a>
+
+### fn `write_dimension`
+
+```rust
+pub(crate) fn write_dimension(w: &mut Writer, d: &DxfDimension, unit: f64)
+```
+
+The `DIMENSION` of `d`. It gives no text, so that it is measured.
+
+<a id="cc_views-dxf_dims-write_styles"></a>
+
+### fn `write_styles`
+
+```rust
+pub(crate) fn write_styles(w: &mut Writer, styles: &[DxfDimStyle], paper: f64, units: DxfUnits)
+```
+
+The table of dimension styles.
+
+<a id="mod-cc_views-dxf_modern"></a>
+
+## `cc_views::dxf_modern`
+
+<sub>`crates/cc_views/src/dxf_modern.rs`</sub>
+
+The DXF of AutoCAD 2004 and later (AC1018), made from the R12 document
+`crate::dxf` writes (issue #766): every object gets a handle, an owner
+and its subclass markers, polylines become `LWPOLYLINE`s, and the tables,
+blocks and dictionaries R12 does without are added. What R12 cannot say
+(true colors, line weights, hatches) the writer puts in the document
+itself when it is asked for this version; this module also finds the
+hatches: the pattern lines drawn in a fill that are whole families of
+parallel lines become one `HATCH`.
+
+**Items:** [`weight`](#cc_views-dxf_modern-weight) · [`Family`](#cc_views-dxf_modern-family) · [`families`](#cc_views-dxf_modern-families) · [`modernize`](#cc_views-dxf_modern-modernize)
+
+<a id="cc_views-dxf_modern-weight"></a>
+
+### fn `weight`
+
+```rust
+pub(crate) fn weight(mm: f64) -> u16
+```
+
+The nearest line weight to `mm`, in hundredths of a millimeter.
+
+<a id="cc_views-dxf_modern-family"></a>
+
+### struct `Family`
+
+```rust
+pub(crate) struct Family
+```
+
+Parallel lines at even steps: one line of a hatch pattern.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`
+
+**Fields**
+
+- `angle: f64`
+
+  Their direction, radians in `[0, π)`.
+
+- `base: DVec2`
+
+  A point one of them goes through.
+
+- `step: DVec2`
+
+  From one line to the next, square to them.
+
+
+<a id="cc_views-dxf_modern-families"></a>
+
+### fn `families`
+
+```rust
+pub(crate) fn families(lines: &[(DVec2, DVec2)], poly: &[DVec2]) -> Option<Vec<Family>>
+```
+
+The families `lines` are made of, when they fill the outline `poly`
+whole: each at even steps, every line running from side to side. `None`
+for anything else (dashed patterns, lines cut around something), which
+stays drawn line by line.
+
+<a id="cc_views-dxf_modern-modernize"></a>
+
+### fn `modernize`
+
+```rust
+pub(crate) fn modernize(text: &str, (lo, hi): (DVec2, DVec2)) -> String
+```
+
+The R12 document `text` as AC1018, its drawing between `lo` and `hi`.
 
 <a id="mod-cc_views-export"></a>
 
@@ -3800,8 +4157,8 @@ face's fill covers the edges of the faces behind it. `clean` keeps
 what shows: each line less the parts strictly inside an opaque fill
 painted after it, the cut fills and the fills of view-owned elements
 (the surface fills of the model were only shading and occluders), and
-the remaining lines of one layer, color, dash pattern and style merged
-where they overlap and chained into polylines where two ends meet.
+the remaining lines of one layer, color, weight, dash pattern and style
+merged where they overlap and chained into polylines where two ends meet.
 Lengths are drawing units (meters on the view). Points closer than the
 tolerance `tolerance` gives are one point: a line within it of a fill's
 boundary stays visible, pieces shorter are dropped, ends within it meet.
@@ -3869,7 +4226,7 @@ Most visible pieces of lines `clean` makes before it gives up.
 pub struct Polyline
 ```
 
-A run of connected segments of one layer, color, dash pattern and style.
+A run of connected segments of one layer, color, weight, dash pattern and style.
 
 **Traits:** `Debug`, `Clone`, `PartialEq`
 
@@ -3991,7 +4348,7 @@ pub fn for_paper(drawing: &Drawing2D) -> Result<Drawing2D, LineworkError>
 A drawing on paper (millimeters) as the vector files write it (SVG,
 PDF; issue #708): its visible linework without the masks that did the
 hiding. Each line less the parts an opaque fill painted after it covers,
-the lines of one color, dash pattern and style merged and chained (see
+the lines of one color, weight, dash pattern and style merged and chained (see
 `clean`) into runs of consecutive segments, each run painted where
 the last line it takes a piece of was; every other primitive in its
 order, but for the fills no one sees: those with no opacity (pick areas) and the white ones over
@@ -4006,24 +4363,47 @@ drawing as it is.
 <sub>`crates/cc_views/src/links.rs`</sub>
 
 Linked models in 2D views (see `cc_geom::link`): a floor or ceiling
-plan draws the plan of the linked model's level at its cut, an
-elevation, a section or a 3D view on a sheet draws the linked model seen
-through the same frame put in the linked model's coordinates. What they
-draw belongs to no element of the host (it is not picked nor snapped
-to), and a link set to halftone draws faint.
+plan draws the plan of the linked model's level at its cut; elevations,
+sections and 3D views on sheets paint the linked model with the host's,
+each hiding what stands behind it (see `projected::render`). While the
+drawing is made what they draw goes by `cc_geom::link::linked_id`, so
+the view's categories and filters apply to it; then it belongs to no
+element of the host (it is not picked nor snapped to), and a link set to
+halftone draws faint.
 
-**Items:** [`draw`](#cc_views-links-draw)
+**Items:** [`plans`](#cc_views-links-plans) · [`settle`](#cc_views-links-settle) · [`frame_in`](#cc_views-links-frame_in)
 
-<a id="cc_views-links-draw"></a>
+<a id="cc_views-links-plans"></a>
 
-### fn `draw`
+### fn `plans`
 
 ```rust
-pub(crate) fn draw(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry, view: &View)
+pub(crate) fn plans(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry, view: &View)
 ```
 
-Add the visible linked models of `geom` to `d`, the drawing of `view`
-of `project`.
+Add the linked models of `geom` that `view` shows to `d`, the drawing of
+the view when it is a plan of `project`.
+
+<a id="cc_views-links-settle"></a>
+
+### fn `settle`
+
+```rust
+pub(crate) fn settle(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry)
+```
+
+Once the view's graphics are applied to `d`, make what it draws of the
+linked models belong to no element, and halftone links faint.
+
+<a id="cc_views-links-frame_in"></a>
+
+### fn `frame_in`
+
+```rust
+pub(crate) fn frame_in(link: &ModelLink, frame: &Frame) -> Frame
+```
+
+`frame` of the host put in the coordinates of `link`.
 
 <a id="mod-cc_views-mep"></a>
 
@@ -4477,14 +4857,16 @@ top of the plan's range); `None` when the plan does not see it.
 ### fn `column_in_plan`
 
 ```rust
-pub(crate) fn column_in_plan(project: &Project, e: &cc_core::Element, level: LevelId, cut_z: f64) -> bool
+pub(crate) fn column_in_plan(project: &Project, e: &cc_core::Element, level: LevelId, cut_z: f64, structural: bool) -> bool
 ```
 
 Whether the column `e` shows in the plan of `level` cut at `cut_z`: a
 column of the level, or one of another level that stands below the cut
 plane and reaches above the level's floor, so the plan sees it cut (a
 column from a level below to one above, issue 573) or below the cut. A
-column of a level below that ends at this level's floor is not seen.
+column of a level below that ends at this level's floor is seen in a
+`structural` plan alone, which shows what holds the level up, unless
+another column goes on from its top (see `column_ends_at`, issue 799).
 
 <a id="cc_views-plan-swing"></a>
 
@@ -4646,7 +5028,7 @@ Faces are painted back to front. The order comes from comparing the depth
 of every pair of faces that overlap on screen, at a point inside their
 overlap; sorting by centroid depth alone fails for large faces such as roofs.
 
-**Items:** [`Frame`](#cc_views-projected-frame) · [`Eye`](#cc_views-projected-eye) · [`clip_segment`](#cc_views-projected-clip_segment) · [`Look`](#cc_views-projected-look) · [`CutStyle`](#cc_views-projected-cutstyle) · [`render`](#cc_views-projected-render) · [`clip_convex`](#cc_views-projected-clip_convex) · [`with_stop`](#cc_views-projected-with_stop) · [`chain_loops`](#cc_views-projected-chain_loops) · [`view_frame`](#cc_views-projected-view_frame) · [`elevation`](#cc_views-projected-elevation) · [`elevation_depth`](#cc_views-projected-elevation_depth) · [`section`](#cc_views-projected-section) · [`section_in`](#cc_views-projected-section_in) · [`axonometric`](#cc_views-projected-axonometric) · [`analytical`](#cc_views-projected-analytical) · [`rebar`](#cc_views-projected-rebar)
+**Items:** [`Frame`](#cc_views-projected-frame) · [`Eye`](#cc_views-projected-eye) · [`clip_segment`](#cc_views-projected-clip_segment) · [`Look`](#cc_views-projected-look) · [`Links`](#cc_views-projected-links) · [`CutStyle`](#cc_views-projected-cutstyle) · [`render`](#cc_views-projected-render) · [`clip_convex`](#cc_views-projected-clip_convex) · [`with_stop`](#cc_views-projected-with_stop) · [`chain_loops`](#cc_views-projected-chain_loops) · [`view_frame`](#cc_views-projected-view_frame) · [`elevation`](#cc_views-projected-elevation) · [`elevation_depth`](#cc_views-projected-elevation_depth) · [`section`](#cc_views-projected-section) · [`section_in`](#cc_views-projected-section_in) · [`axonometric`](#cc_views-projected-axonometric) · [`analytical`](#cc_views-projected-analytical) · [`rebar`](#cc_views-projected-rebar)
 
 <a id="cc_views-projected-frame"></a>
 
@@ -4787,10 +5169,15 @@ light that shades its faces and the shadows it casts.
   (plans, elevations and sections), not in the textures style alone
   (3D views, as they show on screen).
 
+- `links: Links<'a>`
+
+  The linked models drawn with the model, each hiding what stands
+  behind it (see `crate::links`).
+
 
 **Methods**
 
-- `pub fn of(project: &Project, geom: &ModelGeometry, view: &cc_core::View, skip: Option<&'a shadow::Skip>, indoors: Option<&'a shadow::Indoors>) -> Self`
+- `pub fn of(project: &Project, geom: &'a ModelGeometry, view: &'a cc_core::View, skip: Option<&'a shadow::Skip>, indoors: Option<&'a shadow::Indoors>) -> Self`
 
   The look of `view` in `project`: lit by the view's sun when it has
   one (`cc_core::View::sun`), which casts shadows when it is set to
@@ -4810,6 +5197,31 @@ light that shades its faces and the shadows it casts.
 - `pub fn plain() -> Self`
 
   Shaded, at the medium detail level, patterns as at 1:100, the default light, no shadows.
+
+
+<a id="cc_views-projected-links"></a>
+
+### struct `Links`
+
+```rust
+pub struct Links<'a>
+```
+
+The linked models of a geometry that a view shows.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `Default`, `PartialEq`
+
+*Some fields are private.*
+
+**Methods**
+
+- `pub(crate) fn of(geom: &'a ModelGeometry, view: &'a cc_core::View) -> Self`
+
+  Those of `geom` that `view` does not hide.
+
+- `pub(crate) fn shown(self) -> impl Iterator<Item = (usize, &'a LinkedModel)>`
+
+  The models shown, each with its place in `ModelGeometry::links`.
 
 
 <a id="cc_views-projected-cutstyle"></a>
@@ -4840,7 +5252,9 @@ pub fn render(geom: &ModelGeometry, frame: &Frame, cut: Option<CutStyle>, look: 
 Render the solids a view shows through `frame`, at its detail level and
 in its visual style; section cuts use `cut` (else the neutral poche; at
 the coarse level, a layered type's coarse fill or the poche; in the
-wireframe, only their outline).
+wireframe, only their outline). The linked models of `look` are drawn in
+the same painting, so host and links hide each other by depth (#792);
+their elements go by their `cc_geom::link::linked_id`.
 
 <a id="cc_views-projected-clip_convex"></a>
 
@@ -5278,7 +5692,7 @@ Rooms colored by a value in floor plans, and their legend (see
 filled in the color of its value, under the model's linework, and the
 legend lists the values with their colors, room counts and areas.
 
-**Items:** [`Entry`](#cc_views-room_colors-entry) · [`entries`](#cc_views-room_colors-entries) · [`fills`](#cc_views-room_colors-fills) · [`default_legend_at`](#cc_views-room_colors-default_legend_at) · [`legend`](#cc_views-room_colors-legend)
+**Items:** [`Entry`](#cc_views-room_colors-entry) · [`entries`](#cc_views-room_colors-entries) · [`fills`](#cc_views-room_colors-fills) · [`default_legend_at`](#cc_views-room_colors-default_legend_at) · [`beside`](#cc_views-room_colors-beside) · [`legend`](#cc_views-room_colors-legend)
 
 <a id="cc_views-room_colors-entry"></a>
 
@@ -5332,6 +5746,17 @@ pub fn default_legend_at(project: &Project, geom: &ModelGeometry, view: &View) -
 
 Where the legend's top left corner goes by default: to the right of the
 plan's rooms, or inside the crop when that would fall outside it.
+
+<a id="cc_views-room_colors-beside"></a>
+
+### fn `beside`
+
+```rust
+pub(crate) fn beside(view: &View, hi: DVec2) -> DVec2
+```
+
+The top left corner of a legend to the right of what reaches `hi` in the
+plan, or inside the crop when that would fall outside it.
 
 <a id="cc_views-room_colors-legend"></a>
 
@@ -6205,7 +6630,7 @@ pieces draw the border and the block; its texts' `{fields}` are filled
 in from the sheet and the project. The application paints the result
 and the exporters write it, so the screen and the PDF/SVG files match.
 
-**Items:** [`MARGIN`](#cc_views-sheet-margin) · [`SheetEnv`](#cc_views-sheet-sheetenv) · [`PlacedViewport`](#cc_views-sheet-placedviewport) · [`PlacedCrop`](#cc_views-sheet-placedcrop) · [`PlacedTitle`](#cc_views-sheet-placedtitle) · [`Sheet`](#cc_views-sheet-sheet) · [`compose`](#cc_views-sheet-compose) · [`title_block_drawing`](#cc_views-sheet-title_block_drawing)
+**Items:** [`MARGIN`](#cc_views-sheet-margin) · [`SheetEnv`](#cc_views-sheet-sheetenv) · [`PlacedViewport`](#cc_views-sheet-placedviewport) · [`PlacedCrop`](#cc_views-sheet-placedcrop) · [`PlacedTitle`](#cc_views-sheet-placedtitle) · [`Sheet`](#cc_views-sheet-sheet) · [`compose`](#cc_views-sheet-compose) · [`title_block_drawing`](#cc_views-sheet-title_block_drawing) · [`fitted_lines`](#cc_views-sheet-fitted_lines) · [`raised`](#cc_views-sheet-raised)
 
 <a id="cc_views-sheet-margin"></a>
 
@@ -6393,6 +6818,32 @@ pub fn title_block_drawing(pieces: &SheetPieces, expand: &dyn Fn(&str) -> String
 
 The drawing of a title block's resolved pieces (paper millimeters),
 each text passed through `expand` (the editor fills fields or shows them raw).
+
+<a id="cc_views-sheet-fitted_lines"></a>
+
+### fn `fitted_lines`
+
+```rust
+pub fn fitted_lines(t: &SheetText, text: &str) -> (f64, Vec<String>)
+```
+
+The lines of a piece's `text` (its fields filled in) and the size they
+are drawn at: wrapped to the piece's width and, when they are then taller
+than its height (1.5 text heights a line), as much smaller as they need.
+What does not fit at `MIN_FIT` of the size is cut with an ellipsis.
+Several lines made smaller keep the top the text has at its full size
+(`raised`), so that they end within the height.
+
+<a id="cc_views-sheet-raised"></a>
+
+### fn `raised`
+
+```rust
+pub fn raised(t: &SheetText, size: f64, lines: usize) -> f64
+```
+
+How far above the text's position its first line goes when it is drawn as
+`lines` lines of `size` (see `fitted_lines`).
 
 <a id="mod-cc_views-sheet_fields"></a>
 
@@ -6956,7 +7407,7 @@ so a tag hides and highlights with it.
 The text lines are laid out on a pitch of 1.44 times the largest text
 (3.6 mm for 2.5 mm text); an empty line is not drawn but keeps its place.
 
-**Items:** [`TagCtx`](#cc_views-tag-tagctx) · [`Align`](#cc_views-tag-align) · [`TagSpot`](#cc_views-tag-tagspot) · [`Tag`](#cc_views-tag-tag) · [`style_of`](#cc_views-tag-style_of) · [`prepare`](#cc_views-tag-prepare) · [`expand_line`](#cc_views-tag-expand_line) · [`expand`](#cc_views-tag-expand) · [`field`](#cc_views-tag-field) · [`readable`](#cc_views-tag-readable) · [`draw`](#cc_views-tag-draw) · [`draw_fitting`](#cc_views-tag-draw_fitting) · [`symbol_outline`](#cc_views-tag-symbol_outline) · [`draw_symbol_component`](#cc_views-tag-draw_symbol_component) · [`fill_fields`](#cc_views-tag-fill_fields)
+**Items:** [`TagCtx`](#cc_views-tag-tagctx) · [`Align`](#cc_views-tag-align) · [`TagSpot`](#cc_views-tag-tagspot) · [`Tag`](#cc_views-tag-tag) · [`style_of`](#cc_views-tag-style_of) · [`prepare`](#cc_views-tag-prepare) · [`expand_line`](#cc_views-tag-expand_line) · [`expand`](#cc_views-tag-expand) · [`field`](#cc_views-tag-field) · [`box_at`](#cc_views-tag-box_at) · [`boxes_meet`](#cc_views-tag-boxes_meet) · [`readable`](#cc_views-tag-readable) · [`draw`](#cc_views-tag-draw) · [`draw_fitting`](#cc_views-tag-draw_fitting) · [`symbol_outline`](#cc_views-tag-symbol_outline) · [`draw_symbol_component`](#cc_views-tag-draw_symbol_component) · [`fill_fields`](#cc_views-tag-fill_fields)
 
 <a id="cc_views-tag-tagctx"></a>
 
@@ -7128,6 +7579,27 @@ pub fn field(ctx: &TagCtx, e: &Element, key: &str) -> String
 ```
 
 The value of the field `key` for `e`, as a tag writes it.
+
+<a id="cc_views-tag-box_at"></a>
+
+### fn `box_at`
+
+```rust
+pub(crate) fn box_at(tag: &Tag, mm: f64, spot: &TagSpot) -> (DVec2, DVec2, f64)
+```
+
+The box `tag` takes at `spot` (its placement's offset left out): center,
+half size and angle.
+
+<a id="cc_views-tag-boxes_meet"></a>
+
+### fn `boxes_meet`
+
+```rust
+pub(crate) fn boxes_meet(a: (DVec2, DVec2, f64), b: (DVec2, DVec2, f64)) -> bool
+```
+
+Whether two turned boxes (center, half size, angle) overlap.
 
 <a id="cc_views-tag-readable"></a>
 
@@ -7484,5 +7956,62 @@ pub(crate) fn section(d: &mut Drawing2D, project: &Project, geom: &ModelGeometry
 
 Where the section plane of `frame` cuts the trenches: over the earth
 they are dug in, under what lies in them.
+
+<a id="mod-cc_views-view_tags"></a>
+
+## `cc_views::view_tags`
+
+<sub>`crates/cc_views/src/view_tags.rs`</sub>
+
+Tags a view draws only when asked to (`View::tagged`, issue #775): the
+doors, windows and walls of elevations and sections, and the walls of
+floor plans.
+An elevation or a section tags only what it shows: the drawing is painted
+back to front, so what is seen at a point is the last fill painted over
+it. A door or a window is tagged in the middle of its opening (or, when
+something stands in front of that, in its widest part still seen), a wall
+in the clear part of its face nearest the middle, off its openings.
+
+**Items:** [`Rect`](#cc_views-view_tags-rect) · [`projected`](#cc_views-view_tags-projected) · [`plan_walls`](#cc_views-view_tags-plan_walls)
+
+<a id="cc_views-view_tags-rect"></a>
+
+### struct `Rect`
+
+```rust
+pub struct Rect
+```
+
+A box of the view's drawing.
+
+**Traits:** `Debug`, `Clone`, `Copy`
+
+**Fields**
+
+- `lo: DVec2`
+- `hi: DVec2`
+
+<a id="cc_views-view_tags-projected"></a>
+
+### fn `projected`
+
+```rust
+pub fn projected(d: &mut Drawing2D, ctx: &TagCtx, view: &View, frame: &Frame, crop: Option<Rect>, resolver: &mut Resolver)
+```
+
+Tag the doors, windows and walls `view` asks for in its elevation or
+section `d`, seen through `frame` and cropped to `crop`.
+
+<a id="cc_views-view_tags-plan_walls"></a>
+
+### fn `plan_walls`
+
+```rust
+pub fn plan_walls(d: &mut Drawing2D, ctx: &TagCtx, view: &View, level: cc_core::LevelId, geom: &ModelGeometry)
+```
+
+Tag the walls of `level` drawn in the floor plan `d`, when `view` asks
+for it: beside the middle of the wall's longest stretch with no opening,
+on its left side.
 
 {% endraw %}

@@ -114,7 +114,8 @@ fn nudges_add_up() {
     let depth = s.doc.undo_depth();
     s.start_recording();
     for _ in 0..3 {
-        let nudge = ElementsNudge { view: cc_engine::Ref::Id(plan), ids: vec![wall], delta: [0.25, -0.5] };
+        let nudge =
+            ElementsNudge { view: cc_engine::Ref::Id(plan), ids: vec![wall], delta: [0.25, -0.5], joined: true };
         s.run_merged(7, nudge).unwrap();
     }
     let steps = s.stop_recording();

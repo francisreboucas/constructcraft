@@ -2,8 +2,9 @@ use crate::textures::TextureSet;
 use cc_core::ElementId;
 use cc_geom::ModelGeometry;
 use glam::DVec3;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -135,7 +136,10 @@ fn complement(hidden: impl Iterator<Item = Range<u32>>) -> Vec<Range<u32>> {
 /// new selection or view graphics only repaint it.
 #[derive(Debug, Clone, Default)]
 pub struct Tessellation {
-    solids: Vec<SolidTess>,
+    solids: Vec<Arc<SolidTess>>,
+    /// The solids of each placed component, by its stamp (see
+    /// `cc_geom::component_memo`), for [`Tessellation::update`].
+    components: HashMap<u64, Vec<Arc<SolidTess>>>,
 }
 
 /// The faces of a solid that show one material: all of them, or those
@@ -186,11 +190,32 @@ fn facet_shifts(solid: &cc_geom::Solid) -> Vec<[f64; 2]> {
 
 impl Tessellation {
     pub fn new(geom: &ModelGeometry) -> Self {
-        let mut solids = Vec::new();
+        Self::update(geom, None)
+    }
+
+    /// [`Tessellation::new`] taking the placed components that did not
+    /// change from `previous`, the one before an edit.
+    pub fn update(geom: &ModelGeometry, previous: Option<&Self>) -> Self {
+        let mut solids: Vec<Arc<SolidTess>> = Vec::new();
+        let mut components: HashMap<u64, Vec<Arc<SolidTess>>> = HashMap::new();
+        // The components taken whole from before.
+        let mut kept: HashSet<ElementId> = HashSet::new();
         // The linked models' solids carry an element the host does not have:
         // drawn in their own look, never picked.
         let linked = geom.linked_solids();
-        for solid in geom.solids.iter().chain(&linked) {
+        for (i, solid) in geom.solids.iter().chain(&linked).enumerate() {
+            let stamp = if i < geom.solids.len() { geom.component_memo.stamp(solid.element) } else { None };
+            if let Some(stamp) = stamp {
+                if kept.contains(&solid.element) {
+                    continue;
+                }
+                if let Some(same) = previous.and_then(|p| p.components.get(&stamp)) {
+                    solids.extend(same.iter().cloned());
+                    components.insert(stamp, same.clone());
+                    kept.insert(solid.element);
+                    continue;
+                }
+            }
             let part = |look: cc_geom::Look| SolidTess {
                 element: solid.element,
                 look,
@@ -259,9 +284,14 @@ impl Tessellation {
                     }
                 }
             }
-            solids.extend(parts.into_iter().filter(|p| !p.triangles.is_empty() || !p.edges.is_empty()));
+            let parts = parts.into_iter().filter(|p| !p.triangles.is_empty() || !p.edges.is_empty());
+            let parts: Vec<Arc<SolidTess>> = parts.map(Arc::new).collect();
+            if let Some(stamp) = stamp {
+                components.entry(stamp).or_default().extend(parts.iter().cloned());
+            }
+            solids.extend(parts);
         }
-        Self { solids }
+        Self { solids, components }
     }
 }
 
@@ -600,6 +630,49 @@ pub(crate) mod tests {
         solid.add_polygons((0..24).map(|k| vec![at(k, 0.0), at(k + 1, 0.0), at(k + 1, 4.0), at(k, 4.0)]));
         solid.smooth_curved(0);
         ModelGeometry { solids: vec![solid], ..Default::default() }
+    }
+
+    /// After an edit, the triangles of the components that stayed are taken
+    /// from before, and the mesh is the one made from nothing.
+    #[test]
+    fn unchanged_components_keep_their_triangles() {
+        use cc_core::{Component, Document, Element, ElementKind, Project, TypeData};
+        let mut doc = Document::new(Project::from_template());
+        let ty =
+            doc.project.types.values().find(|t| matches!(t.data, TypeData::Component { .. })).map(|t| t.id).unwrap();
+        let place = |doc: &mut Document, x: f64| {
+            doc.edit("t", |e| {
+                let id = ElementId(e.alloc_id());
+                let level = e.project().levels[0].id;
+                let component = Component { position: glam::DVec2::new(x, 0.0), ..Default::default() };
+                e.add_element(Element {
+                    id,
+                    level,
+                    type_id: ty,
+                    mark: String::new(),
+                    comments: String::new(),
+                    kind: ElementKind::Component(component),
+                    uid: Default::default(),
+                    phase_created: Default::default(),
+                    phase_demolished: None,
+                    design_option: None,
+                    paints: Vec::new(),
+                    side_finishes: Default::default(),
+                    plugin_data: Default::default(),
+                    params: Default::default(),
+                });
+            });
+        };
+        place(&mut doc, 0.0);
+        let first = ModelGeometry::build(&doc.project);
+        let before = Tessellation::new(&first);
+        assert!(!before.solids.is_empty());
+        place(&mut doc, 5.0);
+        let geom = ModelGeometry::rebuild(&doc.project, first);
+        let after = Tessellation::update(&geom, Some(&before));
+        assert!(before.solids.iter().all(|s| after.solids.iter().any(|t| Arc::ptr_eq(s, t))), "kept");
+        let plain = |t: &Tessellation| format!("{:?}", SceneMesh::build_plain(t, &BTreeSet::new()).edges);
+        assert_eq!(plain(&after), plain(&Tessellation::new(&geom)));
     }
 
     /// The edges between the facets of a curved surface go to the edge

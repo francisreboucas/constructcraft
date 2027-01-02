@@ -154,6 +154,10 @@ impl PipeJoint {
     }
 }
 
+/// The share of a pipe's outside diameter up to which a branch takes a
+/// saddle, in a series that sells them and gives no share of its own.
+pub const SADDLE_RATIO: f64 = 0.5;
+
 /// The kind of a catalog fitting row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -164,11 +168,14 @@ pub enum FittingRowKind {
     Cross,
     Coupling,
     Reducer,
+    /// A collar around a pipe that is drilled, not cut, with an outlet for a
+    /// smaller branch: a size of the series or a thread.
+    Saddle,
 }
 
 impl FittingRowKind {
-    pub const ALL: [FittingRowKind; 6] =
-        [Self::Elbow, Self::Tee, Self::Wye, Self::Cross, Self::Coupling, Self::Reducer];
+    pub const ALL: [FittingRowKind; 7] =
+        [Self::Elbow, Self::Tee, Self::Wye, Self::Cross, Self::Coupling, Self::Reducer, Self::Saddle];
 
     pub fn code(self) -> &'static str {
         match self {
@@ -178,6 +185,7 @@ impl FittingRowKind {
             Self::Cross => "cross",
             Self::Coupling => "coupling",
             Self::Reducer => "reducer",
+            Self::Saddle => "saddle",
         }
     }
 }
@@ -226,7 +234,8 @@ pub struct CatalogFitting {
     pub angle: Option<f64>,
     /// The size of the main run (a reducer's larger end).
     pub size: String,
-    /// The branch's size (tees, wyes, crosses) or a reducer's other end.
+    /// The branch's size (tees, wyes, crosses), a reducer's other end or a
+    /// saddle's outlet (a size of the series, or a thread as `3/4"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size2: Option<String>,
     /// Socket depth of the main ends.
@@ -238,7 +247,8 @@ pub struct CatalogFitting {
     /// Laying length (center, or the other end, to the socket's bottom) of the main ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub z: Option<f64>,
-    /// Laying length of the branch.
+    /// Laying length of the branch; the height of a saddle's outlet, from
+    /// the pipe's axis to where the branch pipe ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub z2: Option<f64>,
     /// Laying length of the main run's second end, where it differs from `z`.
@@ -247,6 +257,9 @@ pub struct CatalogFitting {
     /// Outside diameter of the fitting's body.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub od: Option<f64>,
+    /// Width of a saddle's collar, along the pipe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
     /// How values that came from a rule were derived (empty when all were published).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub derived: String,
@@ -260,7 +273,7 @@ impl CatalogFitting {
     }
 
     /// The lengths by field name, for checks.
-    pub fn lengths(&self) -> [(&'static str, Option<f64>); 6] {
+    pub fn lengths(&self) -> [(&'static str, Option<f64>); 7] {
         [
             ("socket", self.socket),
             ("socket2", self.socket2),
@@ -268,6 +281,7 @@ impl CatalogFitting {
             ("z2", self.z2),
             ("z3", self.z3),
             ("od", self.od),
+            ("width", self.width),
         ]
     }
 }
@@ -343,6 +357,11 @@ pub struct PipeSeries {
     /// Percentage added to the number of bars for waste.
     #[serde(default, skip_serializing_if = "no_waste")]
     pub waste: f64,
+    /// A branch is taken with a saddle, when the series sells one, if its
+    /// outside diameter is at most this share of the pipe's
+    /// (`None`: [`SADDLE_RATIO`]); a larger one only where no tee fits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saddle_ratio: Option<f64>,
     #[serde(default)]
     pub sources: Vec<SeriesSource>,
     #[serde(default)]
@@ -433,7 +452,10 @@ impl CatalogFitting {
         if !sizes.contains(self.size.as_str()) {
             return Err(format!("size {:?} is not a pipe size of the series", self.size));
         }
-        if let Some(s2) = &self.size2
+        if self.kind == FittingRowKind::Saddle {
+            // Its outlet may be a thread, which is no size of the series.
+            text("a saddle's size2", self.size2.as_deref().unwrap_or_default(), MAX_TEXT, true)?;
+        } else if let Some(s2) = &self.size2
             && !sizes.contains(s2.as_str())
         {
             return Err(format!("size2 {s2:?} is not a pipe size of the series"));
@@ -464,6 +486,12 @@ impl CatalogFitting {
 }
 
 impl PipeSeries {
+    /// The labels a transition may join: the sizes and the saddles' outlets.
+    fn joinable<'a>(pipes: &'a [PipeSize], fittings: &'a [CatalogFitting]) -> BTreeSet<&'a str> {
+        let outlets = fittings.iter().filter(|f| f.kind == FittingRowKind::Saddle).filter_map(|f| f.size2.as_deref());
+        pipes.iter().map(|p| p.size.as_str()).chain(outlets).collect()
+    }
+
     /// The size row labeled `size`.
     pub fn row(&self, size: &str) -> Option<&PipeSize> {
         self.pipes.iter().find(|p| p.size == size)
@@ -495,6 +523,9 @@ impl PipeSeries {
         }
         if !(0.0..=MAX_WASTE).contains(&self.waste) {
             return Err(format!("waste {} is out of range", self.waste));
+        }
+        if self.saddle_ratio.is_some_and(|r| !(0.0..=1.0).contains(&r)) {
+            return Err("saddle_ratio is not between 0 and 1".into());
         }
         if self.sources.len() > MAX_SOURCES {
             return Err(format!("more than {MAX_SOURCES} sources"));
@@ -540,8 +571,9 @@ impl PipeSeries {
             return Err(PipeFileError::Header(format!("more than {MAX_TRANSITIONS} transitions")));
         }
         let mut to = BTreeSet::new();
+        let joinable = Self::joinable(&self.pipes, &self.fittings);
         for t in &self.transitions {
-            t.check(&sizes).map_err(PipeFileError::Header)?;
+            t.check(&joinable).map_err(PipeFileError::Header)?;
             if !to.insert(t.to.trim().to_lowercase()) {
                 return Err(PipeFileError::Header(format!("the transition to {} repeats", t.to)));
             }
@@ -606,6 +638,10 @@ impl PipeSeries {
             self.waste = 0.0;
             fixes += 1;
         }
+        if self.saddle_ratio.is_some_and(|r| !(0.0..=1.0).contains(&r)) {
+            self.saddle_ratio = None;
+            fixes += 1;
+        }
         let before = self.pipes.len();
         let mut labels = BTreeSet::new();
         self.pipes.retain(|p| p.check().is_ok() && labels.insert(p.size.clone()));
@@ -631,7 +667,8 @@ impl PipeSeries {
         fixes += before - self.fittings.len();
         let before = self.transitions.len();
         let mut to = BTreeSet::new();
-        self.transitions.retain(|t| t.check(&sizes).is_ok() && to.insert(t.to.trim().to_lowercase()));
+        let joinable = Self::joinable(&self.pipes, &self.fittings);
+        self.transitions.retain(|t| t.check(&joinable).is_ok() && to.insert(t.to.trim().to_lowercase()));
         self.transitions.truncate(MAX_TRANSITIONS);
         fixes += before - self.transitions.len();
         let before = self.supports.len();
@@ -661,6 +698,7 @@ mod tests {
             pressure: String::new(),
             stock: None,
             waste: 0.0,
+            saddle_ratio: None,
             transitions: Vec::new(),
             supports: Vec::new(),
             sources: Vec::new(),
@@ -679,6 +717,7 @@ mod tests {
                 z2: None,
                 z3: None,
                 od: None,
+                width: None,
                 derived: String::new(),
             }],
         }

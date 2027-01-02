@@ -17,36 +17,39 @@ elevations and sections, plus `WallGeom` and `BeamGeom` data used by plan views.
 | [`cc_geom::bar_marks`](#mod-cc_geom-bar_marks) | 9 | Bar marks: the mark of every bar of every reinforcement set (see `cc_core::bar_marks`), resolved by a pure, deterministic function of the project and its bars. |
 | [`cc_geom::bar_shape`](#mod-cc_geom-bar_shape) | 3 | The shape of a bar as a bending schedule describes it: open or closed, its legs in order with their lengths, the radii and turns of arc legs and the bends between legs, read from the bar's center line (and the hooks that close a stirrup or end a tie, as legs marked `hook`). |
 | [`cc_geom::beam`](#mod-cc_geom-beam) | 7 | Structural framing joins: a beam end inside a structural column stops at the column's face, and beam ends meet other beams the way walls do (a mitered L corner, a butt T against the side of a beam, a collinear pair running through a junction of three or more). |
-| [`cc_geom::build`](#mod-cc_geom-build) | 16 |  |
+| [`cc_geom::build`](#mod-cc_geom-build) | 18 |  |
 | [`cc_geom::buried`](#mod-cc_geom-buried) | 2 | The ground over a run in plan (issue #691): its profile along the line, and the fewest points that follow it, for pipes laid at a cover depth. |
-| [`cc_geom::cap_rebar`](#mod-cc_geom-cap_rebar) | 4 | Pile cap reinforcement: the bars of a cap's sets, laid out from its layout and outline when the geometry is built, so they follow its type. |
+| [`cc_geom::cap_rebar`](#mod-cc_geom-cap_rebar) | 5 | Pile cap reinforcement: the bars of a cap's sets, laid out from its layout and outline when the geometry is built, so they follow its type. |
 | [`cc_geom::clash`](#mod-cc_geom-clash) | 2 | Clash detection: the elements of one set whose bodies run into those of another (see `cc_core::clash`). |
-| [`cc_geom::component`](#mod-cc_geom-component) | 6 | Component pieces as solids: the definition's pieces resolved with their parameter values, and the void pieces cut out of the solid pieces they overlap. |
+| [`cc_geom::component`](#mod-cc_geom-component) | 7 | Component pieces as solids: the definition's pieces resolved with their parameter values, and the void pieces cut out of the solid pieces they overlap. |
+| [`cc_geom::component_memo`](#mod-cc_geom-component_memo) | 2 | Placed components kept from one build of the geometry to the next (#829, #841). |
 | [`cc_geom::connection`](#mod-cc_geom-connection) | 17 | Steel and timber connections (see `cc_core::connection`): the plates and bolts of each, derived from its member's geometry on every build, so they follow the member. |
 | [`cc_geom::coplanar`](#mod-cc_geom-coplanar) | 1 | Coplanar faces of an imported mesh merged into polygons: the triangles a file splits a flat face into come back as one face, so views draw no diagonals across it and the piece holds fewer faces. |
-| [`cc_geom::csg`](#mod-cc_geom-csg) | 3 | Boolean operations on closed polygon meshes with binary space partitioning trees (the classic BSP-tree CSG algorithm: each solid's polygons are clipped against the other's tree). |
+| [`cc_geom::csg`](#mod-cc_geom-csg) | 5 | Boolean operations on closed polygon meshes with binary space partitioning trees (the classic BSP-tree CSG algorithm: each solid's polygons are clipped against the other's tree). |
 | [`cc_geom::curtain`](#mod-cc_geom-curtain) | 6 | Curtain walls in the world: the panels and mullions of a wall's grid (see `cc_core::curtain`). |
 | [`cc_geom::cut`](#mod-cc_geom-cut) | 2 | Plane cuts used by sections and plan views. |
 | [`cc_geom::faces`](#mod-cc_geom-faces) | 9 | The faces of a column's section, a given distance inside it: where its longitudinal bars stand and its stirrups run. |
 | [`cc_geom::finish`](#mod-cc_geom-finish) | 2 | Derived room-finish quantities of a room: floor and ceiling plan area, wall face area with opening deductions, and base/skirting run length. |
 | [`cc_geom::fitting_catalog`](#mod-cc_geom-fitting_catalog) | 20 | Fittings matched to the catalog of their pipes' series. |
-| [`cc_geom::hydraulics`](#mod-cc_geom-hydraulics) | 15 | Steady flow in a branched pressure network (issue #689): the flow in each pipe from what its outlets take, the head lost in it by friction and at its fittings and valves, and the pressure left at every node. |
+| [`cc_geom::hydraulics`](#mod-cc_geom-hydraulics) | 16 | Steady flow in a pressure network, branched or with loops (issue #689): the flow in each pipe from what its outlets take, the head lost in it by friction and at its fittings and valves, and the pressure left at every node. |
 | [`cc_geom::level_mark`](#mod-cc_geom-level_mark) | 6 | The levels a level mark writes: measured from the floors under its point unless the mark sets them. |
 | [`cc_geom::lightning`](#mod-cc_geom-lightning) | 4 | Lightning protection in the model: where an air terminal stands on a roof, and a simplified coverage check of the roofs by the air termination (air terminals and roof conductors). |
-| [`cc_geom::link`](#mod-cc_geom-link) | 2 | Linked models (see `cc_core::link`) as the views of the host take them: the linked project and its geometry, read by the engine and attached to the host's `ModelGeometry::links`, with where the link places them. |
+| [`cc_geom::link`](#mod-cc_geom-link) | 5 | Linked models (see `cc_core::link`) as the views of the host take them: the linked project and its geometry, read by the engine and attached to the host's `ModelGeometry::links`, with where the link places them. |
 | [`cc_geom::mass`](#mod-cc_geom-mass) | 4 | Conceptual masses: the body of a mass (an extrusion, or a loft between two outlines) and its mass floors, the sections at the levels it lists. |
+| [`cc_geom::member_finish`](#mod-cc_geom-member_finish) | 2 | The layers of the finishes on the sides of columns and beams (see `cc_core::member_finish`). |
 | [`cc_geom::mep`](#mod-cc_geom-mep) | 16 | Pipes, conduits and cable trays: each pipe or conduit segment is a cylinder of its type's diameter along its center line, each cable tray an open channel (or a ladder) of its type's section around it, colored by its system. |
 | [`cc_geom::mep_net`](#mod-cc_geom-mep_net) | 7 | The networks formed by pipes, conduits and cable trays: where runs meet (their ends within a centimeter, or an end on another run), the fittings there, the valves on pipes (each a node on its pipe's run) and the fixtures and devices attached to the networks' nodes. |
 | [`cc_geom::mesh`](#mod-cc_geom-mesh) | 5 | Plan drawings of polyhedral meshes (component pieces imported from IFC): the edges seen from above and the section at the cut plane. |
 | [`cc_geom::pad`](#mod-cc_geom-pad) | 10 | Building pads (`cc_core::pad`) graded into their terrain's surface. |
+| [`cc_geom::pad_rebar`](#mod-cc_geom-pad_rebar) | 6 | Pad footing reinforcement: the mesh bars of a pad's bottom and top, one way each, with their ends turned up or down the sides, and the starters (dowels) of the columns that stand on it. |
 | [`cc_geom::paint`](#mod-cc_geom-paint) | 9 | Painted faces on the built solids: finding the face a paint (`cc_core::paint::FacePaint`) refers to after a rebuild, and the surface it covers. |
 | [`cc_geom::pile`](#mod-cc_geom-pile) | 9 | Piles and pile caps (see `cc_core::pile`): their bodies, plans and exact quantities. |
 | [`cc_geom::pile_rebar`](#mod-cc_geom-pile_rebar) | 2 | Pile reinforcement: longitudinal bars around a pile's section from a length below its head up into its cap, and a spiral or closed ties around them over that length, laid out from the pile when the geometry is built, so they follow it when its cap's type changes. |
 | [`cc_geom::plan_cover`](#mod-cc_geom-plan_cover) | 1 | Hidden lines of plans. |
 | [`cc_geom::polygon`](#mod-cc_geom-polygon) | 15 | 2D polygon helpers. |
-| [`cc_geom::profile_sweep`](#mod-cc_geom-profile_sweep) | 5 | The solid of a swept profile: its type's profile carried along its path in plan, at the level's elevation plus its base offset, mitered at the corners (and around a closed path). |
+| [`cc_geom::profile_sweep`](#mod-cc_geom-profile_sweep) | 8 | The solid of a swept profile: its type's profile carried along its path in plan, at the level's elevation plus its base offset, mitered at the corners (and around a closed path). |
 | [`cc_geom::ramp`](#mod-cc_geom-ramp) | 4 | Ramp geometry: the sloped flights and flat landings of a ramp element laid out from its shape, its slab solids and the paths its railings follow. |
-| [`cc_geom::rebar`](#mod-cc_geom-rebar) | 16 | Reinforcing bars: the center lines of each set of bars in its beam or column, from the host's body, the cover and the bar diameters. |
+| [`cc_geom::rebar`](#mod-cc_geom-rebar) | 18 | Reinforcing bars: the center lines of each set of bars in its beam or column, from the host's body, the cover and the bar diameters. |
 | [`cc_geom::region`](#mod-cc_geom-region) | 2 | Regions covered by polygons: the union of simple polygons in a plane, optionally less what other polygons cover and kept within another polygon, as rings a painter can fill. |
 | [`cc_geom::roof_framing`](#mod-cc_geom-roof_framing) | 5 | Roof framing: the purlins, rafters and battens under a roof's sloped faces, from its type's framing and covering (see `cc_core::roofing`). |
 | [`cc_geom::roof_join`](#mod-cc_geom-roof_join) | 9 | Roof joins (issue #381): a roof joined to another (`cc_core::Roof::join_to`, a cross wing or a bay against a main roof) runs on into it, or is cut, until it meets the other roof's surface, forming valleys, and the other roof is cut away under it. |
@@ -57,6 +60,7 @@ elevations and sections, plus `WallGeom` and `BeamGeom` data used by plan views.
 | [`cc_geom::sizing`](#mod-cc_geom-sizing) | 11 | Sizing of building services from their networks, with simplified tables of common Brazilian practice (from public sources): |
 | [`cc_geom::skeleton`](#mod-cc_geom-skeleton) | 7 | Weighted straight skeleton of a polygon with holes, for roofs. |
 | [`cc_geom::slab_rebar`](#mod-cc_geom-slab_rebar) | 4 | Slab reinforcement: the bars of floors and foundation slabs. |
+| [`cc_geom::sloped_pad`](#mod-cc_geom-sloped_pad) | 1 | Pad footings with a sloped top (#802): a block up to the height of the edges, and above it a frustum up to a flat middle. |
 | [`cc_geom::solid`](#mod-cc_geom-solid) | 9 |  |
 | [`cc_geom::stair`](#mod-cc_geom-stair) | 15 | Stair geometry: the treads, landings and winders of a stair element laid out from its shape, the solids of its construction (solid, cast in place, assembled) and the paths its railings follow. |
 | [`cc_geom::strip`](#mod-cc_geom-strip) | 1 | Arc strip footings: the body of a strip (a ground beam) that follows an arc, a band between concentric arcs either side of its centerline, its ends cut where it meets other strips. |
@@ -65,6 +69,7 @@ elevations and sections, plus `WallGeom` and `BeamGeom` data used by plan views.
 | [`cc_geom::trench`](#mod-cc_geom-trench) | 6 | Trenches (`cc_core::trench`, issue #690): where they run, how wide and deep they are, and their volumes, from the pipes in them and the ground over them. |
 | [`cc_geom::wall`](#mod-cc_geom-wall) | 15 |  |
 | [`cc_geom::wall_rebar`](#mod-cc_geom-wall_rebar) | 5 | Wall reinforcement: horizontal bars (ring bars in an arc wall) and vertical bars near each face of a wall's structure, and ties between the faces. |
+| [`cc_geom::wall_sweep`](#mod-cc_geom-wall_sweep) | 1 | Sweeps on walls (`cc_core::wall_sweep`). |
 
 <a id="mod-cc_geom"></a>
 
@@ -76,14 +81,15 @@ elevations and sections, plus `WallGeom` and `BeamGeom` data used by plan views.
 
 - `pub use beam::{BeamEnd, BeamGeom}`
 - `pub use build::{ BoxPart, FRAME_COLOR, FoundationGeom, HostedPart, ModelGeometry, OpeningSymbol, WorldConnector, column_outline, component_connectors, component_parts, hosted_parts, mirror_parts, opening_parts, rect_outline, }`
-- `pub use component::{instance_errors, resolve_component, resolve_component_in, resolve_instance, resolve_pieces}`
+- `pub use component::{ instance_errors, piece_at, resolve_component, resolve_component_in, resolve_instance, resolve_pieces, }`
 - `pub use cut::{clip_polygon, face_plane_segments}`
 - `pub use mep::{SegmentGeom, TraySection, ValveGeom, segment_geom, valve_geom}`
 - `pub use mesh::{MeshPlan, mesh_plan, plan_edges, top_edges}`
 - `pub use plan_cover::PlanCover`
 - `pub use ramp::{RampGeom, RampPiece, ramp_geom}`
 - `pub use rooms::{BoundaryEdge, RoomArrangement, boundary_edges, outer_boundary, room_boundary}`
-- `pub use solid::{Face, Look, Ray, Solid, join_pieces, plane_axes}`
+- `pub use sloped_pad::SlopedPad`
+- `pub use solid::{Face, Look, Ray, SMOOTH_COS, Solid, join_pieces, plane_axes}`
 - `pub use stair::{ Flight, LandingRect, Pieces, StairGeom, StairLanding, StairStep, StepKind, add_railing, railing_length, railing_path, railing_pieces, stair_geom, }`
 - `pub use strip::StripArc`
 - `pub use wall::{Band, Column, EndPull, LayerGap, Lin, Opening, RECESS_MIN_BACK, Recess, WallGeom}`
@@ -853,7 +859,7 @@ among beams whose depths overlap.
 
 <sub>`crates/cc_geom/src/build.rs`</sub>
 
-**Items:** [`FRAME_COLOR`](#cc_geom-build-frame_color) · [`HostedPart`](#cc_geom-build-hostedpart) · [`opening_parts`](#cc_geom-build-opening_parts) · [`hosted_parts`](#cc_geom-build-hosted_parts) · [`OpeningSymbol`](#cc_geom-build-openingsymbol) · [`ModelGeometry`](#cc_geom-build-modelgeometry) · [`SolidIndex`](#cc_geom-build-solidindex) · [`FoundationGeom`](#cc_geom-build-foundationgeom) · [`BoxPart`](#cc_geom-build-boxpart) · [`column_outline`](#cc_geom-build-column_outline) · [`support_input`](#cc_geom-build-support_input) · [`rect_outline`](#cc_geom-build-rect_outline) · [`component_parts`](#cc_geom-build-component_parts) · [`WorldConnector`](#cc_geom-build-worldconnector) · [`component_connectors`](#cc_geom-build-component_connectors) · [`mirror_parts`](#cc_geom-build-mirror_parts)
+**Items:** [`FRAME_COLOR`](#cc_geom-build-frame_color) · [`HostedPart`](#cc_geom-build-hostedpart) · [`opening_parts`](#cc_geom-build-opening_parts) · [`hosted_parts`](#cc_geom-build-hosted_parts) · [`OpeningSymbol`](#cc_geom-build-openingsymbol) · [`JoinDeduction`](#cc_geom-build-joindeduction) · [`ModelGeometry`](#cc_geom-build-modelgeometry) · [`SolidIndex`](#cc_geom-build-solidindex) · [`FoundationGeom`](#cc_geom-build-foundationgeom) · [`BoxPart`](#cc_geom-build-boxpart) · [`column_outline`](#cc_geom-build-column_outline) · [`support_input`](#cc_geom-build-support_input) · [`rect_outline`](#cc_geom-build-rect_outline) · [`component_parts`](#cc_geom-build-component_parts) · [`WorldConnector`](#cc_geom-build-worldconnector) · [`component_connectors`](#cc_geom-build-component_connectors) · [`mirror_parts`](#cc_geom-build-mirror_parts) · [`SYMBOL_OFFSET`](#cc_geom-build-symbol_offset)
 
 <a id="cc_geom-build-frame_color"></a>
 
@@ -937,6 +943,26 @@ it, drawn by elevations and sections where nothing stands in front.
 - `normal: DVec3`
 - `lines: Vec<(DVec3, DVec3, cc_core::SymbolLine)>`
 
+<a id="cc_geom-build-joindeduction"></a>
+
+### struct `JoinDeduction`
+
+```rust
+pub struct JoinDeduction
+```
+
+What the elements joined to a wall take off its quantities, cubic meters.
+
+**Traits:** `Debug`, `Clone`, `Default`, `PartialEq`
+
+**Fields**
+
+- `volume: f64`
+- `layers: Vec<f64>`
+
+  The part of `volume` in each of the wall's layers, in their order.
+
+
 <a id="cc_geom-build-modelgeometry"></a>
 
 ### struct `ModelGeometry`
@@ -953,6 +979,10 @@ All derived geometry of a project.
 
 - `solids: Vec<Solid>`
 - `walls: BTreeMap<ElementId, WallGeom>`
+- `phase_walls: BTreeMap<usize, BTreeMap<ElementId, WallGeom>>`
+
+  The walls of the phases in which some have another composition than now, by phase number.
+
 - `beams: BTreeMap<ElementId, BeamGeom>`
 
   Beams with their ends framed into columns and other beams.
@@ -1000,10 +1030,14 @@ All derived geometry of a project.
 
   Ridge and hip lines of pitched roofs, in plan.
 
-- `join_deductions: BTreeMap<ElementId, f64>`
+- `join_deductions: BTreeMap<ElementId, JoinDeduction>`
 
   Volume a joined wall shares with the elements that cut it, taken
   off its quantity (a wall's body stays whole; see `Self::volume`).
+
+- `wall_sweeps: BTreeMap<ElementId, crate::wall_sweep::WallSweepGeom>`
+
+  Sweeps on walls: moldings and reveals (see `crate::wall_sweep`).
 
 - `components: BTreeMap<ElementId, Vec<cc_core::component::ComponentPart>>`
 
@@ -1024,6 +1058,10 @@ All derived geometry of a project.
 - `roof_framing: BTreeMap<ElementId, crate::roof_framing::RoofFramingGeom>`
 
   Roofs: their framing members and covering figures.
+
+- `member_finishes: BTreeMap<ElementId, crate::member_finish::MemberFinishGeom>`
+
+  The layers of the finishes on columns and beams (see `crate::member_finish`).
 
 - `roof_joins: BTreeMap<ElementId, crate::roof_join::RoofJoinGeom>`
 
@@ -1056,6 +1094,11 @@ All derived geometry of a project.
   Where each element's solids are in `solids`, made at the end of a
   build (see `SolidIndex`).
 
+- `component_memo: crate::component_memo::ComponentMemo`
+
+  What the placed components were made from, so the next build keeps
+  those that did not change (see `crate::component_memo`).
+
 - `links: Vec<crate::link::LinkedModel>`
 
   The linked models the engine read for the project (see
@@ -1070,6 +1113,16 @@ All derived geometry of a project.
   it: the main model plus the primary (or active) option of each set,
   so elements of other options neither join nor bound rooms (see
   `cc_core::design_option`).
+
+- `pub fn rebuild(project: &Project, previous: ModelGeometry) -> Self`
+
+  `ModelGeometry::build` after an edit: the components that did not
+  change are taken from `previous`, the geometry before it.
+
+- `pub(crate) fn closed_meshes(&self, id: ElementId) -> Vec<Vec<Vec<DVec3>>>`
+
+  The closed meshes of an element's body, one per solid. A wall's solid
+  leaves its joints open, so it is rebuilt with both ends capped.
 
 - `pub fn shared_volume(&self, a: ElementId, b: ElementId) -> f64`
 
@@ -1108,7 +1161,7 @@ All derived geometry of a project.
   Geometry of the model as a view of phase number `phase` shows it:
   only the elements standing in it or built in it, so doors of later
   phases do not open existing walls and walls join only with walls of
-  the phase. Rooms of earlier phases keep their boundaries from `full`
+  the phase, each of the composition it has then. Rooms of earlier phases keep their boundaries from `full`
   (the geometry of the whole model).
 
 - `pub fn build_view(project: &Project, phase: Option<usize>, options: &std::collections::BTreeSet<cc_core::OptionId>, full: &ModelGeometry) -> Self`
@@ -1135,6 +1188,12 @@ All derived geometry of a project.
 
   The plan segment of an element's vertical faces nearest to `p` (see `Self::plan_edges`).
 
+- `pub fn wall_layer_volumes(&self, id: ElementId) -> Vec<f64>`
+
+  The net volume of each layer of the wall `id` (in the order of its
+  layers), less what the elements joined to it take: they add up to
+  `Self::volume`. Empty for other elements.
+
 - `pub fn volume(&self, id: ElementId) -> f64`
 
   Volume of an element's main body (frames/glass excluded for openings).
@@ -1160,6 +1219,11 @@ All derived geometry of a project.
 
   The solids of the visible linked models, placed in the host.
 
+- `pub(crate) fn build_member_finishes(&mut self, project: &Project)` *(in `cc_geom::member_finish`)*
+
+  The finishes on the sides of columns, then of beams, as secondary
+  solids (after the joins, which change the bodies).
+
 - `pub(crate) fn build_mep(&mut self, project: &Project)` *(in `cc_geom::mep`)*
 - `pub fn pipe_cut_length(&self, id: ElementId) -> Option<f64>` *(in `cc_geom::mep`)*
 
@@ -1169,6 +1233,15 @@ All derived geometry of a project.
 - `pub(crate) fn build_trenches(&mut self, project: &Project)` *(in `cc_geom::trench`)*
 
   The trenches, after the terrains and their pads.
+
+- `pub(crate) fn build_wall_sweeps(&mut self, project: &Project)` *(in `cc_geom::wall_sweep`)*
+
+  The sweeps on walls, and the reveals cut out of their walls.
+
+- `pub(crate) fn deduct_from_wall(&mut self, wall: ElementId, body: &[Vec<DVec3>], cutters: &[Vec<Vec<DVec3>>]) -> f64` *(in `cc_geom::wall_sweep`)*
+
+  Take what `cutters` share with `body`, the closed body of wall
+  `wall`, off the wall's volume and its layers'. Returns how much.
 
 
 <a id="cc_geom-build-solidindex"></a>
@@ -1187,6 +1260,14 @@ together by hand (or changed after the build) is scanned instead.
 **Traits:** `Debug`, `Clone`, `Default`
 
 *Some fields are private.*
+
+**Methods**
+
+- `pub(crate) fn new(solids: &[Solid]) -> Self`
+- `pub(crate) fn get(&self, solids: &[Solid], id: ElementId) -> Option<&[usize]>`
+
+  The positions of `id`'s solids, or `None` when the index does not fit `solids`.
+
 
 <a id="cc_geom-build-foundationgeom"></a>
 
@@ -1232,6 +1313,10 @@ A foundation's body: a vertical prism.
 
   A pile cap's frame, plan and piles (`None` for other foundations).
 
+- `sloped: Option<crate::SlopedPad>`
+
+  A pad's body when its top slopes (`None` for a flat one and other foundations).
+
 
 **Methods**
 
@@ -1248,6 +1333,11 @@ A foundation's body: a vertical prism.
 - `pub fn volume(&self) -> f64`
 
   Volume, exact for arc strips, haunched strips and slabs drawn with curves.
+
+- `pub fn cut_region(&self, z: f64) -> Option<Vec<DVec2>>` *(in `cc_geom::sloped_pad`)*
+
+  The plan region cut at the elevation `z` between its bottom and top
+  (a ring pile cap's with its hole keyed in).
 
 
 <a id="cc_geom-build-boxpart"></a>
@@ -1372,6 +1462,16 @@ pub fn mirror_parts(parts: Vec<cc_core::component::ComponentPart>) -> Vec<cc_cor
 Pieces in a component's frame flipped across its X axis (y negated), the
 outlines and faces walked the other way so they keep their orientation.
 
+<a id="cc_geom-build-symbol_offset"></a>
+
+### const `SYMBOL_OFFSET`
+
+```rust
+pub(crate) const SYMBOL_OFFSET: f64
+```
+
+How far off the wall's face a window's elevation symbol stands, meters.
+
 <a id="mod-cc_geom-buried"></a>
 
 ## `cc_geom::buried`
@@ -1441,7 +1541,7 @@ stirrups, the bottom and top bars inside both, and their ends turn up
 face less the cover. The bottom bars lie on the piles' heads: the lowest
 bar is the embedment (at least the cover) above the cap's bottom.
 
-**Items:** [`CapInput`](#cc_geom-cap_rebar-capinput) · [`is_beam_like`](#cc_geom-cap_rebar-is_beam_like) · [`cap_bars`](#cc_geom-cap_rebar-cap_bars) · [`room_problem`](#cc_geom-cap_rebar-room_problem)
+**Items:** [`CapInput`](#cc_geom-cap_rebar-capinput) · [`is_beam_like`](#cc_geom-cap_rebar-is_beam_like) · [`spliced`](#cc_geom-cap_rebar-spliced) · [`cap_bars`](#cc_geom-cap_rebar-cap_bars) · [`room_problem`](#cc_geom-cap_rebar-room_problem)
 
 <a id="cc_geom-cap_rebar-capinput"></a>
 
@@ -1492,6 +1592,17 @@ pub(crate) fn is_beam_like(layout: PileLayout, piles: usize) -> bool
 
 Whether a cap of `layout` with `piles` piles is a beam over a line of
 piles (two, or a line), whose stirrups are laid out.
+
+<a id="cc_geom-cap_rebar-spliced"></a>
+
+### fn `spliced`
+
+```rust
+pub(crate) fn spliced(r: &Rebar, lines: Vec<Vec<DVec3>>) -> Vec<Bar>
+```
+
+Bars along the polylines `lines` (each its developed bar, legs and run),
+cut by the set's splices where longer than the stock.
 
 <a id="cc_geom-cap_rebar-cap_bars"></a>
 
@@ -1564,7 +1675,7 @@ parameter values, and the void pieces cut out of the solid pieces they
 overlap. Script pieces run through the process's shared script cache
 (`cc_script::shared`).
 
-**Items:** [`resolve_component`](#cc_geom-component-resolve_component) · [`resolve_component_in`](#cc_geom-component-resolve_component_in) · [`resolve_pieces`](#cc_geom-component-resolve_pieces) · [`resolve_instance`](#cc_geom-component-resolve_instance) · [`instance_errors`](#cc_geom-component-instance_errors) · [`faces_of`](#cc_geom-component-faces_of)
+**Items:** [`resolve_component`](#cc_geom-component-resolve_component) · [`resolve_component_in`](#cc_geom-component-resolve_component_in) · [`resolve_pieces`](#cc_geom-component-resolve_pieces) · [`resolve_instance`](#cc_geom-component-resolve_instance) · [`instance_errors`](#cc_geom-component-instance_errors) · [`piece_at`](#cc_geom-component-piece_at) · [`faces_of`](#cc_geom-component-faces_of)
 
 <a id="cc_geom-component-resolve_component"></a>
 
@@ -1621,6 +1732,19 @@ pub fn instance_errors(ty: &ElementType, def: &ComponentDef, element: &cc_core::
 
 The errors of a placed component's pieces (a failing script's among them).
 
+<a id="cc_geom-component-piece_at"></a>
+
+### fn `piece_at`
+
+```rust
+pub fn piece_at(project: &cc_core::Project, element: &cc_core::Element, ray: crate::Ray, reach: f64) -> Option<usize>
+```
+
+The piece (its index in the definition) of placed component `element`
+that `ray` meets first, or, when it meets none, the one whose edge passes
+nearest to it, within `reach` (a door's swing, drawn in plans only, or a
+click beside a line).
+
 <a id="cc_geom-component-faces_of"></a>
 
 ### fn `faces_of`
@@ -1630,6 +1754,85 @@ pub fn faces_of(part: &ComponentPart) -> Vec<Vec<DVec3>>
 ```
 
 The closed faces of a piece (a prism's are built from its footprint).
+
+<a id="mod-cc_geom-component_memo"></a>
+
+## `cc_geom::component_memo`
+
+<sub>`crates/cc_geom/src/component_memo.rs`</sub>
+
+Placed components kept from one build of the geometry to the next
+(#829, #841). Working out the pieces of a detailed component (thousands
+of faces) and joining them costs far more than the rest of a small
+model, and nearly every edit leaves all but one of them as they were: a
+build takes from the geometry before it those whose type, place and
+values did not change.
+
+**Items:** [`ComponentMemo`](#cc_geom-component_memo-componentmemo) · [`Prior`](#cc_geom-component_memo-prior)
+
+<a id="cc_geom-component_memo-componentmemo"></a>
+
+### struct `ComponentMemo`
+
+```rust
+pub struct ComponentMemo
+```
+
+What the components of a geometry were made from.
+
+**Traits:** `Debug`, `Clone`, `Default`
+
+*Some fields are private.*
+
+**Methods**
+
+- `pub(crate) fn new(project: &Project) -> Self`
+- `pub(crate) fn note(&mut self, project: &Project, ty: &ElementType, element: &Element, component: &Component)`
+
+  Note that `element` was built as `component`. A script decides its
+  pieces as it runs, so components with one are always built again.
+
+- `pub(crate) fn forget_changed(&mut self, project: &Project)`
+
+  Forget the components whose solids were changed after they were
+  built: cut by a join or painted.
+
+- `pub fn stamp(&self, id: ElementId) -> Option<u64>`
+
+  A number that stands for the solids of component `id` as they are
+  now: as long as it stays, so do they. `None` for a component that is
+  not kept between builds.
+
+
+<a id="cc_geom-component_memo-prior"></a>
+
+### struct `Prior`
+
+```rust
+pub(crate) struct Prior
+```
+
+The components of an earlier geometry, to take those that did not change.
+
+**Traits:** `Default`
+
+*Some fields are private.*
+
+**Methods**
+
+- `pub(crate) fn taken(previous: crate::ModelGeometry, project: &Project) -> Self`
+
+  Those of `previous`, which the new geometry replaces.
+
+- `pub(crate) fn copied(other: &crate::ModelGeometry, project: &Project) -> Self`
+
+  Copies of those of `other`, which stays.
+
+- `pub(crate) fn take(&mut self, id: ElementId, memo: &mut ComponentMemo) -> Option<(Vec<ComponentPart>, Vec<Solid>)>`
+
+  The pieces and solids of component `id` when they are still right,
+  noted in `memo` for the next build.
+
 
 <a id="mod-cc_geom-connection"></a>
 
@@ -1951,7 +2154,7 @@ are walked with explicit stacks, so deep trees cannot overflow the call
 stack; operations whose fragments would exceed a budget give up and
 return `None`, leaving the caller with the uncut solid.
 
-**Items:** [`subtract`](#cc_geom-csg-subtract) · [`intersect`](#cc_geom-csg-intersect) · [`bounds_overlap`](#cc_geom-csg-bounds_overlap)
+**Items:** [`subtract`](#cc_geom-csg-subtract) · [`intersect`](#cc_geom-csg-intersect) · [`outside`](#cc_geom-csg-outside) · [`inside`](#cc_geom-csg-inside) · [`bounds_overlap`](#cc_geom-csg-bounds_overlap)
 
 <a id="cc_geom-csg-subtract"></a>
 
@@ -1972,6 +2175,29 @@ pub fn intersect(a: &[Vec<DVec3>], b: &[Vec<DVec3>]) -> Option<Vec<Vec<DVec3>>>
 ```
 
 The common part of `a` and `b`, or `None` past the budget.
+
+<a id="cc_geom-csg-outside"></a>
+
+### fn `outside`
+
+```rust
+pub fn outside(faces: &[Vec<DVec3>], solid: &[Vec<DVec3>]) -> Option<Vec<Vec<DVec3>>>
+```
+
+The parts of the polygons `faces` outside the closed solid `solid`, or
+`None` past the budget. A face lying on the solid's own with the same
+facing is outside.
+
+<a id="cc_geom-csg-inside"></a>
+
+### fn `inside`
+
+```rust
+pub fn inside(faces: &[Vec<DVec3>], solid: &[Vec<DVec3>]) -> Option<Vec<Vec<DVec3>>>
+```
+
+The parts of the polygons `faces` inside the closed solid `solid`, or
+`None` past the budget.
 
 <a id="cc_geom-csg-bounds_overlap"></a>
 
@@ -2392,13 +2618,19 @@ series (`CatalogFitting`):
   coupling, reducer or cross by its sizes.
 - **Composite:** a reducing tee that is not sold is a tee plus reducers on
   the branch, a tee whose run ends differ gets reducers on the smaller
-  end, and a reducer that skips sizes is a chain of reducers (at most
+  end, one whose branch is larger than its run is the equal tee of the
+  branch's size with reducers on both ends of the run, and a reducer that skips sizes is a chain of reducers (at most
   `MAX_CHAIN` on one branch). Each piece is its own row.
 - **Between series:** where pipes of two or more series meet, the fitting
   is of the one with a `cc_core::Transition` to each of the others (the
   one with the largest pipe when several have), sized by the sizes the
   transitions join, and an adapter ends each branch of another series;
   two pipes in line of joined sizes take the adapter alone.
+- **Saddle:** a branch square to a pipe that passes whole takes a saddle
+  (a collar on the drilled pipe) when the pipe's series sells one and the
+  branch is small enough (`PipeSeries::saddle_ratio`), asks for it
+  (`cc_core::Outlet`) or has no tee; reducers and an adapter may follow
+  its outlet.
 - **Missing:** no row fits (a 60° elbow, a size the series lacks…), with a
   `MissingReason`.
 The pieces carry their bodies (a cylinder per branch from the center to
@@ -2679,6 +2911,10 @@ A fitting's catalog match.
   Per branch of the fitting: the distance from its center to where the
   branch's pipe ends (0 when missing).
 
+- `saddle: bool`
+
+  The branch leaves a saddle: the pipe it is on is drilled, not cut.
+
 
 **Methods**
 
@@ -2751,12 +2987,12 @@ series. None when a run is not a pipe of a series.
 
 <sub>`crates/cc_geom/src/hydraulics.rs`</sub>
 
-Steady flow in a branched pressure network (issue #689): the flow in
-each pipe from what its outlets take, the head lost in it by friction
+Steady flow in a pressure network, branched or with loops (issue #689):
+the flow in each pipe from what its outlets take, the head lost in it by friction
 and at its fittings and valves, and the pressure left at every node.
 SI units throughout: m³/s, meters of water column, Pa.
 
-**Items:** [`DENSITY`](#cc_geom-hydraulics-density) · [`VISCOSITY`](#cc_geom-hydraulics-viscosity) · [`GRAVITY`](#cc_geom-hydraulics-gravity) · [`Friction`](#cc_geom-hydraulics-friction) · [`hazen_c`](#cc_geom-hydraulics-hazen_c) · [`roughness`](#cc_geom-hydraulics-roughness) · [`speed`](#cc_geom-hydraulics-speed) · [`friction_slope`](#cc_geom-hydraulics-friction_slope) · [`Emitters`](#cc_geom-hydraulics-emitters) · [`Demand`](#cc_geom-hydraulics-demand) · [`PipeFlow`](#cc_geom-hydraulics-pipeflow) · [`Hydraulics`](#cc_geom-hydraulics-hydraulics) · [`HydraulicError`](#cc_geom-hydraulics-hydraulicerror) · [`bore`](#cc_geom-hydraulics-bore) · [`solve`](#cc_geom-hydraulics-solve)
+**Items:** [`DENSITY`](#cc_geom-hydraulics-density) · [`VISCOSITY`](#cc_geom-hydraulics-viscosity) · [`GRAVITY`](#cc_geom-hydraulics-gravity) · [`MAX_LOOPS`](#cc_geom-hydraulics-max_loops) · [`Friction`](#cc_geom-hydraulics-friction) · [`hazen_c`](#cc_geom-hydraulics-hazen_c) · [`roughness`](#cc_geom-hydraulics-roughness) · [`speed`](#cc_geom-hydraulics-speed) · [`friction_slope`](#cc_geom-hydraulics-friction_slope) · [`Emitters`](#cc_geom-hydraulics-emitters) · [`Demand`](#cc_geom-hydraulics-demand) · [`PipeFlow`](#cc_geom-hydraulics-pipeflow) · [`Hydraulics`](#cc_geom-hydraulics-hydraulics) · [`HydraulicError`](#cc_geom-hydraulics-hydraulicerror) · [`bore`](#cc_geom-hydraulics-bore) · [`solve`](#cc_geom-hydraulics-solve)
 
 <a id="cc_geom-hydraulics-density"></a>
 
@@ -2783,6 +3019,16 @@ pub const VISCOSITY: f64
 ```rust
 pub const GRAVITY: f64
 ```
+
+<a id="cc_geom-hydraulics-max_loops"></a>
+
+### const `MAX_LOOPS`
+
+```rust
+pub const MAX_LOOPS: usize
+```
+
+Most loops worked out.
 
 <a id="cc_geom-hydraulics-friction"></a>
 
@@ -2898,6 +3144,10 @@ What the network is worked out with.
 
   Count the losses at fittings and valves.
 
+- `bores: BTreeMap<ElementId, f64>`
+
+  Inside diameters to work with instead of the pipes' own, meters.
+
 
 <a id="cc_geom-hydraulics-pipeflow"></a>
 
@@ -2920,7 +3170,8 @@ One pipe (a piece between two nodes), in the direction of the flow.
 - `inside: f64`
 - `flow: f64`
 
-  Flow coming in, m³/s (what emitters along it take is in it).
+  Flow coming in, m³/s (what emitters along it take is in it; the
+  greater one when they are fed from both ends).
 
 - `speed: f64`
 - `friction: f64`
@@ -2962,9 +3213,13 @@ pub enum HydraulicError
 
 **Variants**
 
-- `Loop(usize)`
+- `Loops(usize)`
 
-  The network closes on itself at this node: its flows are not set by the outlets alone.
+  More than `MAX_LOOPS` loops.
+
+- `Unsettled`
+
+  The flows around the loops did not settle.
 
 - `Unreached(usize)`
 
@@ -2989,7 +3244,8 @@ The inside diameter and the material of pipe `run`.
 pub fn solve(project: &Project, net: &MepNetwork, demand: &Demand) -> Result<Hydraulics, HydraulicError>
 ```
 
-Work out the network from `demand.source`.
+Work out the network from `demand.source`. Around each loop the flows
+share out so that the head lost is the same either way.
 
 <a id="mod-cc_geom-level_mark"></a>
 
@@ -3225,7 +3481,7 @@ Linked models (see `cc_core::link`) as the views of the host take them:
 the linked project and its geometry, read by the engine and attached to
 the host's `ModelGeometry::links`, with where the link places them.
 
-**Items:** [`LINKED_ELEMENT`](#cc_geom-link-linked_element) · [`LinkedModel`](#cc_geom-link-linkedmodel)
+**Items:** [`LINKED_ELEMENT`](#cc_geom-link-linked_element) · [`linked_id`](#cc_geom-link-linked_id) · [`is_linked`](#cc_geom-link-is_linked) · [`linked_of`](#cc_geom-link-linked_of) · [`LinkedModel`](#cc_geom-link-linkedmodel)
 
 <a id="cc_geom-link-linked_element"></a>
 
@@ -3235,9 +3491,42 @@ the host's `ModelGeometry::links`, with where the link places them.
 pub const LINKED_ELEMENT: ElementId
 ```
 
-The element the solids of linked models carry in the host: none of the
-host's elements has it, so they draw in their own colors and cannot be
-picked, selected or changed.
+The element a linked model's solids carry in the host when its own id
+does not fit in `linked_id`.
+
+<a id="cc_geom-link-linked_id"></a>
+
+### fn `linked_id`
+
+```rust
+pub fn linked_id(index: usize, id: ElementId) -> ElementId
+```
+
+The id element `id` of the linked model at `index` in
+`ModelGeometry::links` goes by in the host while a view is drawn: none
+of the host's elements has it, so it cannot be picked, selected or
+changed, and `linked_of` tells what it stands for.
+
+<a id="cc_geom-link-is_linked"></a>
+
+### fn `is_linked`
+
+```rust
+pub fn is_linked(id: ElementId) -> bool
+```
+
+Whether `id` stands for an element of a linked model (see `linked_id`).
+
+<a id="cc_geom-link-linked_of"></a>
+
+### fn `linked_of`
+
+```rust
+pub fn linked_of(id: ElementId) -> Option<(usize, ElementId)>
+```
+
+The place of the linked model in `ModelGeometry::links` and the element
+of it that `id` stands for (see `linked_id`).
 
 <a id="cc_geom-link-linkedmodel"></a>
 
@@ -3262,10 +3551,11 @@ A linked model read from its file.
 
 **Methods**
 
-- `pub fn host_solids(&self) -> impl Iterator<Item = Solid> + '_`
+- `pub fn host_solids(&self, index: usize) -> impl Iterator<Item = Solid> + '_`
 
-  The linked model's solids placed in the host, carrying
-  `LINKED_ELEMENT` (their category, colors and materials kept).
+  The linked model's solids placed in the host, carrying the
+  `linked_id` of their elements, the model being at `index` of the
+  host's links (their category, colors and materials kept).
 
 
 <a id="mod-cc_geom-mass"></a>
@@ -3346,6 +3636,77 @@ pub fn face_outline(m: &Mass, g: &MassGeom, face: cc_core::mass::MassFace) -> Op
 ```
 
 The outline of a face of `m` in the world, and its outward normal.
+
+<a id="mod-cc_geom-member_finish"></a>
+
+## `cc_geom::member_finish`
+
+<sub>`crates/cc_geom/src/member_finish.rs`</sub>
+
+The layers of the finishes on the sides of columns and beams (see
+`cc_core::member_finish`). Each layer runs along the sides of the section
+with the same finish, mitered where two sides meet, over the length of the
+member; it then loses what other bodies (slabs, walls, other members and
+the finishes laid before it) take. The layers are secondary solids of the
+member: drawn and cut, but out of its volume, joins and exported body.
+
+**Items:** [`FinishPart`](#cc_geom-member_finish-finishpart) · [`MemberFinishGeom`](#cc_geom-member_finish-memberfinishgeom)
+
+<a id="cc_geom-member_finish-finishpart"></a>
+
+### struct `FinishPart`
+
+```rust
+pub struct FinishPart
+```
+
+A layer of a finish on a run of sides of a member.
+
+**Traits:** `Debug`, `Clone`
+
+**Fields**
+
+- `finish: FinishId`
+- `layer: usize`
+
+  Its place among the finish's layers, from the body out.
+
+- `sides: Vec<MemberSide>`
+- `material: String`
+
+  The layer's material, else the finish's (may be empty).
+
+- `thickness: f64`
+- `area: f64`
+
+  Area of the body it covers, square meters (less the part others take).
+
+- `volume: f64`
+- `solid: Solid`
+
+<a id="cc_geom-member_finish-memberfinishgeom"></a>
+
+### struct `MemberFinishGeom`
+
+```rust
+pub struct MemberFinishGeom
+```
+
+The finish layers of one member.
+
+**Traits:** `Debug`, `Clone`, `Default`
+
+**Fields**
+
+- `parts: Vec<FinishPart>`
+
+**Methods**
+
+- `pub fn area(&self) -> f64`
+
+  Area finished: that of each finish's first layer.
+
+- `pub fn volume(&self) -> f64`
 
 <a id="mod-cc_geom-mep"></a>
 
@@ -4103,6 +4464,130 @@ pub fn mesh_boundary(triangles: &[[DVec3; 3]]) -> Option<Vec<DVec3>>
 The boundary of `triangles` (their unshared edges) as one loop,
 counter-clockwise, or `None` when they do not make exactly one.
 
+<a id="mod-cc_geom-pad_rebar"></a>
+
+## `cc_geom::pad_rebar`
+
+<sub>`crates/cc_geom/src/pad_rebar.rs`</sub>
+
+Pad footing reinforcement: the mesh bars of a pad's bottom and top, one
+way each, with their ends turned up or down the sides, and the starters
+(dowels) of the columns that stand on it. They are laid out from the pad
+when the geometry is built, so they follow its type and its place.
+The first direction runs along the pad's width, outermost, and the bars
+`across` it lie inside them. A bar runs from cover to cover, its legs on
+that line, as a beam's hooks do, and the first and last bars of the other
+direction stand inside those legs. Under a sloped top, top bars follow the
+slopes and the legs of bottom bars stop at the cover below them.
+
+**Items:** [`Pad`](#cc_geom-pad_rebar-pad) · [`PadLayers`](#cc_geom-pad_rebar-padlayers) · [`Starter`](#cc_geom-pad_rebar-starter) · [`pad_bars`](#cc_geom-pad_rebar-pad_bars) · [`columns_on`](#cc_geom-pad_rebar-columns_on) · [`room_problem`](#cc_geom-pad_rebar-room_problem)
+
+<a id="cc_geom-pad_rebar-pad"></a>
+
+### struct `Pad`
+
+```rust
+pub(crate) struct Pad
+```
+
+A pad footing as its bars see it.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`
+
+**Fields**
+
+- `z: (f64, f64)`
+
+  Elevations of its bottom and its top.
+
+
+*Some fields are private.*
+
+**Methods**
+
+- `pub fn of(project: &Project, e: &Element) -> Option<Pad>`
+
+  The pad footing `e`; `None` for other elements and for pile caps.
+
+
+<a id="cc_geom-pad_rebar-padlayers"></a>
+
+### struct `PadLayers`
+
+```rust
+pub(crate) struct PadLayers
+```
+
+The bars of a pad's other sets that a set stands on or inside.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `Default`, `PartialEq`
+
+**Fields**
+
+- `first: f64`
+
+  The thickest bar of the first direction in the set's own layer.
+
+- `legs: f64`
+
+  The thickest bar with bent ends of the other direction in that layer.
+
+- `mesh: f64`
+
+  How high the bottom mesh reaches above the pad's bottom (0: none).
+
+
+<a id="cc_geom-pad_rebar-starter"></a>
+
+### struct `Starter`
+
+```rust
+pub(crate) struct Starter
+```
+
+A column's bar to start: where it stands, the way out of the column, and
+the elevation of the column's base.
+
+**Traits:** `Debug`, `Clone`, `Copy`, `PartialEq`
+
+**Fields**
+
+- `at: DVec2`
+- `out: DVec2`
+- `base: f64`
+
+<a id="cc_geom-pad_rebar-pad_bars"></a>
+
+### fn `pad_bars`
+
+```rust
+pub(crate) fn pad_bars(pad: &Pad, r: &Rebar, d: f64, layers: PadLayers, starters: &[Starter]) -> Vec<Bar>
+```
+
+The bars of the set `r` (bars `d` thick) in `pad`.
+
+<a id="cc_geom-pad_rebar-columns_on"></a>
+
+### fn `columns_on`
+
+```rust
+pub fn columns_on(project: &Project, e: &Element) -> Vec<ElementId>
+```
+
+The columns that stand on the pad footing `e`: their axis within it and
+their base at its top (or in it). None for other elements.
+
+<a id="cc_geom-pad_rebar-room_problem"></a>
+
+### fn `room_problem`
+
+```rust
+pub fn room_problem(project: &Project, e: &Element, cover: f64) -> Option<&'static str>
+```
+
+Why the pad footing `e` has no room for bars `cover` inside its faces
+(`None` when it has room for bars of up to 2 cm both ways).
+
 <a id="mod-cc_geom-paint"></a>
 
 ## `cc_geom::paint`
@@ -4722,7 +5207,7 @@ square to the path (radial) at stations every `ARC_STEP`, the sides
 between them flat facets marked smooth where the surface they make is
 curved; the volume of such a sweep is exact (`exact_volume`).
 
-**Items:** [`sweep_profile`](#cc_geom-profile_sweep-sweep_profile) · [`SweepMesh`](#cc_geom-profile_sweep-sweepmesh) · [`sweep_faces`](#cc_geom-profile_sweep-sweep_faces) · [`sweep_mesh`](#cc_geom-profile_sweep-sweep_mesh) · [`exact_volume`](#cc_geom-profile_sweep-exact_volume)
+**Items:** [`sweep_profile`](#cc_geom-profile_sweep-sweep_profile) · [`SweepMesh`](#cc_geom-profile_sweep-sweepmesh) · [`sweep_faces`](#cc_geom-profile_sweep-sweep_faces) · [`sweep_mesh`](#cc_geom-profile_sweep-sweep_mesh) · [`Meets`](#cc_geom-profile_sweep-meets) · [`mitered_mesh`](#cc_geom-profile_sweep-mitered_mesh) · [`mesh_along`](#cc_geom-profile_sweep-mesh_along) · [`exact_volume`](#cc_geom-profile_sweep-exact_volume)
 
 <a id="cc_geom-profile_sweep-sweep_profile"></a>
 
@@ -4772,6 +5257,37 @@ pub fn sweep_mesh(project: &Project, element: &Element, sweep: &Sweep) -> Option
 
 The faces of a sweep with the facets of its curved surfaces marked, or
 `None` when its path or profile cannot make one.
+
+<a id="cc_geom-profile_sweep-meets"></a>
+
+### type alias `Meets`
+
+```rust
+pub(crate) type Meets = (Option<DVec2>, Option<DVec2>)
+```
+
+The directions the sweeps an open one meets arrive at its start and leave its end in.
+
+<a id="cc_geom-profile_sweep-mitered_mesh"></a>
+
+### fn `mitered_mesh`
+
+```rust
+pub(crate) fn mitered_mesh(project: &Project, element: &Element, sweep: &Sweep, z: f64, meets: Meets) -> Option<SweepMesh>
+```
+
+The solid of `element`'s profile along the open path of `sweep` at height
+`z`, its ends mitered with the sweeps they meet.
+
+<a id="cc_geom-profile_sweep-mesh_along"></a>
+
+### fn `mesh_along`
+
+```rust
+pub(crate) fn mesh_along(sweep: &Sweep, z: f64, profile: &[DVec2], meets: Meets) -> Option<SweepMesh>
+```
+
+The solid of `profile` (any way round, as placed by no flip) along the open path of `sweep`.
 
 <a id="cc_geom-profile_sweep-exact_volume"></a>
 
@@ -4918,7 +5434,8 @@ spaced evenly and centered along the host. Along an arc beam the bars
 follow the arc, each at its own radius, and the stirrups are radial. Top
 and bottom bars that do not fit side by side go in further layers, side
 bars run between them, and bars longer than the stock length are spliced.
-A beam's stirrups may have more than two legs (closed loops inside the
+Sets of a beam on one face share it (`set_lines`), and each may cover
+only a stretch of the beam. A beam's stirrups may have more than two legs (closed loops inside the
 outer one), and single-leg ties hold a bottom bar to the top one above it.
 Anchored bars of a beam run on into the columns and pile caps its ends
 frame into, bending down or up where the straight length does not fit,
@@ -4929,7 +5446,7 @@ its ties follow the section's outline, cross-ties link the bars between
 the corners to the bars opposite, and the vertical bars may be cut in
 lifts that lap.
 
-**Items:** [`STEEL_DENSITY`](#cc_geom-rebar-steel_density) · [`MAX_BARS`](#cc_geom-rebar-max_bars) · [`Bar`](#cc_geom-rebar-bar) · [`Helix`](#cc_geom-rebar-helix) · [`LoopHooks`](#cc_geom-rebar-loophooks) · [`EndHooks`](#cc_geom-rebar-endhooks) · [`RebarGeom`](#cc_geom-rebar-rebargeom) · [`stations`](#cc_geom-rebar-stations) · [`build_rebar`](#cc_geom-rebar-build_rebar) · [`lap_of`](#cc_geom-rebar-lap_of) · [`run_past`](#cc_geom-rebar-run_past) · [`side_heights`](#cc_geom-rebar-side_heights) · [`beam_bottom_bars`](#cc_geom-rebar-beam_bottom_bars) · [`column_faces`](#cc_geom-rebar-column_faces) · [`column_face_names`](#cc_geom-rebar-column_face_names) · [`from_convex_corner`](#cc_geom-rebar-from_convex_corner)
+**Items:** [`STEEL_DENSITY`](#cc_geom-rebar-steel_density) · [`MAX_BARS`](#cc_geom-rebar-max_bars) · [`Bar`](#cc_geom-rebar-bar) · [`Helix`](#cc_geom-rebar-helix) · [`LoopHooks`](#cc_geom-rebar-loophooks) · [`EndHooks`](#cc_geom-rebar-endhooks) · [`RebarGeom`](#cc_geom-rebar-rebargeom) · [`stations`](#cc_geom-rebar-stations) · [`build_rebar`](#cc_geom-rebar-build_rebar) · [`lap_of`](#cc_geom-rebar-lap_of) · [`carrying_on`](#cc_geom-rebar-carrying_on) · [`run_past`](#cc_geom-rebar-run_past) · [`unanchored_ends`](#cc_geom-rebar-unanchored_ends) · [`side_heights`](#cc_geom-rebar-side_heights) · [`beam_bottom_bars`](#cc_geom-rebar-beam_bottom_bars) · [`column_faces`](#cc_geom-rebar-column_faces) · [`column_face_names`](#cc_geom-rebar-column_face_names) · [`from_convex_corner`](#cc_geom-rebar-from_convex_corner)
 
 <a id="cc_geom-rebar-steel_density"></a>
 
@@ -5181,6 +5698,17 @@ pub(crate) fn lap_of(r: &Rebar, d: f64) -> f64
 
 The lap of the set `r` of bars `d` thick: its splices', else 40 diameters.
 
+<a id="cc_geom-rebar-carrying_on"></a>
+
+### fn `carrying_on`
+
+```rust
+pub fn carrying_on(geom: &crate::ModelGeometry, host: ElementId) -> [bool; 2]
+```
+
+Whether another beam carries on in line past the start and the end of the
+beam `host`, so that its bars may run on into it (`Rebar::start`).
+
 <a id="cc_geom-rebar-run_past"></a>
 
 ### fn `run_past`
@@ -5193,6 +5721,18 @@ The stretch of the axis a bar along its host covers: `inside` is the
 stretch the `cover` clear of both end faces, and where the bar runs
 `past` an end (a length on its own line, `scale` times the axis's) it
 starts that far beyond the face instead.
+
+<a id="cc_geom-rebar-unanchored_ends"></a>
+
+### fn `unanchored_ends`
+
+```rust
+pub fn unanchored_ends(project: &Project, geom: &crate::ModelGeometry, set: ElementId) -> [bool; 2]
+```
+
+The ends (start, end) of its beam that no bar of the anchored set `set`
+runs past: it frames into nothing there, or into what leaves the bars no
+room. Both false for a set that is not anchored.
 
 <a id="cc_geom-rebar-side_heights"></a>
 
@@ -5470,11 +6010,12 @@ The framing of one roof and the figures of its covering.
 ### fn `roof_framing`
 
 ```rust
-pub fn roof_framing(roof: &Solid, framing: &RoofFraming, covering: Option<TileKind>) -> RoofFramingGeom
+pub fn roof_framing(roof: &Solid, framing: &RoofFraming, covering: Option<TileKind>, outline: &[DVec2]) -> RoofFramingGeom
 ```
 
 The framing under a roof's body `roof` (its solid) for `framing` and
-`covering`.
+`covering`; `outline` is the roof's in plan, without its overhangs (where
+trusses on the walls bear).
 
 <a id="mod-cc_geom-roof_join"></a>
 
@@ -6328,8 +6869,8 @@ The cap solids of every solid of `geom` the box cuts, `inset` inside it
 pub fn clip_geometry(geom: &ModelGeometry, b: &SectionBox) -> ModelGeometry
 ```
 
-The geometry with every solid cut by the box (solids wholly outside it
-left out); the rest of the geometry is kept as it is.
+The geometry with every solid and every reinforcing bar cut by the box
+(those wholly outside it left out); the rest is kept as it is.
 
 <a id="cc_geom-section_box-shown"></a>
 
@@ -6920,6 +7461,60 @@ pub(crate) fn slab_bars(slab: &Slab, r: &Rebar, d: f64, other: f64) -> Vec<Bar>
 The bars of the set `r` (bars `d` thick) in `slab`; `other` is the
 largest bar of the other sets of its layer, which an `inner` set lies inside.
 
+<a id="mod-cc_geom-sloped_pad"></a>
+
+## `cc_geom::sloped_pad`
+
+<sub>`crates/cc_geom/src/sloped_pad.rs`</sub>
+
+Pad footings with a sloped top (#802): a block up to the height of the
+edges, and above it a frustum up to a flat middle.
+
+**Items:** [`SlopedPad`](#cc_geom-sloped_pad-slopedpad)
+
+<a id="cc_geom-sloped_pad-slopedpad"></a>
+
+### struct `SlopedPad`
+
+```rust
+pub struct SlopedPad
+```
+
+The body of a pad footing with a sloped top, in world coordinates.
+
+**Traits:** `Debug`, `Clone`, `PartialEq`
+
+**Fields**
+
+- `base: Vec<DVec2>`
+
+  The corners of the pad, counter-clockwise.
+
+- `top: Vec<DVec2>`
+
+  The corners of its flat middle, each up the slope from that of `base`.
+
+- `z: (f64, f64, f64)`
+
+  Elevations of the bottom, the top of the edges and the flat middle.
+
+- `volume: f64`
+
+  Its volume, exact.
+
+
+**Methods**
+
+- `pub(crate) fn of(data: &TypeData, position: DVec2, rotation_deg: f64, top: f64) -> Option<SlopedPad>`
+
+  The body of a pad of type `data`, its top at `top`; `None` for a flat one.
+
+- `pub fn outline_at(&self, z: f64) -> Vec<DVec2>`
+
+  Its outline at the elevation `z` (that of the nearest face outside it).
+
+- `pub(crate) fn add_to(&self, s: &mut Solid)`
+
 <a id="mod-cc_geom-solid"></a>
 
 ## `cc_geom::solid`
@@ -6958,6 +7553,12 @@ A planar polygon face with an outward normal.
   A polygon with the normal of its winding (Newell's method); `None`
   when it has fewer than three points or no area.
 
+- `pub fn outward(&self) -> Vec<DVec3>`
+
+  The vertices running counter-clockwise about the face's normal, as the
+  boolean operations read them (they know a face's side by its winding
+  alone, while a builder may list the vertices either way round).
+
 - `pub(crate) fn basis(&self) -> (DVec3, DVec3)`
 
   Orthonormal in-plane basis `(u, v)`.
@@ -6977,7 +7578,7 @@ A planar polygon face with an outward normal.
 ### const `SMOOTH_COS`
 
 ```rust
-pub(crate) const SMOOTH_COS: f64
+pub const SMOOTH_COS: f64
 ```
 
 Smooth facets meeting at less than this angle (cosine) read as one surface.
@@ -7142,6 +7743,10 @@ Boundary representation of one element (or a part of one).
   faces flat (see `crate::WallGeom::to_solid`).
 
 - `pub fn add_polygons(&mut self, polygons: impl IntoIterator<Item = Vec<DVec3>>)`
+- `pub fn add_sweep(&mut self, mesh: &crate::profile_sweep::SweepMesh)`
+
+  Append a sweep's faces, with the facets of its curved surfaces smooth.
+
 - `pub fn smooth_curved(&mut self, from: usize)`
 
   Mark smooth the facets of curved surfaces among the faces from index
@@ -8995,5 +9600,48 @@ pub(crate) fn wall_bars(g: &WallGeom, r: &Rebar, d: f64, sets: &WallSets) -> Vec
 ```
 
 The bars of the set `r` (bars `d` thick) in the wall `g`.
+
+<a id="mod-cc_geom-wall_sweep"></a>
+
+## `cc_geom::wall_sweep`
+
+<sub>`crates/cc_geom/src/wall_sweep.rs`</sub>
+
+Sweeps on walls (`cc_core::wall_sweep`). A molding runs along its
+wall's face between the wall's own corners, stops at the doors, windows
+and walls in its way, and is mitered with the moldings of the same type
+and height it meets on other walls. A reveal is cut out of the wall's
+body: the wall's solid is carved, and what it takes leaves the wall's
+volume.
+
+**Items:** [`WallSweepGeom`](#cc_geom-wall_sweep-wallsweepgeom)
+
+<a id="cc_geom-wall_sweep-wallsweepgeom"></a>
+
+### struct `WallSweepGeom`
+
+```rust
+pub struct WallSweepGeom
+```
+
+A sweep on a wall, as built.
+
+**Traits:** `Debug`, `Clone`, `Default`, `PartialEq`
+
+**Fields**
+
+- `meshes: Vec<SweepMesh>`
+
+  The pieces, between what interrupts them. Those of a reveal are the
+  bodies that cut the wall: they stand out of its face a little.
+
+- `length: f64`
+
+  The length along the wall's face, interruptions left out.
+
+- `cut: f64`
+
+  What a reveal takes out of its wall, cubic meters.
+
 
 {% endraw %}

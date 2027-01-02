@@ -229,12 +229,24 @@ pub fn show(ui: &mut Ui, state: &mut AppState) {
     drag(ui.ctx(), state, area, &rects);
 }
 
+/// Show `add` in the whole space left without letting it ask for more: a row
+/// wider than the panel (a long button in some language) is cut instead of
+/// widening the panel a little every frame, which also moves the plan under
+/// the pointer (issue 838).
+fn held(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let rect = ui.available_rect_before_wrap();
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(*ui.layout()));
+    inside.shrink_clip_rect(rect);
+    add(&mut inside);
+    ui.allocate_rect(rect, Sense::hover());
+}
+
 /// The panels of one column, each but the last in a resizable strip.
 fn column_ui(ui: &mut Ui, state: &mut AppState, panes: &[Pane], rects: &mut Vec<(Pane, Rect)>) {
     let n = panes.len();
     for (i, &pane) in panes.iter().enumerate() {
         if i + 1 == n {
-            pane_ui(ui, state, pane, rects);
+            held(ui, |ui| pane_ui(ui, state, pane, rects));
             continue;
         }
         let h = ui.available_height();
@@ -244,7 +256,7 @@ fn column_ui(ui: &mut Ui, state: &mut AppState, panes: &[Pane], rects: &mut Vec<
             .resizable(true)
             .default_size(h / (n - i) as f32)
             .size_range(MIN_PANE_HEIGHT..=(h - below).max(MIN_PANE_HEIGHT))
-            .show(ui, |ui| pane_ui(ui, state, pane, rects));
+            .show(ui, |ui| held(ui, |ui| pane_ui(ui, state, pane, rects)));
     }
 }
 

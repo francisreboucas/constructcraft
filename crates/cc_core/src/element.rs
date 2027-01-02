@@ -1,5 +1,5 @@
 use crate::{Category, ElementId, ElementTypeId, LevelId, Uid, ViewId};
-use glam::{DVec2, DVec3};
+use glam::{DMat3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 
 /// A model element instance. Coordinates are in meters; X east, Y north, Z up.
@@ -2643,10 +2643,14 @@ impl Railing {
 pub struct Component {
     /// Insertion point in plan.
     pub position: DVec2,
-    /// Rotation in plan, degrees counter-clockwise.
+    /// Rotation in plan, degrees counter-clockwise (about its own Z when `axis` tilts it).
     pub rotation_deg: f64,
     /// Elevation of the insertion point above the level.
     pub base_offset: f64,
+    /// Where its own Z points in the world, a unit vector, when that is not up
+    /// (see [`Component::orientation`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<DVec3>,
     /// Values of instance parameters that differ from the type.
     #[serde(default)]
     pub overrides: std::collections::BTreeMap<String, f64>,
@@ -2671,7 +2675,81 @@ pub struct Component {
     pub host: Option<crate::ComponentHost>,
 }
 
+/// The shortest turn that takes Z to the unit vector `axis` (half a turn
+/// about X for straight down).
+fn tilt_to(axis: DVec3) -> DMat3 {
+    if axis.z <= -1.0 + 1e-12 {
+        return DMat3::from_diagonal(DVec3::new(1.0, -1.0, -1.0));
+    }
+    DMat3::from_quat(glam::DQuat::from_rotation_arc(DVec3::Z, axis))
+}
+
 impl Component {
+    /// The axes of its frame in the world, without the flip of a mirrored
+    /// one: turned by `rotation_deg` about Z, then tilted so that Z points
+    /// along `axis`.
+    pub fn orientation(&self) -> DMat3 {
+        let turn = DMat3::from_rotation_z(self.rotation_deg.to_radians());
+        self.axis.map_or(turn, |axis| tilt_to(axis) * turn)
+    }
+
+    /// Give it the orientation `m` (a rotation).
+    pub fn set_orientation(&mut self, m: DMat3) {
+        let Some(mut axis) = m.z_axis.try_normalize() else { return };
+        // Quarter turns land on the world's axes.
+        for v in [&mut axis.x, &mut axis.y, &mut axis.z] {
+            if (*v - v.round()).abs() < 1e-12 {
+                *v = v.round();
+            }
+        }
+        let upright = axis.z >= 1.0 - 1e-12;
+        let x = if upright { m.x_axis } else { tilt_to(axis).transpose() * m.x_axis };
+        let turn = x.y.atan2(x.x).to_degrees();
+        // Without the last digits a quarter turn leaves.
+        let near = (turn * 1e9).round() / 1e9;
+        let turn = near.rem_euclid(360.0);
+        if turn.is_finite() {
+            self.rotation_deg = turn;
+            self.axis = (!upright).then_some(axis);
+        }
+    }
+
+    /// Turn it by `angle` radians about the world direction `axis`, its insertion point staying.
+    pub fn turn_about(&mut self, axis: DVec3, angle: f64) {
+        if let Some(axis) = axis.try_normalize()
+            && angle.is_finite()
+        {
+            self.set_orientation(DMat3::from_axis_angle(axis, angle) * self.orientation());
+        }
+    }
+
+    /// A direction of the component's frame in the world.
+    pub fn vector_to_world(&self, local: DVec3) -> DVec3 {
+        let v = if self.mirrored { DVec3::new(local.x, -local.y, local.z) } else { local };
+        match self.axis {
+            Some(_) => self.orientation() * v,
+            // As the plan placement does it.
+            None => self.direction_to_world(local.truncate()).extend(local.z),
+        }
+    }
+
+    /// A point of the component's frame in the world, its insertion point being at elevation `z`.
+    pub fn point_to_world(&self, local: DVec3, z: f64) -> DVec3 {
+        match self.axis {
+            Some(_) => self.position.extend(z) + self.vector_to_world(local),
+            None => self.to_world(local.truncate()).extend(z + local.z),
+        }
+    }
+
+    /// A world point in the component's frame, its insertion point being at elevation `z`.
+    pub fn point_to_local(&self, world: DVec3, z: f64) -> DVec3 {
+        if self.axis.is_none() {
+            return self.to_local(world.truncate()).extend(world.z - z);
+        }
+        let v = self.orientation().transpose() * (world - self.position.extend(z));
+        if self.mirrored { DVec3::new(v.x, -v.y, v.z) } else { v }
+    }
+
     /// Where the component's frame goes in plan: flipped when `mirrored`,
     /// turned by `rotation_deg`, moved to `position`.
     pub fn placement(&self) -> crate::PlanTransform {
@@ -2702,7 +2780,14 @@ impl Component {
     pub fn transform(&mut self, t: &crate::PlanTransform) {
         // t ∘ (R(θ)·Mᵐ) = R(t(θ))·M^(m ⊕ mirror): reflecting turns θ into 2α − θ.
         self.position = t.apply(self.position);
-        self.rotation_deg = t.apply_angle_deg(self.rotation_deg);
+        if self.axis.is_some() {
+            // The same in space: a mirror also flips the frame's own Y back.
+            let flip = DMat3::from_diagonal(DVec3::new(1.0, if t.mirror { -1.0 } else { 1.0 }, 1.0));
+            let plan = DMat3::from_rotation_z(t.angle) * flip;
+            self.set_orientation(plan * self.orientation() * flip);
+        } else {
+            self.rotation_deg = t.apply_angle_deg(self.rotation_deg);
+        }
         self.mirrored ^= t.mirror;
     }
 }

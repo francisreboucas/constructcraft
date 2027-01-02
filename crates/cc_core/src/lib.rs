@@ -161,7 +161,7 @@ pub use ids::{
 pub use lightning::{ConductorRole, LightningConductor, LpsClass};
 pub use material::{Material, MaterialClass, Pattern, PatternFill};
 pub use mep::{
-    Buried, DeviceKind, MepData, MepSegment, MepSystem, SystemClass, SystemKind, TrayStyle, Valve, ValveKind,
+    Buried, DeviceKind, MepData, MepSegment, MepSystem, Outlet, SystemClass, SystemKind, TrayStyle, Valve, ValveKind,
 };
 pub use persist::{
     FORMAT_VERSION, PersistError, from_ron, from_ron_with_repairs, from_ron_with_repairs_localized, load,

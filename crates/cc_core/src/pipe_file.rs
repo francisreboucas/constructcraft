@@ -40,6 +40,10 @@ pub struct SeriesFile {
     /// Percentage added to the number of bars for waste.
     #[serde(default)]
     pub waste: f64,
+    /// The largest branch, as a share of the pipe's outside diameter (0 to
+    /// 1), taken with a saddle when the series has one.
+    #[serde(default)]
+    pub saddle_ratio: Option<f64>,
     #[serde(default)]
     pub sources: Vec<SeriesSource>,
     pub pipes: Vec<Value>,
@@ -79,12 +83,15 @@ struct FittingRow {
     socket2: Option<f64>,
     #[serde(default)]
     z: Option<f64>,
-    #[serde(default)]
+    /// Also `height`, for a saddle's outlet.
+    #[serde(default, alias = "height")]
     z2: Option<f64>,
     #[serde(default)]
     z3: Option<f64>,
     #[serde(default)]
     od: Option<f64>,
+    #[serde(default)]
+    width: Option<f64>,
     #[serde(default)]
     derived: String,
 }
@@ -140,6 +147,7 @@ pub fn read_series(text: &str) -> Result<PipeSeries, PipeFileError> {
             z2: mm(r.z2),
             z3: mm(r.z3),
             od: mm(r.od),
+            width: mm(r.width),
             derived: r.derived,
         });
     }
@@ -156,6 +164,7 @@ pub fn read_series(text: &str) -> Result<PipeSeries, PipeFileError> {
         pressure: file.pressure,
         stock: file.stock.map(|v| v * MM),
         waste: file.waste,
+        saddle_ratio: file.saddle_ratio,
         sources: file.sources,
         pipes,
         fittings,
@@ -208,6 +217,9 @@ pub fn write_series(series: &PipeSeries) -> String {
     }
     if series.waste != 0.0 {
         out += &format!("  \"waste\": {},\n", number(series.waste));
+    }
+    if let Some(ratio) = series.saddle_ratio {
+        out += &format!("  \"saddle_ratio\": {},\n", number(ratio));
     }
     let list = |out: &mut String, name: &str, rows: Vec<String>, last: bool| {
         if rows.is_empty() {

@@ -709,7 +709,8 @@ fn selected_hotspots(state: &AppState) -> Vec<(ElementId, String, DVec2, f64, cc
                         let at = positions.get(&h.name)?;
                         let [r, g, b, a] = h.color;
                         let color = Color32::from_rgba_unmultiplied(r, g, b, a);
-                        Some((*id, h.name.clone(), c.to_world(at.truncate()), base + at.z, h.shape, color))
+                        let p = c.point_to_world(*at, base);
+                        Some((*id, h.name.clone(), p.truncate(), p.z, h.shape, color))
                     })
                     .collect::<Vec<_>>(),
             )
@@ -780,6 +781,8 @@ pub struct Interaction {
     pub prev_dir: Option<DVec2>,
     /// Rotation of the next component, degrees.
     pub rotation: f64,
+    /// Tilt of the next component about its own X axis, before its rotation, degrees.
+    pub tilt: f64,
     /// Height of the working plane of a tool in the 3D view (the first point picked).
     pub plane_z: Option<f64>,
     /// The dimension chain being continued (continuous dimensioning).
@@ -2295,10 +2298,69 @@ fn joined_at(
     cc_engine::joined_offset_except(state.project(), level, p.to_array(), category, system, wanted, skip)
 }
 
+/// What a click of the pipe tool lands on: a pipe, or the connector of a fixture.
+struct PipeTarget {
+    point: DVec2,
+    /// Elevation above the level.
+    offset: f64,
+    system: Option<cc_core::SystemId>,
+}
+
+/// The connectors of the plumbing fixtures of `level`, where pipes start and end.
+fn pipe_connectors(project: &Project, level: LevelId) -> Vec<PipeTarget> {
+    let base = project.level_elevation(level);
+    let fixtures = project.elements.values().filter(|e| e.level == level && e.category() == Category::Component);
+    fixtures
+        .flat_map(|e| {
+            let own = match &e.kind {
+                ElementKind::Component(c) => c.system,
+                _ => None,
+            };
+            cc_geom::component_connectors(project, e).into_iter().filter_map(move |k| {
+                if k.system.class() != cc_core::SystemClass::Plumbing {
+                    return None;
+                }
+                // Its fixture's system when it is of the connector's kind, else the only one of that kind.
+                let mut of_kind = project.systems.iter().filter(|(_, s)| s.kind == k.system);
+                let system = match own.filter(|id| project.system(*id).is_some_and(|s| s.kind == k.system)) {
+                    Some(own) => Some(own),
+                    None => of_kind.next().map(|(id, _)| *id).filter(|_| of_kind.next().is_none()),
+                };
+                Some(PipeTarget { point: k.point.truncate(), offset: k.point.z - base, system })
+            })
+        })
+        .collect()
+}
+
+/// The pipe or connector at `p`: of the tool's system if there is one, else of any.
+fn pipe_target(state: &AppState, level: LevelId, p: DVec2, from: Option<DVec2>, reach: f64) -> Option<PipeTarget> {
+    let project = state.project();
+    let own = state.mep.system;
+    let wanted =
+        (state.mep.chain.or(state.mep.offset)).unwrap_or_else(|| default_run_offset(project, Run::Pipe, own, None));
+    let connectors = pipe_connectors(project, level);
+    let at = |c: &&PipeTarget| c.point.distance(p) <= cc_geom::mep_net::TOL;
+    let connector = connectors.iter().filter(at).max_by_key(|c| own.is_some() && c.system == own);
+    let pipe = |system| cc_engine::axis_point(project, level, Category::Pipe, system, p, from, wanted, reach);
+    // A run under way passes over the pipes of other systems.
+    let other = from.is_none() || own.is_none();
+    let pipe = pipe(Some(own)).or_else(|| other.then(|| pipe(None)).flatten());
+    match (pipe, connector) {
+        // A pipe of the tool's system before a connector of another.
+        (Some(hit), c) if hit.system == own || c.is_none() => {
+            Some(PipeTarget { point: hit.point, offset: hit.offset, system: hit.system })
+        }
+        (_, Some(c)) => Some(PipeTarget { ..*c }),
+        (_, None) => None,
+    }
+}
+
 /// Clicks chain pipe, conduit, cable tray or lightning conductor runs: each ends where the next
 /// one starts, at the elevation the last one reached (a sloped drain keeps
 /// falling). A new elevation set while drawing makes a vertical run at the
 /// last point first; clicking that point again makes only the vertical run.
+/// The pipe tool takes the axis of the pipe under the pointer, not its
+/// outline, and the system and elevation of the pipe or connector it starts on.
 #[allow(clippy::too_many_arguments)]
 fn segment_tool(
     ui: &Ui,
@@ -2313,7 +2375,20 @@ fn segment_tool(
     let Some(raw) = resp.hover_pos().map(|p| xf.to_world(p)) else { return };
     let shift = ui.input(|i| i.modifiers.shift);
     let anchor = state.interaction.anchor;
-    let s = snap_at(state, Some(level), raw, anchor, &[], xf.scale, shift);
+    let connectors: Vec<DVec2> = match run {
+        Run::Pipe => pipe_connectors(state.project(), level).iter().map(|c| c.point).collect(),
+        _ => Vec::new(),
+    };
+    let mut s = snap_at(state, Some(level), raw, anchor, &connectors, xf.scale, shift);
+    let target = match run {
+        Run::Pipe => pipe_target(state, level, s.point, anchor, 3.0 / xf.scale),
+        _ => None,
+    };
+    if let Some(target) = &target
+        && target.point.distance(s.point) > 1e-9
+    {
+        s = Snap::at(target.point, SnapKind::Nearest);
+    }
     draw_snap(painter, xf, s);
     let project = state.project();
     let ty = project.element_type(type_id);
@@ -2347,10 +2422,21 @@ fn segment_tool(
         state.interaction.anchor = Some(s.point);
         state.mep.chain = None;
         state.mep.rise = None;
+        // Starting on a pipe or a connector of another system: the tool takes its system and elevation.
+        if let Some(target) = &target
+            && target.system.is_some()
+            && target.system != state.mep.system
+        {
+            state.mep.system = target.system;
+            state.mep.offset = Some(target.offset);
+            state.mep.chain = Some(target.offset);
+            return;
+        }
         // Starting on a run of the network: the chain starts at its elevation
         // there, and an elevation set apart from it is reached by a vertical run first.
         let wanted = state.mep.offset.unwrap_or_else(|| default_run_offset(state.project(), run, system, Some(level)));
-        if let Some(z) = joined_at(state, run, level, s.point, wanted, None) {
+        let at = joined_at(state, run, level, s.point, wanted, None).or(target.map(|t| t.offset));
+        if let Some(z) = at {
             state.mep.chain = Some(z);
             if state.mep.offset.is_some() && (z - wanted).abs() > 1e-3 {
                 state.mep.rise = Some(wanted);
@@ -2358,6 +2444,12 @@ fn segment_tool(
         }
         return;
     };
+    // A run without a system that ends on a pipe or connector with one belongs to it.
+    if let Some(target) = &target
+        && state.mep.system.is_none()
+    {
+        state.mep.system = target.system;
+    }
     let level_ref = Some(Ref::Id(level.0));
     let create =
         |state: &mut AppState, start: DVec2, end: Option<DVec2>, offset: Option<f64>, end_offset: Option<f64>| {
@@ -2444,6 +2536,7 @@ fn segment_tool(
             let id = out["id"].as_u64().map(ElementId);
             if let Some(e) = end
                 && let Some(z) = joined_at(state, run, level, s.point, e, id)
+                    .or(target.filter(|t| t.system == state.mep.system).map(|t| t.offset))
                 && (z - e).abs() > 1e-3
             {
                 create(state, s.point, None, Some(e), Some(z));
@@ -2835,6 +2928,19 @@ fn create_strip(state: &mut AppState, level: LevelId, type_id: ElementTypeId, a:
 }
 
 /// Click to place a component; Space turns it by 90°.
+/// The pipe at `p` that a component of type `type_id` is placed on, if it
+/// is a part of a run: two of its connectors face opposite ways.
+fn pipe_under_part(state: &AppState, level: LevelId, type_id: ElementTypeId, p: DVec2) -> Option<ElementId> {
+    let project = state.project();
+    let Some(cc_core::TypeData::Component { def, .. }) = project.element_type(type_id).map(|t| &t.data) else {
+        return None;
+    };
+    if !def.host.is_free() || !create::is_inline_part(def) {
+        return None;
+    }
+    cc_engine::axis_point(project, level, Category::Pipe, None, p, None, 0.0, 0.0).map(|hit| hit.run)
+}
+
 fn component_tool(
     ui: &Ui,
     resp: &Response,
@@ -2844,14 +2950,22 @@ fn component_tool(
     type_id: ElementTypeId,
     xf: &Xf,
 ) {
+    let shift = ui.input(|i| i.modifiers.shift);
     if resp.hovered() && ui.input(|i| i.key_pressed(Key::Space)) {
-        state.interaction.rotation = (state.interaction.rotation + 90.0).rem_euclid(360.0);
+        let turned = if shift { &mut state.interaction.tilt } else { &mut state.interaction.rotation };
+        *turned = (*turned + 90.0).rem_euclid(360.0);
     }
     let Some(raw) = resp.hover_pos().map(|p| xf.to_world(p)) else { return };
-    let shift = ui.input(|i| i.modifiers.shift);
     let s = snap_at(state, Some(level), raw, None, &[], xf.scale, shift);
     draw_snap(painter, xf, s);
     let rotation = state.interaction.rotation;
+    let pipe = pipe_under_part(state, level, type_id, s.point);
+    let tilted = (state.interaction.tilt != 0.0 && pipe.is_none()).then(|| {
+        let mut c = cc_core::Component::default();
+        c.turn_about(glam::DVec3::X, state.interaction.tilt.to_radians());
+        c.turn_about(glam::DVec3::Z, rotation.to_radians());
+        c
+    });
     if let Some(cc_core::TypeData::Component { def, .. }) = state.project().element_type(type_id).map(|t| &t.data) {
         // One made for walls or ceilings shows where it would go on the one here.
         let hosted = (!def.host.is_free()).then(|| {
@@ -2866,7 +2980,15 @@ fn component_tool(
         let rot = DVec2::from_angle(turned.to_radians());
         let (parts, _) = cc_geom::resolve_pieces(def, &Default::default(), &[]);
         for (part, at) in parts.iter().filter(|p| p.in_plan && !p.void).filter_map(|p| Some((p, at?))) {
-            let outline: Vec<Pos2> = part.footprint.iter().map(|p| xf.to_screen(at + rot.rotate(*p))).collect();
+            let outline: Vec<DVec2> = match &tilted {
+                Some(c) => {
+                    let faces = cc_geom::component::faces_of(part);
+                    let seen = faces.iter().flatten().map(|v| c.vector_to_world(*v).truncate());
+                    polygon::convex_hull(&seen.collect::<Vec<_>>())
+                }
+                None => part.footprint.iter().map(|p| rot.rotate(*p)).collect(),
+            };
+            let outline: Vec<Pos2> = outline.into_iter().map(|p| xf.to_screen(at + p)).collect();
             painter.add(egui::Shape::closed_line(outline, Stroke::new(1.5, PREVIEW)));
         }
     }
@@ -2893,7 +3015,10 @@ fn component_tool(
         let command = create::ComponentPlace {
             position: s.point.to_array(),
             type_ref: Ref::Id(type_id.0),
-            rotation: Some(rotation),
+            // On a pipe the part takes its direction; Space turns it about the pipe.
+            rotation: Some(tilted.as_ref().map_or(rotation, |c| c.rotation_deg)),
+            axis: tilted.as_ref().and_then(|c| c.axis).map(|a| cc_engine::Axis::Vector(a.to_array())),
+            along_pipe: pipe.map(|id| id.0),
             level: Some(Ref::Id(level.0)),
             base_offset: None,
             system: system.filter(|id| state.project().system(*id).is_some()).map(|s| Ref::Id(s.0)),
@@ -5622,7 +5747,9 @@ fn select(
                         if copy {
                             duplicate(state, &ids, delta);
                         } else {
-                            move_elements(state, &ids, delta);
+                            // With Alt, the runs joined to them stay.
+                            let alone = ui.input(|i| i.modifiers.alt);
+                            move_elements_with(state, &ids, delta, !alone);
                         }
                     }
                 }
@@ -5714,8 +5841,14 @@ fn note_pinned(state: &mut AppState, out: &serde_json::Value) {
 }
 
 /// Translate elements; hosted elements slide along their host unless it moves too.
+/// The pipes and other runs joined to them follow.
 pub fn move_elements(state: &mut AppState, ids: &[ElementId], delta: DVec2) {
-    let command = modify_cmd::ElementsMove { ids: raw_ids(ids), delta: delta.to_array() };
+    move_elements_with(state, ids, delta, true);
+}
+
+/// [`move_elements`]; the runs joined to them stay unless `joined`.
+fn move_elements_with(state: &mut AppState, ids: &[ElementId], delta: DVec2, joined: bool) {
+    let command = modify_cmd::ElementsMove { ids: raw_ids(ids), delta: delta.to_array(), joined };
     if let Some(out) = crate::actions::run_command(state, command) {
         note_pinned(state, &out);
     }
@@ -5748,6 +5881,7 @@ pub fn rotate_elements(
         angle: angle.to_degrees(),
         center: Some(center.to_array()),
         copy,
+        axis: None,
     };
     let Some(out) = crate::actions::run_command(state, command) else { return Vec::new() };
     if copy {
@@ -5802,6 +5936,32 @@ pub fn rotate_selection(state: &mut AppState) -> bool {
     }
     let walls_only = changed.iter().all(|id| state.project().element(*id).is_some_and(|e| e.as_wall().is_some()));
     state.message = if walls_only { t!("msg-walls-flipped") } else { t!("msg-rotated") };
+    true
+}
+
+/// Shift and Space on a selection: components tip over 90° about their own
+/// X axis as seen in plan (one undo step), their connectors with them.
+pub fn tilt_selection(state: &mut AppState) -> bool {
+    let components: Vec<(ElementId, f64)> = state
+        .selection
+        .iter()
+        .filter_map(|id| match state.project().element(*id).map(|e| &e.kind) {
+            Some(ElementKind::Component(c)) => Some((*id, c.rotation_deg)),
+            _ => None,
+        })
+        .collect();
+    let Some((_, turn)) = components.first() else { return false };
+    let axis = if components.len() == 1 { DVec2::from_angle(turn.to_radians()) } else { DVec2::X };
+    let ids: Vec<ElementId> = components.iter().map(|c| c.0).collect();
+    let command = modify_cmd::ElementsRotate {
+        ids: raw_ids(&ids),
+        angle: 90.0,
+        center: None,
+        copy: false,
+        axis: Some(cc_engine::Axis::Vector([axis.x, axis.y, 0.0])),
+    };
+    let Some(out) = crate::actions::run_command(state, command) else { return false };
+    note_pinned(state, &out);
     true
 }
 
